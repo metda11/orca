@@ -1,16 +1,18 @@
 import { useTranslate } from '@/i18n/use-translate'
 import type { ClaudeAgentProfile } from '../../../../../shared/agent-profile/agent-profile-types'
+import type { ProfileContextWeight } from '../../../../../shared/agent-profile/profile-context-weight'
 import { formatWeightTokens } from './automation-profile-weight'
 import { useProfileContextWeight } from './use-profile-context-weight'
 
-/** Context a start of the chosen profile loads, measured and estimated shares kept apart. */
-export function AutomationAgentProfileWeight({
-  profile
+/** Measured and estimated shares of a profile's context, kept apart; shared by the automation editor and the start picker. */
+export function AgentProfileWeightLines({
+  weight,
+  unavailable
 }: {
-  profile: ClaudeAgentProfile
-}): React.JSX.Element | null {
+  weight: ProfileContextWeight | null
+  unavailable: boolean
+}): React.JSX.Element {
   const t = useTranslate()
-  const { weight, unavailable } = useProfileContextWeight(profile)
   if (unavailable) {
     return (
       <p className="mt-1 text-xs text-muted-foreground">
@@ -51,4 +53,14 @@ export function AutomationAgentProfileWeight({
       </p>
     </div>
   )
+}
+
+/** Context a start of the chosen profile loads, measured and estimated shares kept apart. */
+export function AutomationAgentProfileWeight({
+  profile
+}: {
+  profile: ClaudeAgentProfile
+}): React.JSX.Element | null {
+  const { weight, unavailable } = useProfileContextWeight(profile)
+  return <AgentProfileWeightLines weight={weight} unavailable={unavailable} />
 }

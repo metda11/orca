@@ -11,6 +11,8 @@ export type AgentProfileStartCheck = {
   canStart: boolean
   /** The blocking findings, worded for the picker; empty when the start can go ahead. */
   blockMessage: string
+  /** The blocking findings one by one, for a picker that lists them. */
+  errors: AgentProfilePreflightFinding[]
   /** Findings that let the start go ahead but are worth showing. */
   warnings: AgentProfilePreflightFinding[]
 }
@@ -26,13 +28,14 @@ export async function checkAgentProfileForStart(args: {
     findings = await window.api.app.preflightAgentProfile(args)
   } catch {
     // Why: main's spawn-time preflight still blocks a broken profile, so an unreachable check must not strand the picker.
-    return { checked: false, canStart: true, blockMessage: '', warnings: [] }
+    return { checked: false, canStart: true, blockMessage: '', errors: [], warnings: [] }
   }
   const errors = agentProfilePreflightErrors(findings)
   return {
     checked: true,
     canStart: errors.length === 0,
     blockMessage: formatAgentProfilePreflight(errors),
+    errors,
     warnings: findings.filter((finding) => finding.severity === 'warning')
   }
 }

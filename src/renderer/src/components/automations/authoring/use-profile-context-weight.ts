@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
 import type { ClaudePluginInventory } from '../../../../../shared/claude-plugins/claude-plugin-inventory'
 import type { ClaudeAgentProfile } from '../../../../../shared/agent-profile/agent-profile-types'
@@ -9,7 +9,7 @@ import {
 import { PROFILE_WEIGHT_POLL_MS, shouldPollWeights } from './automation-profile-weight'
 
 /** Shape of the `claudePlugins.weights` result. */
-type PluginWeightsReading = {
+export type PluginWeightsReading = {
   inventory: ClaudePluginInventory
   measurements: Record<string, number>
   pending: string[]
@@ -17,34 +17,46 @@ type PluginWeightsReading = {
 }
 
 /**
- * Weight of a profile's start. The read never gates the caller: it starts after mount, answers
- * from the host's cache, and polls only while this profile still has unmeasured plugins. A change
- * to `profile` (a switch in an editor) recomputes from the last reading without a new call.
+ * One read of the plugin weights for any number of profiles. It never gates the caller: it starts
+ * after mount, answers from the host's cache, and polls only while one of `profiles` still has
+ * unmeasured plugins. `profiles === null` reads nothing.
  */
-export function useProfileContextWeight(profile: ClaudeAgentProfile | null): {
-  weight: ProfileContextWeight | null
+export function useClaudePluginWeights(
+  profiles: readonly ClaudeAgentProfile[] | null,
+  opts?: { cwd?: string | null }
+): {
+  reading: PluginWeightsReading | null
+  weightOf: (profile: ClaudeAgentProfile) => ProfileContextWeight | null
   unavailable: boolean
 } {
-  const enabled = profile !== null
+  const enabled = profiles !== null
+  const cwd = opts?.cwd ?? null
   const [reading, setReading] = useState<PluginWeightsReading | null>(null)
   const [unavailable, setUnavailable] = useState(false)
   const [round, setRound] = useState(0)
 
-  const weight = useMemo(
-    () =>
-      profile && reading
-        ? weighProfileContext(profile, reading.inventory, reading.measurements)
-        : null,
-    [profile, reading]
+  const weightOf = useCallback(
+    (profile: ClaudeAgentProfile) =>
+      reading ? weighProfileContext(profile, reading.inventory, reading.measurements) : null,
+    [reading]
   )
-  const polling = shouldPollWeights(weight, reading?.pending ?? [])
+  const polling = useMemo(
+    () =>
+      profiles?.some((profile) => shouldPollWeights(weightOf(profile), reading?.pending ?? [])) ??
+      false,
+    [profiles, weightOf, reading]
+  )
 
   useEffect(() => {
     if (!enabled) {
       return
     }
     let cancelled = false
-    void callRuntimeRpc<PluginWeightsReading>({ kind: 'local' }, 'claudePlugins.weights', {})
+    void callRuntimeRpc<PluginWeightsReading>(
+      { kind: 'local' },
+      'claudePlugins.weights',
+      cwd ? { cwd } : {}
+    )
       .then((next) => {
         if (!cancelled) {
           setReading(next)
@@ -59,7 +71,7 @@ export function useProfileContextWeight(profile: ClaudeAgentProfile | null): {
     return () => {
       cancelled = true
     }
-  }, [enabled, round])
+  }, [enabled, cwd, round])
 
   useEffect(() => {
     if (!polling) {
@@ -69,5 +81,19 @@ export function useProfileContextWeight(profile: ClaudeAgentProfile | null): {
     return () => clearTimeout(timer)
   }, [polling, reading])
 
-  return { weight: enabled ? weight : null, unavailable: enabled && unavailable && !weight }
+  return { reading, weightOf, unavailable: enabled && unavailable && !reading }
+}
+
+/**
+ * Weight of one profile's start. A change to `profile` (a switch in an editor) recomputes from the
+ * last reading without a new call.
+ */
+export function useProfileContextWeight(profile: ClaudeAgentProfile | null): {
+  weight: ProfileContextWeight | null
+  unavailable: boolean
+} {
+  const profiles = useMemo(() => (profile ? [profile] : null), [profile])
+  const { weightOf, unavailable } = useClaudePluginWeights(profiles)
+  const weight = profile ? weightOf(profile) : null
+  return { weight, unavailable: unavailable && !weight }
 }

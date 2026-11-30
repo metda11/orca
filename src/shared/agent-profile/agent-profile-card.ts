@@ -1,7 +1,7 @@
 import type { ClaudePluginInventory } from '../claude-plugins/claude-plugin-inventory'
 import type { AgentProfileCatalogEntry, AgentProfileOrigin } from './agent-profile-catalog'
 import { agentProfileDisplayFields } from './agent-profile-display'
-import type { ClaudeProfilePermissionMode } from './agent-profile-types'
+import type { ClaudeAgentProfile, ClaudeProfilePermissionMode } from './agent-profile-types'
 import {
   weighProfileContext,
   type PluginAlwaysOnMeasurements,
@@ -62,7 +62,7 @@ export function describeAgentProfile(
   entry: AgentProfileCatalogEntry | null,
   reading: AgentProfileCardReading | null
 ): AgentProfileCardModel {
-  const profile = entry?.profile ?? {}
+  const profile: ClaudeAgentProfile = entry?.profile ?? { id: '', name: '' }
   const display = entry ? agentProfileDisplayFields(entry) : {}
   const weight = reading
     ? weighProfileContext(profile, reading.inventory, reading.measurements)
