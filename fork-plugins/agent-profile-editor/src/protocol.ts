@@ -8,7 +8,7 @@ import type {
   ProfileWeightReading
 } from '../../../src/shared/agent-profile/editor/agent-profile-editor-types'
 import type { ProfileWeightsTarget } from '../../../src/shared/agent-profile/editor/agent-profile-weights-target'
-import type { EditorFailure } from './editor-failure'
+import type { EditorFailure } from '../../../src/shared/agent-profile/editor/editor-failure'
 
 export type EditorFailed = { ok: false; error: EditorFailure }
 

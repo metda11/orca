@@ -544,7 +544,7 @@ var M = {
   usageUnavailable: "Usage tips are not available: usage tracking is off or has no runs yet."
 };
 
-// fork-plugins/agent-profile-editor/src/editor-failure.ts
+// src/shared/agent-profile/editor/editor-failure.ts
 function failureFromPanelRequestError(error) {
   const code = typeof error === "object" && error !== null && "code" in error ? error.code : void 0;
   switch (code) {
@@ -563,7 +563,7 @@ function failureFromPanelRequestError(error) {
   }
 }
 
-// fork-plugins/agent-profile-editor/src/latest-gate.ts
+// src/shared/agent-profile/editor/latest-gate.ts
 function createLatestGate() {
   let latest = 0;
   return {

@@ -1,4 +1,4 @@
-import type { EditorFailure } from './editor-failure'
+import type { EditorFailure } from '../../../../shared/agent-profile/editor/editor-failure'
 import { RuntimeRpcError } from './runtime-rpc'
 
 const REFUSED_RPC_CODES = new Set(['forbidden', 'unauthorized', 'method_not_found'])

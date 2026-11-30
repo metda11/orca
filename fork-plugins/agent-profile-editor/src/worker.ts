@@ -9,9 +9,9 @@ import type {
 } from '../../../src/shared/agent-profile/editor/agent-profile-editor-types'
 import type { ProfileRunUsageSlice } from '../../../src/shared/agent-profile/editor/agent-profile-unused-tips'
 import { profileWeightsTarget } from '../../../src/shared/agent-profile/editor/agent-profile-weights-target'
-import { failureFromRuntimeError } from './editor-request-error'
+import { failureFromRuntimeError } from '../../../src/main/claude/agent-profile/editor-plugin/editor-request-error'
 import type { EditorSnapshot, SaveAnswer, SnapshotAnswer, WeightsAnswer } from './protocol'
-import { callRuntime } from './runtime-rpc'
+import { callRuntime } from '../../../src/main/claude/agent-profile/editor-plugin/runtime-rpc'
 
 const CATALOG_TIMEOUT_MS = 15_000
 const SAVE_TIMEOUT_MS = 15_000

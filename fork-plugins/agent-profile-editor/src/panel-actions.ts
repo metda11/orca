@@ -13,8 +13,8 @@ import type {
   AgentProfileEditorEntry,
   AgentProfileSaveRequest
 } from '../../../src/shared/agent-profile/editor/agent-profile-editor-types'
-import { failureFromPanelRequestError } from './editor-failure'
-import { createLatestGate } from './latest-gate'
+import { failureFromPanelRequestError } from '../../../src/shared/agent-profile/editor/editor-failure'
+import { createLatestGate } from '../../../src/shared/agent-profile/editor/latest-gate'
 import {
   draftNotice,
   entryOf,

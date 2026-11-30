@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { failureFromPanelRequestError } from '../../../../../fork-plugins/agent-profile-editor/src/editor-failure'
-import { failureFromRuntimeError } from '../../../../../fork-plugins/agent-profile-editor/src/editor-request-error'
-import { RuntimeRpcError } from '../../../../../fork-plugins/agent-profile-editor/src/runtime-rpc'
+import { failureFromPanelRequestError } from '../../../../shared/agent-profile/editor/editor-failure'
+import { failureFromRuntimeError } from './editor-request-error'
+import { RuntimeRpcError } from './runtime-rpc'
 
 describe('failureFromRuntimeError', () => {
   it('maps each runtime failure to the reason the panel explains', () => {

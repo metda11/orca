@@ -4,7 +4,7 @@ import type {
   AgentProfileCopyOnlyReason,
   AgentProfileSaveRefusal
 } from '../../../src/shared/agent-profile/editor/agent-profile-editor-types'
-import type { EditorFailure } from './editor-failure'
+import type { EditorFailure } from '../../../src/shared/agent-profile/editor/editor-failure'
 
 export const formatTokens = (tokens: number, locale: string): string =>
   new Intl.NumberFormat(locale).format(Math.round(tokens))

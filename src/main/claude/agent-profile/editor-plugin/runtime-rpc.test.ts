@@ -6,7 +6,7 @@ import {
   type RuntimeMetadata,
   type RuntimeRpcDeps,
   type SocketLike
-} from '../../../../../fork-plugins/agent-profile-editor/src/runtime-rpc'
+} from './runtime-rpc'
 
 const TOKEN = 'secret-token-123'
 const METADATA: RuntimeMetadata = {

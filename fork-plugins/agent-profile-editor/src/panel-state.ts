@@ -7,7 +7,7 @@ import type {
   ProfileWeightReading
 } from '../../../src/shared/agent-profile/editor/agent-profile-editor-types'
 import { isAgentProfileDraftDirty } from '../../../src/shared/agent-profile/editor/agent-profile-draft'
-import type { EditorFailure } from './editor-failure'
+import type { EditorFailure } from '../../../src/shared/agent-profile/editor/editor-failure'
 import type { EditorSnapshot } from './protocol'
 
 export type LoadState =

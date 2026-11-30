@@ -48,8 +48,8 @@ node fork-plugins/agent-profile-editor/build.mjs
 ```
 
 and commit `dist/`. `node fork-plugins/agent-profile-editor/build.mjs --check` fails when they are out
-of date (`check.ps1` runs it). Tests of the plugin's client code live in
-`src/main/claude/agent-profile/editor-plugin/` (the repo's vitest collects them; not `orca plugin test`); types: `npx tsc -p fork-plugins/agent-profile-editor --noEmit`;
+of date (`check.ps1` runs it). The Orca-runtime client and the code the panel and worker share live in
+`src/main/claude/agent-profile/editor-plugin/` and `src/shared/agent-profile/editor/` with their tests (the repo's vitest collects them; not `orca plugin test`); types: `npx tsc -p fork-plugins/agent-profile-editor --noEmit`;
 scenarios: `orca plugin check fork-plugins/agent-profile-editor`.
 
 Fork rules and the upstream sync checklist: [CLAUDE.md](../../CLAUDE.md#profil-editor-orca-plugin).
