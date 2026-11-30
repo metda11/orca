@@ -9,14 +9,24 @@ import type {
 } from '../../../src/shared/agent-profile/editor/agent-profile-editor-types'
 import type { ProfileRunUsageSlice } from '../../../src/shared/agent-profile/editor/agent-profile-unused-tips'
 import { profileWeightsTarget } from '../../../src/shared/agent-profile/editor/agent-profile-weights-target'
+import type { EditorFailure } from '../../../src/shared/agent-profile/editor/editor-failure'
 import { failureFromRuntimeError } from '../../../src/cli/agent-profile-editor-client/editor-request-error'
+import {
+  isProfileEditorPluginKey,
+  PROFILE_EDITOR_PANEL_ID
+} from '../../../src/shared/agent-profile/universe/profile-editor-plugin-key'
 import type { EditorSnapshot, SaveAnswer, SnapshotAnswer, WeightsAnswer } from './protocol'
 import { callRuntime } from '../../../src/cli/agent-profile-editor-client/runtime-rpc'
+import {
+  createUniverseRequests,
+  type UniverseSnapshot
+} from '../../../src/cli/agent-profile-editor-client/universe-requests'
 
 const CATALOG_TIMEOUT_MS = 15_000
 const SAVE_TIMEOUT_MS = 15_000
 const WEIGHTS_TIMEOUT_MS = 30_000
 const USAGE_TIMEOUT_MS = 60_000
+const PLUGIN_LIST_TIMEOUT_MS = 15_000
 
 type WorkspaceRow = { id: string; name: string; path: string; hostId: string | null }
 
@@ -93,30 +103,68 @@ function sliceRuns(report: unknown): ProfileRunUsageSlice[] {
   }))
 }
 
+type LoadedSnapshot =
+  | { ok: true; snapshot: EditorSnapshot; workspace: WorkspaceRow | null }
+  | { ok: false; error: EditorFailure }
+
+/** The catalog is what the editor is for; the weights may fail without stopping it. */
+async function loadSnapshot(orca: OrcaWorkerApi): Promise<LoadedSnapshot> {
+  const workspace = await focusedWorkspace(orca)
+  const [catalog, weights] = await Promise.all([
+    callRuntime<AgentProfileEditorCatalog>(
+      'claudePlugins.profileEditorCatalog',
+      {},
+      CATALOG_TIMEOUT_MS
+    ).then(
+      (value) => ({ ok: true as const, value }),
+      (error: unknown) => ({ ok: false as const, error: failureFromRuntimeError(error) })
+    ),
+    readWeights(workspace)
+  ])
+  if (!catalog.ok) {
+    return { ok: false, error: catalog.error }
+  }
+  return {
+    ok: true,
+    snapshot: { catalog: catalog.value, weights, workspaceName: workspace?.name ?? null },
+    workspace
+  }
+}
+
+/** Shows this plugin's editor panel the way `orca plugin open` does; false when Orca could not. */
+async function openEditorPanel(): Promise<boolean> {
+  const list = await callRuntime<{ pluginKey: string }[]>(
+    'plugins.list',
+    {},
+    PLUGIN_LIST_TIMEOUT_MS
+  )
+  const key = list.find((entry) => isProfileEditorPluginKey(entry.pluginKey))?.pluginKey
+  if (!key) {
+    return false
+  }
+  await callRuntime(
+    'plugins.open',
+    { pluginKey: key, panelId: PROFILE_EDITOR_PANEL_ID },
+    PLUGIN_LIST_TIMEOUT_MS
+  )
+  return true
+}
+
+// A random token per workspace id: it identifies the workspace to this worker without revealing the id.
+const fingerprints = new Map<string, string>()
+function fingerprintOf(workspaceId: string): string {
+  let token = fingerprints.get(workspaceId)
+  if (token === undefined) {
+    token = globalThis.crypto.randomUUID()
+    fingerprints.set(workspaceId, token)
+  }
+  return token
+}
+
 export default function activate(orca: OrcaWorkerApi): void {
   orca.panels.handle('editor.snapshot', async (): Promise<SnapshotAnswer> => {
-    const workspace = await focusedWorkspace(orca)
-    // The catalog is what the editor is for; the weights may fail without stopping it.
-    const [catalog, weights] = await Promise.all([
-      callRuntime<AgentProfileEditorCatalog>(
-        'claudePlugins.profileEditorCatalog',
-        {},
-        CATALOG_TIMEOUT_MS
-      ).then(
-        (value) => ({ ok: true as const, value }),
-        (error: unknown) => ({ ok: false as const, error: failureFromRuntimeError(error) })
-      ),
-      readWeights(workspace)
-    ])
-    if (!catalog.ok) {
-      return { ok: false, error: catalog.error }
-    }
-    const snapshot: EditorSnapshot = {
-      catalog: catalog.value,
-      weights,
-      workspaceName: workspace?.name ?? null
-    }
-    return { ok: true, snapshot }
+    const loaded = await loadSnapshot(orca)
+    return loaded.ok ? { ok: true, snapshot: loaded.snapshot } : loaded
   })
 
   orca.panels.handle('editor.weights', async () => readWeights(await focusedWorkspace(orca)))
@@ -146,4 +194,27 @@ export default function activate(orca: OrcaWorkerApi): void {
       return { ok: false, error: failureFromRuntimeError(error) }
     }
   })
+  const universe = createUniverseRequests({
+    loadSnapshot: async (): Promise<UniverseSnapshot> => {
+      const loaded = await loadSnapshot(orca)
+      return loaded.ok
+        ? {
+            ok: true,
+            catalog: loaded.snapshot.catalog,
+            weights: loaded.snapshot.weights,
+            workspace: loaded.workspace
+          }
+        : loaded
+    },
+    focusedWorkspaceId: async () => (await focusedWorkspace(orca))?.id ?? null,
+    fingerprintOf,
+    callRuntime,
+    failureOf: failureFromRuntimeError,
+    openEditorPanel,
+    announceEditorTarget: (profileId) => orca.panels.post('editor.focusProfile', { profileId })
+  })
+  orca.panels.handle('universe.read', () => universe.read())
+  orca.panels.handle('universe.start', (request) => universe.start(request))
+  orca.panels.handle('universe.openEditor', (request) => universe.openEditor(request))
+  orca.panels.handle('editor.takeTarget', () => universe.takeEditorTarget())
 }

@@ -10,6 +10,13 @@ import type {
 import type { ProfileWeightsTarget } from '../../../src/shared/agent-profile/editor/agent-profile-weights-target'
 import type { EditorFailure } from '../../../src/shared/agent-profile/editor/editor-failure'
 
+import type {
+  UniverseOpenEditorAnswer,
+  UniverseReadAnswer,
+  UniverseStartAnswer,
+  UniverseStartRequest
+} from '../../../src/shared/agent-profile/universe/universe-answers'
+
 export type EditorFailed = { ok: false; error: EditorFailure }
 
 /** The weights are optional: switches and saving work without them, only the numbers go missing. */
@@ -39,5 +46,15 @@ declare module 'orca' {
       input: AgentProfileSaveRequest
       output: SaveAnswer
     }
+    /** The editor picks up the profile the universe panel asked it to show; handed out once. */
+    'editor.takeTarget': { input: Record<string, never>; output: { profileId: string | null } }
+    'universe.read': { input: Record<string, never>; output: UniverseReadAnswer }
+    'universe.start': { input: UniverseStartRequest; output: UniverseStartAnswer }
+    'universe.openEditor': { input: { profileId: string }; output: UniverseOpenEditorAnswer }
+  }
+  // oxlint-disable-next-line typescript/consistent-type-definitions -- declaration merging needs an interface
+  interface PluginPanelEvents {
+    /** Sent to an open editor panel when the universe panel asked for a profile. */
+    'editor.focusProfile': { profileId: string }
   }
 }
