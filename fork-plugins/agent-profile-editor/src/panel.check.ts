@@ -13,14 +13,8 @@ import type { WeightsAnswer } from './protocol'
 const plugin = (id: string, mcpServers: string[] = [], scope: 'user' | 'synced' = 'user') => ({
   id,
   name: id.split('@')[0],
-  marketplace: id.split('@')[1],
   scope,
   enabled: true,
-  installPath: `/plugins/${id}`,
-  dependencies: [],
-  skills: [],
-  agents: [],
-  commands: [],
   mcpServers
 })
 

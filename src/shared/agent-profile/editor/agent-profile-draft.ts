@@ -1,5 +1,5 @@
-import type { ClaudePluginInventory } from '../../claude-plugins/claude-plugin-inventory'
 import type { ClaudeAgentProfile } from '../agent-profile-types'
+import type { WeighableInventory } from '../profile-context-weight'
 import { freshAgentProfileId } from './agent-profile-copy'
 import type {
   AgentProfileDraft,
@@ -7,7 +7,7 @@ import type {
   RedactedAgentProfile
 } from './agent-profile-editor-types'
 
-type PluginRef = Pick<ClaudePluginInventory, 'plugins'>
+type PluginRef = Pick<WeighableInventory, 'plugins'>
 
 const unique = (values: readonly string[]): string[] => [...new Set(values)]
 

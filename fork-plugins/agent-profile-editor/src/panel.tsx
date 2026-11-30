@@ -47,10 +47,22 @@ export function setup(ctx: PanelContext): void {
       void refreshWeights()
     }
   }, WEIGHT_POLL_MS)
+  // Frames get no raw workspace id, so the branch and name stand for the workspace.
+  let seen: string | undefined
   ctx.subscriptions.push(
     { dispose: () => clearInterval(timer) },
-    // Another workspace means another folder to weigh against.
-    on('workspace.changed', () => void refreshSnapshot())
+    // Another workspace means another folder to weigh against. The first event is the current
+    // context, which the snapshot above already used; terminal changes do not move the folder.
+    on('workspace.changed', ({ context }) => {
+      const workspace = context
+        ? `${context.workspaceId ?? ''}|${context.branch}|${context.displayName}`
+        : ''
+      const moved = seen !== undefined && seen !== workspace
+      seen = workspace
+      if (moved) {
+        void refreshSnapshot()
+      }
+    })
   )
 }
 

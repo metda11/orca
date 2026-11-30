@@ -1,6 +1,6 @@
-import type { ClaudePluginInventory } from '../../claude-plugins/claude-plugin-inventory'
 import type { AgentProfileOrigin, DefaultProfileState } from '../agent-profile-catalog'
 import type { ClaudeAgentProfile } from '../agent-profile-types'
+import type { WeighableInventory } from '../profile-context-weight'
 import type { ProfileRunUsageSlice } from './agent-profile-unused-tips'
 
 /** Why a profile cannot be edited in place; the editor offers a copy instead. */
@@ -53,7 +53,7 @@ export type AgentProfileDraft = AgentProfileEditorFields & {
 
 /** Inventory and measurements as `claudePlugins.weights` returns them. */
 export type ProfileWeightReading = {
-  inventory: Pick<ClaudePluginInventory, 'plugins' | 'workspaceMcpServers'>
+  inventory: WeighableInventory
   measurements: Record<string, number>
   pending: string[]
   failed: string[]

@@ -278,6 +278,21 @@ async function focusedWorkspace(orca) {
     return null;
   }
 }
+function slimReading(reading) {
+  return {
+    ...reading,
+    inventory: {
+      workspaceMcpServers: reading.inventory.workspaceMcpServers,
+      plugins: reading.inventory.plugins.map(({ id, name, scope, enabled, mcpServers }) => ({
+        id,
+        name,
+        scope,
+        enabled,
+        mcpServers
+      }))
+    }
+  };
+}
 async function readWeights(workspace) {
   const target = profileWeightsTarget(workspace);
   try {
@@ -286,7 +301,7 @@ async function readWeights(workspace) {
       target.params,
       WEIGHTS_TIMEOUT_MS
     );
-    return { status: "ready", reading, target };
+    return { status: "ready", reading: slimReading(reading), target };
   } catch (error) {
     return { status: "unavailable", error: failureFromRuntimeError(error), target };
   }

@@ -33,6 +33,23 @@ async function focusedWorkspace(orca: OrcaWorkerApi): Promise<WorkspaceRow | nul
   }
 }
 
+/** The inventory lists every skill and command of every plugin; weighing needs a few fields, and the answer has a size limit. */
+function slimReading(reading: ProfileWeightReading): ProfileWeightReading {
+  return {
+    ...reading,
+    inventory: {
+      workspaceMcpServers: reading.inventory.workspaceMcpServers,
+      plugins: reading.inventory.plugins.map(({ id, name, scope, enabled, mcpServers }) => ({
+        id,
+        name,
+        scope,
+        enabled,
+        mcpServers
+      }))
+    }
+  }
+}
+
 async function readWeights(workspace: WorkspaceRow | null): Promise<WeightsAnswer> {
   const target = profileWeightsTarget(workspace)
   try {
@@ -41,7 +58,7 @@ async function readWeights(workspace: WorkspaceRow | null): Promise<WeightsAnswe
       target.params,
       WEIGHTS_TIMEOUT_MS
     )) as ProfileWeightReading
-    return { status: 'ready', reading, target }
+    return { status: 'ready', reading: slimReading(reading), target }
   } catch (error) {
     return { status: 'unavailable', error: failureFromRuntimeError(error), target }
   }
