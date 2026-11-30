@@ -1,4 +1,4 @@
-import { read, set, update } from 'orca'
+import { read, set, update } from './orca-api'
 import { freshAgentProfileId } from '../../../src/shared/agent-profile/editor/agent-profile-copy'
 import {
   resetPluginsToClaudeDefault,

@@ -56,6 +56,7 @@ var RuntimeRpcError = class extends Error {
   rpcCode;
   retryable;
 };
+var isRecord = (value) => typeof value === "object" && value !== null;
 var MAX_REQUEST_BYTES = 1024 * 1024;
 var MAX_RESPONSE_BYTES = 8 * 1024 * 1024;
 var CONNECT_ERRORS = /* @__PURE__ */ new Set(["ENOENT", "ECONNREFUSED"]);
@@ -186,30 +187,29 @@ function exchange(deps, metadata, method, params, timeoutMs) {
           invalid();
           return;
         }
-        if (typeof frame !== "object" || frame === null) {
+        if (!isRecord(frame)) {
           invalid();
           return;
         }
-        const record = frame;
-        if (record._keepalive === true) {
+        if (frame._keepalive === true) {
           arm();
           continue;
         }
-        if (record.id !== id) {
+        if (frame.id !== id) {
           invalid();
           return;
         }
-        const meta = record._meta;
+        const meta = isRecord(frame._meta) ? frame._meta : void 0;
         if (typeof meta?.runtimeId === "string" && metadata.runtimeId !== void 0 && meta.runtimeId !== metadata.runtimeId) {
           finish({
             error: new RuntimeRpcError("runtime_unavailable", "Orca restarted during the request.")
           });
           return;
         }
-        if (record.ok === true) {
-          finish({ value: record.result });
-        } else if (record.ok === false) {
-          const error = record.error;
+        if (frame.ok === true) {
+          finish({ value: frame.result });
+        } else if (frame.ok === false) {
+          const error = isRecord(frame.error) ? frame.error : void 0;
           finish({
             error: new RuntimeRpcError(
               "rpc_error",
@@ -256,7 +256,7 @@ function failureFromRuntimeError(error) {
       return { kind: "too_large" };
     case "rpc_error":
       return REFUSED_RPC_CODES.has(error.rpcCode ?? "") ? { kind: "refused", detail: error.rpcCode } : { kind: "failed", detail: error.message.slice(0, MAX_DETAIL_LENGTH) };
-    default:
+    case "invalid_response":
       return { kind: "failed" };
   }
 }
@@ -306,29 +306,32 @@ async function readWeights(workspace) {
     return { status: "unavailable", error: failureFromRuntimeError(error), target };
   }
 }
+var isRecord2 = (value) => typeof value === "object" && value !== null;
+var stringsOf = (value) => Array.isArray(value) ? value.filter((item) => typeof item === "string") : [];
+var namesOf = (value) => Array.isArray(value) ? value.flatMap(
+  (item) => isRecord2(item) && typeof item.name === "string" ? [{ name: item.name }] : []
+) : [];
 function sliceRuns(report) {
-  const runs = report?.runs;
-  if (!Array.isArray(runs)) {
-    return [];
-  }
-  return runs.map((raw) => {
-    const run = raw;
-    return {
-      profileId: String(run.profileId ?? ""),
-      ist: run.ist ? { plugins: run.ist.plugins ?? [] } : null,
-      usage: run.usage ? {
-        skills: (run.usage.skills ?? []).map(({ name }) => ({ name })),
-        subagents: (run.usage.subagents ?? []).map(({ name }) => ({ name })),
-        mcpServers: run.usage.mcpServers ?? []
-      } : null
-    };
-  });
+  const runs = isRecord2(report) && Array.isArray(report.runs) ? report.runs : [];
+  return runs.filter(isRecord2).map((run) => ({
+    profileId: typeof run.profileId === "string" ? run.profileId : "",
+    ist: isRecord2(run.ist) ? { plugins: stringsOf(run.ist.plugins) } : null,
+    usage: isRecord2(run.usage) ? {
+      skills: namesOf(run.usage.skills),
+      subagents: namesOf(run.usage.subagents),
+      mcpServers: stringsOf(run.usage.mcpServers)
+    } : null
+  }));
 }
 function activate(orca) {
   orca.panels.handle("editor.snapshot", async () => {
     const workspace = await focusedWorkspace(orca);
     const [catalog, weights] = await Promise.all([
-      callRuntime("claudePlugins.profileEditorCatalog", {}, CATALOG_TIMEOUT_MS).then(
+      callRuntime(
+        "claudePlugins.profileEditorCatalog",
+        {},
+        CATALOG_TIMEOUT_MS
+      ).then(
         (value) => ({ ok: true, value }),
         (error) => ({ ok: false, error: failureFromRuntimeError(error) })
       ),

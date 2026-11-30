@@ -20,6 +20,17 @@ type Script = (
   send: (text: string) => void
 ) => void
 
+class FakeSocket extends EventEmitter implements SocketLike {
+  constructor(private readonly onWrite: (data: string) => void) {
+    super()
+  }
+  setEncoding(): void {}
+  destroy(): void {}
+  write(data: string): void {
+    this.onWrite(data)
+  }
+}
+
 function fakeDeps(
   script: Script,
   options: {
@@ -27,7 +38,8 @@ function fakeDeps(
     metadata?: () => RuntimeMetadata
   } = {}
 ) {
-  const log = { reads: 0, connects: 0, requests: [] as string[] }
+  const requests: string[] = []
+  const log = { reads: 0, connects: 0, requests }
   const deps: RuntimeRpcDeps = {
     readMetadata: () => {
       log.reads += 1
@@ -36,24 +48,19 @@ function fakeDeps(
     isTrustedEndpoint: () => true,
     connect: () => {
       log.connects += 1
-      const emitter = new EventEmitter()
-      const socket = Object.assign(emitter, {
-        setEncoding: () => undefined,
-        destroy: () => undefined,
-        write: (data: string) => {
-          log.requests.push(data)
-          script(JSON.parse(data), (text) => emitter.emit('data', text))
-        }
-      }) as unknown as SocketLike
+      const socket = new FakeSocket((data) => {
+        requests.push(data)
+        script(JSON.parse(data), (text) => socket.emit('data', text))
+      })
       queueMicrotask(() => {
         const failure =
           typeof options.connectError === 'function'
             ? options.connectError(log.connects)
             : options.connectError
         if (failure) {
-          emitter.emit('error', Object.assign(new Error('x'), { code: failure }))
+          socket.emit('error', Object.assign(new Error('x'), { code: failure }))
         } else {
-          emitter.emit('connect')
+          socket.emit('connect')
         }
       })
       return socket
@@ -168,11 +175,12 @@ describe('callRuntime', () => {
 
   it('keeps the token out of every error', async () => {
     const failures: unknown[] = []
-    for (const script of [
-      ((_r, send) => send('garbage\n')) as Script,
-      ((r, send) => send(ok('other', {}))) as Script,
-      (() => undefined) as Script
-    ]) {
+    const scripts: Script[] = [
+      (_request, send) => send('garbage\n'),
+      (_request, send) => send(ok('other', {})),
+      () => undefined
+    ]
+    for (const script of scripts) {
       const { deps } = fakeDeps(script)
       await callRuntime('m', { token: TOKEN }, 20, deps).catch((error) => failures.push(error))
     }
@@ -181,7 +189,9 @@ describe('callRuntime', () => {
     expect(failures).toHaveLength(4)
     for (const failure of failures) {
       expect(failure).toBeInstanceOf(RuntimeRpcError)
-      expect(JSON.stringify(failure) + String((failure as Error).message)).not.toContain(TOKEN)
+      expect(failure).toBeInstanceOf(Error)
+      expect(JSON.stringify(failure)).not.toContain(TOKEN)
+      expect(failure instanceof Error ? failure.message : '').not.toContain(TOKEN)
     }
   })
 })

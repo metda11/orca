@@ -12,7 +12,8 @@ export type EditorFailure = { kind: EditorFailureKind; detail?: string }
 
 /** Panel side: a `plugin.request` that rejected before the worker could answer. */
 export function failureFromPanelRequestError(error: unknown): EditorFailure {
-  const code = (error as { code?: unknown } | null)?.code
+  const code =
+    typeof error === 'object' && error !== null && 'code' in error ? error.code : undefined
   switch (code) {
     case 'timeout':
       return { kind: 'timeout' }

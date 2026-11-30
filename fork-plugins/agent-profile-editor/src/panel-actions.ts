@@ -1,4 +1,4 @@
-import { plugin, read, set } from 'orca'
+import { plugin, read, set } from './orca-api'
 import {
   copyAgentProfileForEditing,
   freshAgentProfileId

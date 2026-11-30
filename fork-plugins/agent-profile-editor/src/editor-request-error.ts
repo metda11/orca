@@ -20,7 +20,7 @@ export function failureFromRuntimeError(error: unknown): EditorFailure {
       return REFUSED_RPC_CODES.has(error.rpcCode ?? '')
         ? { kind: 'refused', detail: error.rpcCode }
         : { kind: 'failed', detail: error.message.slice(0, MAX_DETAIL_LENGTH) }
-    default:
+    case 'invalid_response':
       return { kind: 'failed' }
   }
 }

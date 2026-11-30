@@ -53,45 +53,44 @@ function slimReading(reading: ProfileWeightReading): ProfileWeightReading {
 async function readWeights(workspace: WorkspaceRow | null): Promise<WeightsAnswer> {
   const target = profileWeightsTarget(workspace)
   try {
-    const reading = (await callRuntime(
+    const reading = await callRuntime<ProfileWeightReading>(
       'claudePlugins.weights',
       target.params,
       WEIGHTS_TIMEOUT_MS
-    )) as ProfileWeightReading
+    )
     return { status: 'ready', reading: slimReading(reading), target }
   } catch (error) {
     return { status: 'unavailable', error: failureFromRuntimeError(error), target }
   }
 }
 
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null
+
+const stringsOf = (value: unknown): string[] =>
+  Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string') : []
+
+const namesOf = (value: unknown): { name: string }[] =>
+  Array.isArray(value)
+    ? value.flatMap((item) =>
+        isRecord(item) && typeof item.name === 'string' ? [{ name: item.name }] : []
+      )
+    : []
+
 /** Keeps only what the unused-plugin tip reads, so the answer stays far below the 1 MiB limit. */
 function sliceRuns(report: unknown): ProfileRunUsageSlice[] {
-  const runs = (report as { runs?: unknown[] } | null)?.runs
-  if (!Array.isArray(runs)) {
-    return []
-  }
-  return runs.map((raw) => {
-    const run = raw as Partial<{
-      profileId: string
-      ist: { plugins?: string[] } | null
-      usage: {
-        skills?: { name: string }[]
-        subagents?: { name: string }[]
-        mcpServers?: string[]
-      } | null
-    }>
-    return {
-      profileId: String(run.profileId ?? ''),
-      ist: run.ist ? { plugins: run.ist.plugins ?? [] } : null,
-      usage: run.usage
-        ? {
-            skills: (run.usage.skills ?? []).map(({ name }) => ({ name })),
-            subagents: (run.usage.subagents ?? []).map(({ name }) => ({ name })),
-            mcpServers: run.usage.mcpServers ?? []
-          }
-        : null
-    }
-  })
+  const runs = isRecord(report) && Array.isArray(report.runs) ? report.runs : []
+  return runs.filter(isRecord).map((run) => ({
+    profileId: typeof run.profileId === 'string' ? run.profileId : '',
+    ist: isRecord(run.ist) ? { plugins: stringsOf(run.ist.plugins) } : null,
+    usage: isRecord(run.usage)
+      ? {
+          skills: namesOf(run.usage.skills),
+          subagents: namesOf(run.usage.subagents),
+          mcpServers: stringsOf(run.usage.mcpServers)
+        }
+      : null
+  }))
 }
 
 export default function activate(orca: OrcaWorkerApi): void {
@@ -99,8 +98,12 @@ export default function activate(orca: OrcaWorkerApi): void {
     const workspace = await focusedWorkspace(orca)
     // The catalog is what the editor is for; the weights may fail without stopping it.
     const [catalog, weights] = await Promise.all([
-      callRuntime('claudePlugins.profileEditorCatalog', {}, CATALOG_TIMEOUT_MS).then(
-        (value) => ({ ok: true as const, value: value as AgentProfileEditorCatalog }),
+      callRuntime<AgentProfileEditorCatalog>(
+        'claudePlugins.profileEditorCatalog',
+        {},
+        CATALOG_TIMEOUT_MS
+      ).then(
+        (value) => ({ ok: true as const, value }),
         (error: unknown) => ({ ok: false as const, error: failureFromRuntimeError(error) })
       ),
       readWeights(workspace)
@@ -133,11 +136,11 @@ export default function activate(orca: OrcaWorkerApi): void {
 
   orca.panels.handle('editor.save', async (request): Promise<SaveAnswer> => {
     try {
-      const result = (await callRuntime(
+      const result = await callRuntime<AgentProfileSaveResult>(
         'claudePlugins.profileEditorSave',
         request,
         SAVE_TIMEOUT_MS
-      )) as AgentProfileSaveResult
+      )
       return { ok: true, result }
     } catch (error) {
       return { ok: false, error: failureFromRuntimeError(error) }

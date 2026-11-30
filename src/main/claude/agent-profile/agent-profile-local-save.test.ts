@@ -58,6 +58,9 @@ afterEach(async () => {
   dirs = []
 })
 
+// oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the test feeds deliberately malformed input past the type checker.
+const malformed = <T>(value: unknown): T => value as T
+
 const deps = { templates: [TEMPLATE] }
 const update = { mode: 'update' as const, id: 'mine', baseDigest: agentProfileDigest(MINE), fields }
 
@@ -170,7 +173,7 @@ describe('saveLocalAgentProfile', () => {
       (s) =>
         saveLocalAgentProfile(
           s,
-          { ...update, fields: { ...fields, accountId: 'acc-9' } as typeof fields },
+          { ...update, fields: malformed({ ...fields, accountId: 'acc-9' }) },
           deps
         ),
       'account_profile'
@@ -231,11 +234,7 @@ describe('saveLocalAgentProfile', () => {
     await refused(
       'wrong type',
       (s) =>
-        saveLocalAgentProfile(
-          s,
-          { ...update, fields: { ...fields, name: 5 as unknown as string } },
-          deps
-        ),
+        saveLocalAgentProfile(s, { ...update, fields: malformed({ ...fields, name: 5 }) }, deps),
       'invalid_profile'
     )
     await refused(
@@ -243,7 +242,7 @@ describe('saveLocalAgentProfile', () => {
       (s) =>
         saveLocalAgentProfile(
           s,
-          { ...update, fields: { ...fields, enabledPlugins: [1] as unknown as string[] } },
+          { ...update, fields: malformed({ ...fields, enabledPlugins: [1] }) },
           deps
         ),
       'invalid_profile'
@@ -254,7 +253,7 @@ describe('saveLocalAgentProfile', () => {
     const { store, snapshot } = makeStore(seeded())
     await saveLocalAgentProfile(
       store,
-      { ...update, fields: { ...fields, model: 'haiku', allowedTools: [] } as typeof fields },
+      { ...update, fields: malformed({ ...fields, model: 'haiku', allowedTools: [] }) },
       deps
     )
     expect(snapshot().agentProfiles![0]).toMatchObject({ model: 'opus', allowedTools: ['Read'] })

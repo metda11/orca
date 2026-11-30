@@ -192,17 +192,6 @@ export function weighableProfile(
   }
 }
 
-const EDITOR_OWNED_KEYS = [
-  'id',
-  'name',
-  'group',
-  'description',
-  'permissionsNote',
-  'enabledPlugins',
-  'mcpServers',
-  'accountId'
-] as const
-
 /**
  * The profile to store: everything outside the editor's fields comes from `base`, the server
  * configs are picked from it by name, and the account link never survives a save.
@@ -223,14 +212,21 @@ export function applyEditorFieldsToProfile(
       fields.mcpServerNames.map((name) => [name, structuredClone(configs[name])])
     )
   }
-  const kept = structuredClone(base ?? { id, name: fields.name }) as Record<string, unknown>
-  for (const key of EDITOR_OWNED_KEYS) {
-    delete kept[key]
-  }
+  const {
+    id: _id,
+    name: _name,
+    group: _group,
+    description: _description,
+    permissionsNote: _permissionsNote,
+    enabledPlugins: _enabledPlugins,
+    mcpServers: _mcpServers,
+    accountId: _accountId,
+    ...kept
+  } = structuredClone(base ?? { id, name: fields.name })
   return {
     ok: true,
     profile: {
-      ...(kept as Omit<ClaudeAgentProfile, (typeof EDITOR_OWNED_KEYS)[number]>),
+      ...kept,
       id,
       name: fields.name,
       ...(fields.group === undefined ? {} : { group: fields.group }),

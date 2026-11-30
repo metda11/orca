@@ -1,4 +1,4 @@
-import { Badge, Callout, Heading, Row, Separator, Stack, Switch, Text } from 'orca'
+import { Badge, Callout, Heading, Row, Separator, Stack, Switch, Text } from './orca-api'
 import type {
   McpSwitchRow,
   PluginSwitchRow,

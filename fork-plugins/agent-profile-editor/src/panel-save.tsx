@@ -1,4 +1,4 @@
-import { Button, Callout, Row, Stack, Text } from 'orca'
+import { Button, Callout, Row, Stack, Text } from './orca-api'
 import { M } from './messages'
 import { discardChanges, saveDraft } from './panel-actions'
 import type { SaveState, StoredDraft } from './panel-state'

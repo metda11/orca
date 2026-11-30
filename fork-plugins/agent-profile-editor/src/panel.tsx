@@ -11,7 +11,7 @@ import {
   Spinner,
   Stack,
   type PanelContext
-} from 'orca'
+} from './orca-api'
 import { unusedPluginTips } from '../../../src/shared/agent-profile/editor/agent-profile-unused-tips'
 import { profileEditorSwitchRows } from '../../../src/shared/agent-profile/editor/agent-profile-switch-rows'
 import { profileWeightBar } from '../../../src/shared/agent-profile/editor/agent-profile-weight-bar'

@@ -26,7 +26,12 @@ const targets = [
       outfile: 'fork-plugins/agent-profile-editor/dist/panel.js',
       target: 'es2022',
       jsx: 'automatic',
-      jsxImportSource: 'orca',
+      // Every `orca` import goes through src/orca-api.ts and src/jsx-runtime.ts, so the bundle imports
+      // each of them once; the JSX runtime specifier below resolves to the second one.
+      jsxImportSource: 'orca-bundled',
+      // The plugin's tsconfig says `orca` (for the type checker) and would win over the option above.
+      tsconfigRaw: { compilerOptions: { jsx: 'react-jsx', jsxImportSource: 'orca-bundled' } },
+      alias: { 'orca-bundled/jsx-runtime': path.join(root, 'src', 'jsx-runtime.ts') },
       // `orca` is provided by Orca at runtime.
       external: ['orca', 'orca/*'],
       banner: { js: '// Built from src/panel.tsx by build.mjs. Do not edit.' }

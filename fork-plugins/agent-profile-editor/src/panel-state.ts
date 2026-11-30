@@ -1,4 +1,4 @@
-import { atom, read } from 'orca'
+import { atom, read } from './orca-api'
 import type {
   AgentProfileDraft,
   AgentProfileEditorEntry,

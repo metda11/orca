@@ -10,7 +10,7 @@ import {
   Stack,
   Text,
   Textarea
-} from 'orca'
+} from './orca-api'
 import { isSafeAgentProfileId } from '../../../src/shared/agent-profile/claude-profile-files'
 import type {
   AgentProfileEditability,

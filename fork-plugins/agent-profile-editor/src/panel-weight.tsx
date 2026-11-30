@@ -1,4 +1,4 @@
-import { Callout, Heading, KeyValue, Progress, Row, Stack, Text } from 'orca'
+import { Callout, Heading, KeyValue, Progress, Row, Stack, Text } from './orca-api'
 import type { ProfileWeightBar } from '../../../src/shared/agent-profile/editor/agent-profile-weight-bar'
 import { formatTokens, M } from './messages'
 import type { WeightsAnswer } from './protocol'

@@ -52,6 +52,9 @@ export type RuntimeRpcDeps = {
   isTrustedEndpoint?: (endpoint: string) => boolean
 }
 
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null
+
 const MAX_REQUEST_BYTES = 1024 * 1024
 const MAX_RESPONSE_BYTES = 8 * 1024 * 1024
 const CONNECT_ERRORS = new Set(['ENOENT', 'ECONNREFUSED'])
@@ -194,20 +197,19 @@ function exchange(
           invalid()
           return
         }
-        if (typeof frame !== 'object' || frame === null) {
+        if (!isRecord(frame)) {
           invalid()
           return
         }
-        const record = frame as Record<string, unknown>
-        if (record._keepalive === true) {
+        if (frame._keepalive === true) {
           arm()
           continue
         }
-        if (record.id !== id) {
+        if (frame.id !== id) {
           invalid()
           return
         }
-        const meta = record._meta as { runtimeId?: unknown } | undefined
+        const meta = isRecord(frame._meta) ? frame._meta : undefined
         if (
           typeof meta?.runtimeId === 'string' &&
           metadata.runtimeId !== undefined &&
@@ -218,10 +220,10 @@ function exchange(
           })
           return
         }
-        if (record.ok === true) {
-          finish({ value: record.result })
-        } else if (record.ok === false) {
-          const error = record.error as { code?: unknown; message?: unknown } | undefined
+        if (frame.ok === true) {
+          finish({ value: frame.result })
+        } else if (frame.ok === false) {
+          const error = isRecord(frame.error) ? frame.error : undefined
           finish({
             error: new RuntimeRpcError(
               'rpc_error',
@@ -242,16 +244,17 @@ function exchange(
  * One request to the local runtime. A refused connection re-reads the metadata once, because Orca
  * rewrites it on restart; a second failure is `runtime_unavailable`.
  */
-export async function callRuntime(
+export async function callRuntime<T = unknown>(
   method: string,
   params: unknown,
   timeoutMs: number,
   deps: RuntimeRpcDeps = defaultRuntimeDeps
-): Promise<unknown> {
+): Promise<T> {
   let lastError: unknown
   for (let attempt = 0; attempt < 2; attempt += 1) {
     try {
-      return await exchange(deps, deps.readMetadata(), method, params, timeoutMs)
+      // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the caller names the shared type Orca's own handler returns for this method; the envelope was checked above.
+      return (await exchange(deps, deps.readMetadata(), method, params, timeoutMs)) as T
     } catch (error) {
       lastError = error
       if (!(error instanceof RuntimeRpcError && error.retryable)) {

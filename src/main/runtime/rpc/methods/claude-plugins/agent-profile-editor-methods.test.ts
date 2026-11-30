@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import type { ClaudeAgentProfile } from '../../../../../shared/agent-profile/agent-profile-types'
-import { AGENT_PROFILE_EDITOR_METHODS } from './agent-profile-editor-methods'
-
-const [catalogMethod, saveMethod] = AGENT_PROFILE_EDITOR_METHODS
+import {
+  PROFILE_EDITOR_CATALOG_METHOD as catalogMethod,
+  PROFILE_EDITOR_SAVE_METHOD as saveMethod
+} from './agent-profile-editor-methods'
 
 const SECRET: ClaudeAgentProfile = {
   id: 'secret',
@@ -11,13 +12,13 @@ const SECRET: ClaudeAgentProfile = {
 }
 
 function fakeContext(initial: ClaudeAgentProfile[] | null) {
-  let settings: Record<string, unknown> = { agentProfiles: initial ?? [] }
+  let settings: { agentProfiles: ClaudeAgentProfile[] } = { agentProfiles: initial ?? [] }
   const store =
     initial === null
       ? { getSettings: () => settings }
       : {
           getSettings: () => settings,
-          updateSettings: (patch: Record<string, unknown>) => {
+          updateSettings: (patch: Partial<typeof settings>) => {
             settings = { ...settings, ...patch }
           }
         }
@@ -61,7 +62,7 @@ describe('profile editor RPC methods', () => {
     )
     expect(saved).toMatchObject({ ok: true, profile: { id: 'copy', mcpServerNames: ['db'] } })
     expect(JSON.stringify(saved)).not.toContain('s3cret')
-    const stored = settings().agentProfiles as ClaudeAgentProfile[]
+    const stored = settings().agentProfiles
     expect(stored.find((profile) => profile.id === 'copy')?.mcpServers).toEqual(SECRET.mcpServers)
   })
 

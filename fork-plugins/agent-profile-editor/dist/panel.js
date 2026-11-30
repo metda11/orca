@@ -1,16 +1,31 @@
 // Built from src/panel.tsx by build.mjs. Do not edit.
 
-// fork-plugins/agent-profile-editor/src/panel.tsx
+// fork-plugins/agent-profile-editor/src/orca-api.ts
 import {
-  Button as Button3,
-  Callout as Callout5,
+  atom,
+  Badge,
+  Button,
+  Callout,
   EmptyState,
   env,
+  Field,
+  Heading,
+  Input,
+  KeyValue,
   on,
-  read as read5,
-  Separator as Separator2,
+  plugin,
+  Progress,
+  read,
+  Row,
+  Select,
+  Separator,
+  set,
   Spinner,
-  Stack as Stack5
+  Stack,
+  Switch,
+  Text,
+  Textarea,
+  update
 } from "orca";
 
 // src/shared/agent-profile/loadout/claude-loadout-compare.ts
@@ -529,12 +544,9 @@ var M = {
   usageUnavailable: "Usage tips are not available: usage tracking is off or has no runs yet."
 };
 
-// fork-plugins/agent-profile-editor/src/panel-actions.ts
-import { plugin, read as read2, set } from "orca";
-
 // fork-plugins/agent-profile-editor/src/editor-failure.ts
 function failureFromPanelRequestError(error) {
-  const code = error?.code;
+  const code = typeof error === "object" && error !== null && "code" in error ? error.code : void 0;
   switch (code) {
     case "timeout":
       return { kind: "timeout" };
@@ -564,7 +576,6 @@ function createLatestGate() {
 }
 
 // fork-plugins/agent-profile-editor/src/panel-state.ts
-import { atom, read } from "orca";
 var loadState = atom("load", { status: "loading" });
 var storedDraft = atom("draft", null, {
   persist: "plugin",
@@ -647,7 +658,7 @@ function adopt(stored) {
   set(saveState, { status: "idle" });
 }
 function reconcileDraft(entries) {
-  const stored = read2(storedDraft);
+  const stored = read(storedDraft);
   const wasFirst = firstSnapshot;
   firstSnapshot = false;
   const first = entries[0] ?? null;
@@ -686,7 +697,7 @@ async function refreshSnapshot(thenEdit) {
     return;
   }
   if (!answer.ok) {
-    if (read2(loadState).status !== "ready") {
+    if (read(loadState).status !== "ready") {
       set(loadState, { status: "failed", error: answer.error });
     }
     return;
@@ -716,7 +727,7 @@ function weightsArePending() {
   return state?.weights.status === "ready" && state.weights.reading.pending.length > 0;
 }
 async function ensureUsage() {
-  if (read2(usageState) !== null) {
+  if (read(usageState) !== null) {
     return;
   }
   set(usageState, "loading");
@@ -743,20 +754,20 @@ function applySwitch(target) {
     }
     return;
   }
-  const entry = entryOf(entries, read2(storedDraft)?.baseId ?? null);
+  const entry = entryOf(entries, read(storedDraft)?.baseId ?? null);
   if (entry) {
     adopt(seedCopy(entry));
   }
 }
 function requestSwitch(target) {
-  if (isDraftDirty(read2(storedDraft))) {
+  if (isDraftDirty(read(storedDraft))) {
     set(pendingSwitch, target);
     return;
   }
   applySwitch(target);
 }
 function confirmPendingSwitch() {
-  const target = read2(pendingSwitch);
+  const target = read(pendingSwitch);
   if (target) {
     applySwitch(target);
   }
@@ -765,21 +776,21 @@ function cancelPendingSwitch() {
   set(pendingSwitch, null);
 }
 function discardChanges() {
-  const stored = read2(storedDraft);
+  const stored = read(storedDraft);
   if (!stored) {
     return;
   }
   adopt({ ...stored, draft: stored.initial, stash: null });
 }
 function reloadBase() {
-  const stored = read2(storedDraft);
+  const stored = read(storedDraft);
   const entry = entryOf(loadedState()?.catalog.entries ?? [], stored?.baseId ?? null);
   if (stored && entry) {
     adopt(stored.mode === "update" ? seedEdit(entry) : seedCopy(entry));
   }
 }
 function saveAsCopy() {
-  const stored = read2(storedDraft);
+  const stored = read(storedDraft);
   if (!stored) {
     return;
   }
@@ -791,8 +802,8 @@ function saveAsCopy() {
   adopt({ ...stored, draft, initial: stored.initial, mode: "create", idTouched: false });
 }
 async function saveDraft() {
-  const stored = read2(storedDraft);
-  if (!stored || read2(saveState).status === "saving") {
+  const stored = read(storedDraft);
+  if (!stored || read(saveState).status === "saving") {
     return;
   }
   set(saveState, { status: "saving" });
@@ -825,27 +836,11 @@ async function saveDraft() {
   set(saveState, { status: "saved" });
 }
 
-// fork-plugins/agent-profile-editor/src/panel-profile-header.tsx
-import {
-  Badge,
-  Button,
-  Callout,
-  Field,
-  Input,
-  read as read4,
-  Row,
-  Select,
-  Stack,
-  Text,
-  Textarea
-} from "orca";
-
 // fork-plugins/agent-profile-editor/src/panel-draft-edits.ts
-import { read as read3, set as set2, update } from "orca";
 function editDraft(change) {
   update(storedDraft, (stored) => stored ? change(stored) : stored);
-  if (read3(saveState).status !== "saving") {
-    set2(saveState, { status: "idle" });
+  if (read(saveState).status !== "saving") {
+    set(saveState, { status: "idle" });
   }
 }
 var patch = (stored, next) => ({
@@ -868,7 +863,7 @@ function setText(field, value) {
   editDraft((stored) => patch(stored, { [field]: value }));
 }
 function togglePlugin(id, on2) {
-  const inventory = weightReadingOf(read3(loadState)).reading.inventory;
+  const inventory = weightReadingOf(read(loadState)).reading.inventory;
   editDraft((stored) => ({
     ...stored,
     draft: togglePluginInDraft(stored.draft, inventory, id, on2),
@@ -888,8 +883,10 @@ function toggleMcp(name, on2) {
   editDraft((stored) => ({ ...stored, draft: toggleMcpServerInDraft(stored.draft, name, on2) }));
 }
 
+// fork-plugins/agent-profile-editor/src/jsx-runtime.ts
+import { Fragment, jsx, jsxs } from "orca/jsx-runtime";
+
 // fork-plugins/agent-profile-editor/src/panel-profile-header.tsx
-import { jsx, jsxs } from "orca/jsx-runtime";
 var UNSAVED = "__draft__";
 var optionLabel = (entry) => `${entry.profile.name} (${entry.profile.accountId !== void 0 ? M.badges.account : M.badges[entry.origin]})`;
 function ProfileHeader(props) {
@@ -939,8 +936,8 @@ function ProfileHeader(props) {
   ] });
 }
 function DraftNotices() {
-  const notice = read4(draftNotice);
-  const pending = read4(pendingSwitch);
+  const notice = read(draftNotice);
+  const pending = read(pendingSwitch);
   return /* @__PURE__ */ jsxs(Stack, { gap: "sm", children: [
     pending ? /* @__PURE__ */ jsx(Callout, { tone: "warning", title: M.save.confirmDiscardTitle, children: /* @__PURE__ */ jsxs(Row, { gap: "xs", children: [
       /* @__PURE__ */ jsx(Button, { size: "sm", tone: "danger", onPress: confirmPendingSwitch, children: M.save.confirmDiscard }),
@@ -968,7 +965,7 @@ function idErrorOf(stored, takenIds2) {
 }
 function ProfileFields(props) {
   const { stored, editable } = props;
-  const state = read4(loadState);
+  const state = read(loadState);
   const takenIds2 = state.status === "ready" ? state.catalog.takenIds : [];
   const { draft } = stored;
   const idError = idErrorOf(stored, takenIds2);
@@ -1044,22 +1041,20 @@ function PluginModeRow(props) {
 }
 
 // fork-plugins/agent-profile-editor/src/panel-save.tsx
-import { Button as Button2, Callout as Callout2, Row as Row2, Stack as Stack2, Text as Text2 } from "orca";
-import { jsx as jsx2, jsxs as jsxs2 } from "orca/jsx-runtime";
 function SaveSection(props) {
   const { stored, save, dirty } = props;
   const creating = stored.mode === "create";
   const saving = save.status === "saving";
   const canSave = !saving && stored.draft.name.trim() !== "" && props.idError === void 0 && (creating || dirty);
-  return /* @__PURE__ */ jsxs2(Stack2, { gap: "sm", children: [
-    /* @__PURE__ */ jsxs2(Row2, { gap: "xs", children: [
-      /* @__PURE__ */ jsx2(Button2, { disabled: !canSave, onPress: () => void saveDraft(), children: saving ? M.save.saving : creating ? M.save.create : M.save.save }),
-      /* @__PURE__ */ jsx2(Button2, { variant: "outline", disabled: saving || !dirty, onPress: discardChanges, children: M.save.discard })
+  return /* @__PURE__ */ jsxs(Stack, { gap: "sm", children: [
+    /* @__PURE__ */ jsxs(Row, { gap: "xs", children: [
+      /* @__PURE__ */ jsx(Button, { disabled: !canSave, onPress: () => void saveDraft(), children: saving ? M.save.saving : creating ? M.save.create : M.save.save }),
+      /* @__PURE__ */ jsx(Button, { variant: "outline", disabled: saving || !dirty, onPress: discardChanges, children: M.save.discard })
     ] }),
-    save.status === "saved" ? /* @__PURE__ */ jsx2(Callout2, { tone: "success", children: M.save.saved }) : null,
-    save.status === "refused" ? /* @__PURE__ */ jsx2(Callout2, { tone: "danger", title: M.save.failureTitle, children: M.save.reasons[save.reason] }) : null,
-    save.status === "failed" ? /* @__PURE__ */ jsx2(Callout2, { tone: "danger", title: M.save.failureTitle, children: M.save.requestFailed[save.error.kind] }) : null,
-    /* @__PURE__ */ jsxs2(Text2, { size: "xs", muted: true, children: [
+    save.status === "saved" ? /* @__PURE__ */ jsx(Callout, { tone: "success", children: M.save.saved }) : null,
+    save.status === "refused" ? /* @__PURE__ */ jsx(Callout, { tone: "danger", title: M.save.failureTitle, children: M.save.reasons[save.reason] }) : null,
+    save.status === "failed" ? /* @__PURE__ */ jsx(Callout, { tone: "danger", title: M.save.failureTitle, children: M.save.requestFailed[save.error.kind] }) : null,
+    /* @__PURE__ */ jsxs(Text, { size: "xs", muted: true, children: [
       M.tipsBasis,
       props.usageNote ? ` ${props.usageNote}` : ""
     ] })
@@ -1067,8 +1062,6 @@ function SaveSection(props) {
 }
 
 // fork-plugins/agent-profile-editor/src/panel-switches.tsx
-import { Badge as Badge2, Callout as Callout3, Heading, Row as Row3, Separator, Stack as Stack3, Switch, Text as Text3 } from "orca";
-import { jsx as jsx3, jsxs as jsxs3 } from "orca/jsx-runtime";
 function pluginDelta(row, locale) {
   const parts = [];
   if (row.measuredDelta !== null) {
@@ -1085,9 +1078,9 @@ function pluginDelta(row, locale) {
 }
 function PluginRow(props) {
   const { row, tip } = props;
-  return /* @__PURE__ */ jsxs3(Stack3, { gap: "xs", children: [
-    /* @__PURE__ */ jsxs3(Row3, { justify: "between", align: "center", gap: "sm", children: [
-      /* @__PURE__ */ jsx3(
+  return /* @__PURE__ */ jsxs(Stack, { gap: "xs", children: [
+    /* @__PURE__ */ jsxs(Row, { justify: "between", align: "center", gap: "sm", children: [
+      /* @__PURE__ */ jsx(
         Switch,
         {
           label: row.name,
@@ -1096,25 +1089,25 @@ function PluginRow(props) {
           onChange: (on2) => togglePlugin(row.id, on2)
         }
       ),
-      /* @__PURE__ */ jsxs3(Row3, { gap: "xs", align: "center", children: [
-        row.locked ? /* @__PURE__ */ jsx3(Badge2, { tone: "neutral", children: M.plugins.organization }) : null,
-        row.notInstalled && props.inventoryKnown ? /* @__PURE__ */ jsx3(Badge2, { tone: "warning", children: M.plugins.notInstalled }) : null
+      /* @__PURE__ */ jsxs(Row, { gap: "xs", align: "center", children: [
+        row.locked ? /* @__PURE__ */ jsx(Badge, { tone: "neutral", children: M.plugins.organization }) : null,
+        row.notInstalled && props.inventoryKnown ? /* @__PURE__ */ jsx(Badge, { tone: "warning", children: M.plugins.notInstalled }) : null
       ] })
     ] }),
-    /* @__PURE__ */ jsx3(Text3, { size: "xs", muted: true, children: row.notInstalled || !props.weightsKnown ? M.delta.none : pluginDelta(row, props.locale) }),
-    tip ? /* @__PURE__ */ jsx3(Row3, { children: /* @__PURE__ */ jsx3(Badge2, { tone: "warning", children: M.tip.badge(tip.runs) }) }) : null
+    /* @__PURE__ */ jsx(Text, { size: "xs", muted: true, children: row.notInstalled || !props.weightsKnown ? M.delta.none : pluginDelta(row, props.locale) }),
+    tip ? /* @__PURE__ */ jsx(Row, { children: /* @__PURE__ */ jsx(Badge, { tone: "warning", children: M.tip.badge(tip.runs) }) }) : null
   ] });
 }
 function PluginSwitches(props) {
   const { rows, stored, editable } = props;
   const custom = stored.draft.enabledPlugins !== null;
   const switchable = editable && (props.inventoryKnown || custom);
-  return /* @__PURE__ */ jsxs3(Stack3, { gap: "sm", children: [
-    /* @__PURE__ */ jsx3(Heading, { level: 2, children: M.plugins.title }),
-    /* @__PURE__ */ jsx3(PluginModeRow, { custom, editable }),
-    !custom && !stored.pluginListNoted && editable ? /* @__PURE__ */ jsx3(Text3, { size: "xs", muted: true, children: M.plugins.firstSwitchNote }) : null,
-    rows.plugins.length === 0 ? /* @__PURE__ */ jsx3(Text3, { muted: true, children: M.plugins.empty }) : null,
-    rows.plugins.map((row) => /* @__PURE__ */ jsx3(
+  return /* @__PURE__ */ jsxs(Stack, { gap: "sm", children: [
+    /* @__PURE__ */ jsx(Heading, { level: 2, children: M.plugins.title }),
+    /* @__PURE__ */ jsx(PluginModeRow, { custom, editable }),
+    !custom && !stored.pluginListNoted && editable ? /* @__PURE__ */ jsx(Text, { size: "xs", muted: true, children: M.plugins.firstSwitchNote }) : null,
+    rows.plugins.length === 0 ? /* @__PURE__ */ jsx(Text, { muted: true, children: M.plugins.empty }) : null,
+    rows.plugins.map((row) => /* @__PURE__ */ jsx(
       PluginRow,
       {
         row,
@@ -1138,9 +1131,9 @@ function McpSwitches(props) {
   const { rows, stored, editable, locale } = props;
   const strict = stored.draft.mcpServerNames !== null;
   const difference = rows.strict.estimatedWithoutStrict - rows.strict.estimatedWithStrict;
-  return /* @__PURE__ */ jsxs3(Stack3, { gap: "sm", children: [
-    /* @__PURE__ */ jsx3(Heading, { level: 2, children: M.mcp.title }),
-    /* @__PURE__ */ jsx3(
+  return /* @__PURE__ */ jsxs(Stack, { gap: "sm", children: [
+    /* @__PURE__ */ jsx(Heading, { level: 2, children: M.mcp.title }),
+    /* @__PURE__ */ jsx(
       Switch,
       {
         label: M.mcp.strictLabel,
@@ -1149,14 +1142,14 @@ function McpSwitches(props) {
         onChange: setStrictMcp
       }
     ),
-    /* @__PURE__ */ jsxs3(Text3, { size: "xs", muted: true, children: [
+    /* @__PURE__ */ jsxs(Text, { size: "xs", muted: true, children: [
       M.mcp.strictHint,
       props.weightsKnown && difference !== 0 ? ` ${difference > 0 ? M.mcp.strictSaves(formatTokens(difference, locale)) : M.mcp.strictCosts(formatTokens(-difference, locale))}` : ""
     ] }),
-    stored.draft.profileMcpServerNames.length === 0 && strict ? /* @__PURE__ */ jsx3(Callout3, { tone: "neutral", children: M.mcp.noProfileServers }) : null,
-    rows.mcp.length > 0 ? /* @__PURE__ */ jsx3(Separator, {}) : null,
-    rows.mcp.map((row) => /* @__PURE__ */ jsxs3(Row3, { justify: "between", align: "center", gap: "sm", children: [
-      /* @__PURE__ */ jsx3(
+    stored.draft.profileMcpServerNames.length === 0 && strict ? /* @__PURE__ */ jsx(Callout, { tone: "neutral", children: M.mcp.noProfileServers }) : null,
+    rows.mcp.length > 0 ? /* @__PURE__ */ jsx(Separator, {}) : null,
+    rows.mcp.map((row) => /* @__PURE__ */ jsxs(Row, { justify: "between", align: "center", gap: "sm", children: [
+      /* @__PURE__ */ jsx(
         Switch,
         {
           label: row.name,
@@ -1165,26 +1158,24 @@ function McpSwitches(props) {
           onChange: (on2) => toggleMcp(row.name, on2)
         }
       ),
-      /* @__PURE__ */ jsx3(Text3, { size: "xs", muted: true, children: [
+      /* @__PURE__ */ jsx(Text, { size: "xs", muted: true, children: [
         mcpNote(row),
         !row.on && row.source !== "profile" ? M.mcp.notLoaded : null,
         props.weightsKnown && row.estimatedDelta > 0 ? M.delta.estimated(formatTokens(row.estimatedDelta, locale)) : null
       ].filter((part) => part !== null).join(" \xB7 ") })
     ] }, `${row.source}:${row.name}`)),
-    /* @__PURE__ */ jsx3(Text3, { size: "xs", muted: true, children: M.mcp.readOnlyNote })
+    /* @__PURE__ */ jsx(Text, { size: "xs", muted: true, children: M.mcp.readOnlyNote })
   ] });
 }
 
 // fork-plugins/agent-profile-editor/src/panel-weight.tsx
-import { Callout as Callout4, Heading as Heading2, KeyValue, Progress, Row as Row4, Stack as Stack4, Text as Text4 } from "orca";
-import { jsx as jsx4, jsxs as jsxs4 } from "orca/jsx-runtime";
 function WeightSection(props) {
   const { weights, bar, locale } = props;
   const accountOnly = "scope" in weights.target ? weights.target.reason : null;
   if (weights.status === "unavailable" || !bar) {
-    return /* @__PURE__ */ jsxs4(Stack4, { gap: "sm", children: [
-      /* @__PURE__ */ jsx4(Heading2, { level: 2, children: M.weight.title }),
-      /* @__PURE__ */ jsx4(Callout4, { tone: "warning", title: M.weight.unavailableTitle, children: weights.status === "unavailable" ? M.weight.unavailable[weights.error.kind] : M.weight.unavailable.failed })
+    return /* @__PURE__ */ jsxs(Stack, { gap: "sm", children: [
+      /* @__PURE__ */ jsx(Heading, { level: 2, children: M.weight.title }),
+      /* @__PURE__ */ jsx(Callout, { tone: "warning", title: M.weight.unavailableTitle, children: weights.status === "unavailable" ? M.weight.unavailable[weights.error.kind] : M.weight.unavailable.failed })
     ] });
   }
   const total = bar.measured + bar.estimated;
@@ -1192,17 +1183,17 @@ function WeightSection(props) {
   const measuring = weights.reading.pending.filter(
     (id) => !weights.reading.failed.includes(id)
   ).length;
-  return /* @__PURE__ */ jsxs4(Stack4, { gap: "sm", children: [
-    /* @__PURE__ */ jsx4(Heading2, { level: 2, children: M.weight.title }),
-    /* @__PURE__ */ jsx4(Progress, { label: M.weight.total, value: bar.percent }),
-    /* @__PURE__ */ jsxs4(Row4, { justify: "between", align: "center", children: [
-      /* @__PURE__ */ jsx4(Text4, { weight: "semibold", children: M.weight.total }),
-      /* @__PURE__ */ jsxs4(Text4, { weight: "semibold", children: [
+  return /* @__PURE__ */ jsxs(Stack, { gap: "sm", children: [
+    /* @__PURE__ */ jsx(Heading, { level: 2, children: M.weight.title }),
+    /* @__PURE__ */ jsx(Progress, { label: M.weight.total, value: bar.percent }),
+    /* @__PURE__ */ jsxs(Row, { justify: "between", align: "center", children: [
+      /* @__PURE__ */ jsx(Text, { weight: "semibold", children: M.weight.total }),
+      /* @__PURE__ */ jsxs(Text, { weight: "semibold", children: [
         prefix,
         formatTokens(total, locale)
       ] })
     ] }),
-    /* @__PURE__ */ jsx4(
+    /* @__PURE__ */ jsx(
       KeyValue,
       {
         items: [
@@ -1211,11 +1202,11 @@ function WeightSection(props) {
         ]
       }
     ),
-    bar.atLeast ? /* @__PURE__ */ jsx4(Text4, { size: "xs", muted: true, children: M.weight.measuring(measuring) }) : null,
-    bar.failedPlugins.length > 0 ? /* @__PURE__ */ jsx4(Text4, { size: "xs", tone: "warning", children: M.weight.failed(bar.failedPlugins.length) }) : null,
-    bar.unknownPlugins.length > 0 ? /* @__PURE__ */ jsx4(Text4, { size: "xs", tone: "warning", children: M.weight.unknown(bar.unknownPlugins.length) }) : null,
-    bar.unmeasuredPluginDirs > 0 ? /* @__PURE__ */ jsx4(Text4, { size: "xs", muted: true, children: M.weight.dirs(bar.unmeasuredPluginDirs) }) : null,
-    accountOnly ? /* @__PURE__ */ jsxs4(Text4, { size: "xs", muted: true, children: [
+    bar.atLeast ? /* @__PURE__ */ jsx(Text, { size: "xs", muted: true, children: M.weight.measuring(measuring) }) : null,
+    bar.failedPlugins.length > 0 ? /* @__PURE__ */ jsx(Text, { size: "xs", tone: "warning", children: M.weight.failed(bar.failedPlugins.length) }) : null,
+    bar.unknownPlugins.length > 0 ? /* @__PURE__ */ jsx(Text, { size: "xs", tone: "warning", children: M.weight.unknown(bar.unknownPlugins.length) }) : null,
+    bar.unmeasuredPluginDirs > 0 ? /* @__PURE__ */ jsx(Text, { size: "xs", muted: true, children: M.weight.dirs(bar.unmeasuredPluginDirs) }) : null,
+    accountOnly ? /* @__PURE__ */ jsxs(Text, { size: "xs", muted: true, children: [
       M.weight.accountOnly[accountOnly],
       " ",
       M.weight.mcpJsonNote
@@ -1224,7 +1215,6 @@ function WeightSection(props) {
 }
 
 // fork-plugins/agent-profile-editor/src/panel.tsx
-import { jsx as jsx5, jsxs as jsxs5 } from "orca/jsx-runtime";
 var WEIGHT_POLL_MS = 3e3;
 function setup(ctx) {
   void refreshSnapshot().then(() => ensureUsage());
@@ -1249,13 +1239,13 @@ function setup(ctx) {
   );
 }
 function Editor() {
-  const state = read5(loadState);
-  const stored = read5(storedDraft);
+  const state = read(loadState);
+  const stored = read(storedDraft);
   if (state.status !== "ready") {
     return null;
   }
   if (!stored) {
-    return /* @__PURE__ */ jsx5(EmptyState, { title: M.noProfiles, description: M.noProfilesHint, icon: "agent", children: /* @__PURE__ */ jsx5(Button3, { onPress: () => requestSwitch({ kind: "new" }), children: M.newProfile }) });
+    return /* @__PURE__ */ jsx(EmptyState, { title: M.noProfiles, description: M.noProfilesHint, icon: "agent", children: /* @__PURE__ */ jsx(Button, { onPress: () => requestSwitch({ kind: "new" }), children: M.newProfile }) });
   }
   const locale = env.locale;
   const entry = entryOf(state.catalog.entries, stored.mode === "update" ? stored.baseId : null);
@@ -1264,7 +1254,7 @@ function Editor() {
   const { reading, known } = weightReadingOf(state);
   const rows = profileEditorSwitchRows(stored.draft, reading);
   const bar = state.weights.status === "ready" ? profileWeightBar(stored.draft, reading) : null;
-  const usage = read5(usageState);
+  const usage = read(usageState);
   const tips = usage !== null && usage !== "loading" && usage.status === "ready" ? unusedPluginTips(
     { runs: usage.runs },
     {
@@ -1274,14 +1264,14 @@ function Editor() {
     }
   ) : {};
   const usageNote = usage !== null && usage !== "loading" && usage.status === "unavailable" ? M.usageUnavailable : null;
-  return /* @__PURE__ */ jsxs5(Stack5, { gap: "md", children: [
-    /* @__PURE__ */ jsx5(ProfileHeader, { entries: state.catalog.entries, stored, editability }),
-    /* @__PURE__ */ jsx5(DraftNotices, {}),
-    /* @__PURE__ */ jsx5(ProfileFields, { stored, editable }),
-    /* @__PURE__ */ jsx5(Separator2, {}),
-    /* @__PURE__ */ jsx5(WeightSection, { weights: state.weights, bar, locale }),
-    /* @__PURE__ */ jsx5(Separator2, {}),
-    /* @__PURE__ */ jsx5(
+  return /* @__PURE__ */ jsxs(Stack, { gap: "md", children: [
+    /* @__PURE__ */ jsx(ProfileHeader, { entries: state.catalog.entries, stored, editability }),
+    /* @__PURE__ */ jsx(DraftNotices, {}),
+    /* @__PURE__ */ jsx(ProfileFields, { stored, editable }),
+    /* @__PURE__ */ jsx(Separator, {}),
+    /* @__PURE__ */ jsx(WeightSection, { weights: state.weights, bar, locale }),
+    /* @__PURE__ */ jsx(Separator, {}),
+    /* @__PURE__ */ jsx(
       PluginSwitches,
       {
         rows,
@@ -1292,8 +1282,8 @@ function Editor() {
         locale
       }
     ),
-    /* @__PURE__ */ jsx5(Separator2, {}),
-    /* @__PURE__ */ jsx5(
+    /* @__PURE__ */ jsx(Separator, {}),
+    /* @__PURE__ */ jsx(
       McpSwitches,
       {
         rows,
@@ -1303,12 +1293,12 @@ function Editor() {
         locale
       }
     ),
-    /* @__PURE__ */ jsx5(Separator2, {}),
-    editable ? /* @__PURE__ */ jsx5(
+    /* @__PURE__ */ jsx(Separator, {}),
+    editable ? /* @__PURE__ */ jsx(
       SaveSection,
       {
         stored,
-        save: read5(saveState),
+        save: read(saveState),
         dirty: isDraftDirty(stored),
         idError: idErrorOf(stored, state.catalog.takenIds),
         usageNote
@@ -1317,17 +1307,17 @@ function Editor() {
   ] });
 }
 function Panel() {
-  const state = read5(loadState);
+  const state = read(loadState);
   if (state.status === "loading") {
-    return /* @__PURE__ */ jsx5(Spinner, { label: M.loading });
+    return /* @__PURE__ */ jsx(Spinner, { label: M.loading });
   }
   if (state.status === "failed") {
-    return /* @__PURE__ */ jsxs5(Stack5, { gap: "sm", children: [
-      /* @__PURE__ */ jsx5(Callout5, { tone: "danger", title: M.title, children: M.loadFailed[state.error.kind] }),
-      /* @__PURE__ */ jsx5(Button3, { variant: "outline", onPress: () => void refreshSnapshot(), children: M.retry })
+    return /* @__PURE__ */ jsxs(Stack, { gap: "sm", children: [
+      /* @__PURE__ */ jsx(Callout, { tone: "danger", title: M.title, children: M.loadFailed[state.error.kind] }),
+      /* @__PURE__ */ jsx(Button, { variant: "outline", onPress: () => void refreshSnapshot(), children: M.retry })
     ] });
   }
-  return /* @__PURE__ */ jsx5(Editor, {});
+  return /* @__PURE__ */ jsx(Editor, {});
 }
 export {
   Panel as default,
