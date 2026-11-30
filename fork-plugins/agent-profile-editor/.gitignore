@@ -1,0 +1,4 @@
+node_modules/
+.orca/
+# The root .gitignore ignores dist/; this bundle is committed because Orca loads the plugin without a build.
+!dist/

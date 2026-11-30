@@ -350,6 +350,10 @@ import {
   ScreencastUnsubscribe
 } from './browser/browser-screencast-params'
 import { BrowserOpenUrlParams, BrowserTabCreateParams } from './browser/browser-tab-create-params'
+import {
+  ProfileEditorCatalogParams,
+  ProfileEditorSaveParams
+} from './claude-plugins/agent-profile-editor-params'
 import { ClaudePluginInventoryParams } from './claude-plugins/claude-plugin-inventory-params'
 import {
   ClientEventsSubscribeParams,
@@ -1578,6 +1582,8 @@ export const RPC_PARAMS_BY_METHOD = {
   'browser.wait': Wait,
   'browser.zoom': PageZoom,
   'claudePlugins.inventory': ClaudePluginInventoryParams,
+  'claudePlugins.profileEditorCatalog': ProfileEditorCatalogParams,
+  'claudePlugins.profileEditorSave': ProfileEditorSaveParams,
   'claudePlugins.weights': ClaudePluginInventoryParams,
   'clipboard.abortImageUpload': AbortImageUpload,
   'clipboard.appendImageUploadChunk': AppendImageUploadChunk,

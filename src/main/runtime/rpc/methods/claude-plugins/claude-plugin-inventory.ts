@@ -4,6 +4,7 @@ import { ClaudePluginInventoryParams } from '../../../../../shared/rpc-contract/
 import { parseExecutionHostId } from '../../../../../shared/execution-host/execution-host'
 import { parseWslUncPath } from '../../../../../shared/file-access/wsl-paths'
 import { readClaudePluginInventory } from '../../../../claude/plugin-inventory/claude-plugin-inventory'
+import { AGENT_PROFILE_EDITOR_METHODS } from './agent-profile-editor-methods'
 import { readClaudePluginWeights } from '../../../../claude/context-weight/claude-plugin-weight-service'
 import {
   assertWslUncPathRunning,
@@ -103,5 +104,6 @@ export const CLAUDE_PLUGIN_METHODS = [
     params: ClaudePluginInventoryParams,
     handler: async (params, { runtime }) =>
       readClaudePluginWeights(await claudePluginWeightRequest(params, runtime))
-  })
+  }),
+  ...AGENT_PROFILE_EDITOR_METHODS
 ]

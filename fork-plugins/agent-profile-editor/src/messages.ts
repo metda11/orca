@@ -1,0 +1,159 @@
+// Every text the panel shows. The plugin has no access to Orca's translations, so, like the start
+// picker, the texts are English only; a locale catalog can replace this file later.
+import type {
+  AgentProfileCopyOnlyReason,
+  AgentProfileSaveRefusal
+} from '../../../src/shared/agent-profile/editor/agent-profile-editor-types'
+import type { EditorFailure } from '../../../src/shared/agent-profile/editor/editor-failure'
+
+export const formatTokens = (tokens: number, locale: string): string =>
+  new Intl.NumberFormat(locale).format(Math.round(tokens))
+
+const plural = (count: number, one: string, many: string): string => (count === 1 ? one : many)
+
+export const M = {
+  title: 'Agent profiles',
+  loading: 'Loading profiles…',
+  retry: 'Try again',
+  noProfiles: 'No profiles yet',
+  noProfilesHint: 'Create one to choose what Claude loads at the start.',
+  profileLabel: 'Profile',
+  newProfile: 'New',
+  copyProfile: 'Copy',
+  copyToEdit: 'Copy to edit',
+  newProfileName: 'New profile',
+  groups: { local: 'Local', default: 'Default', central: 'Central' },
+  badges: { local: 'Local', default: 'Default', central: 'Central', account: 'Account' },
+  copyOnly: {
+    central: 'A central profile is shared by your team and cannot be changed here.',
+    default: 'A default profile stays as shipped. Copy it to change it.',
+    account: 'This profile is linked to a Claude account. Copying it drops the account link.'
+  } satisfies Record<AgentProfileCopyOnlyReason, string>,
+  readOnlyTitle: 'Read-only',
+  fields: {
+    id: 'ID',
+    idHint: 'Letters, digits, dash and underscore, up to 64 characters.',
+    idInvalid: 'Use letters, digits, dash and underscore only (1 to 64 characters).',
+    idTaken: 'This ID is already used by another profile.',
+    name: 'Name',
+    nameRequired: 'A name is required.',
+    group: 'Group',
+    description: 'Description',
+    permissionsNote: 'Permissions note'
+  },
+  unchangedNote: 'Model, permissions and system prompt stay unchanged.',
+  weight: {
+    title: 'Context weight',
+    total: 'Total weight',
+    measured: 'Measured (plugins)',
+    estimated: 'Estimated (MCP, about 3,000 per server)',
+    atLeast: 'at least',
+    measuring: (n: number) => `${n} ${plural(n, 'plugin is', 'plugins are')} being measured`,
+    failed: (n: number) =>
+      `${n} ${plural(n, 'measurement', 'measurements')} failed and not counted`,
+    unknown: (n: number) =>
+      `${n} ${plural(n, 'plugin is', 'plugins are')} not installed and not counted`,
+    dirs: (n: number) =>
+      `${n} plugin ${plural(n, 'folder', 'folders')} cannot be measured and not counted`,
+    unavailableTitle: 'Weights unavailable',
+    unavailable: {
+      runtime_unavailable: 'Orca could not be reached, so no weights are shown.',
+      refused: 'Orca refused to read the weights.',
+      timeout: 'Reading the weights took too long.',
+      too_large: 'The weights answer was too large.',
+      failed: 'The weights could not be read.'
+    } satisfies Record<EditorFailure['kind'], string>,
+    accountOnly: {
+      ssh: 'This workspace runs on an SSH host: only your account’s plugins are weighed.',
+      runtime: 'This workspace runs on another host: only your account’s plugins are weighed.',
+      wsl: 'This workspace is in WSL: only your account’s plugins are weighed.',
+      'no-workspace': 'No workspace is open: only your account’s plugins are weighed.'
+    },
+    mcpJsonNote: 'The workspace .mcp.json is not considered.'
+  },
+  plugins: {
+    title: 'Plugins',
+    mode: { default: 'Claude default', custom: 'Custom selection' },
+    backToDefault: 'Back to Claude default',
+    firstSwitchNote:
+      'Switching one plugin turns the Claude default into a fixed list: plugins you install later stay off for this profile.',
+    organization: 'Organization – always loads',
+    notInstalled: 'Not installed',
+    empty: 'No plugins are installed.',
+    switchLabel: (name: string) => `Plugin ${name}`
+  },
+  delta: {
+    measured: (formatted: string) => `+${formatted} measured`,
+    estimated: (formatted: string) => `+~${formatted} MCP estimated`,
+    measuring: 'measuring…',
+    failed: 'measurement failed',
+    none: '–'
+  },
+  mcp: {
+    title: 'MCP servers',
+    strictLabel: 'Load only profile servers',
+    strictHint:
+      'Off: Claude loads the servers of your plugins and the workspace. On: only the servers listed here.',
+    strictSaves: (formatted: string) => `Saves ~${formatted} estimated`,
+    strictCosts: (formatted: string) => `Adds ~${formatted} estimated`,
+    noProfileServers:
+      'This profile has no MCP servers of its own. Creating new server configs is not part of this editor.',
+    fromPlugin: 'from a plugin',
+    fromWorkspace: 'from the workspace',
+    notLoaded: 'not loaded',
+    readOnlyNote:
+      'Servers of plugins and the workspace follow the plugin switches and cannot be switched one by one.',
+    switchLabel: (name: string) => `MCP server ${name}`
+  },
+  tip: {
+    badge: (runs: number) => `No use detected in ${runs} runs`,
+    text: (runs: number) => `No skill, agent or MCP call detected in the last ${runs} runs`
+  },
+  save: {
+    save: 'Save',
+    create: 'Create profile',
+    saving: 'Saving…',
+    discard: 'Discard changes',
+    saved: 'Saved. Selectable in the start picker.',
+    confirmDiscardTitle: 'Discard unsaved changes?',
+    confirmDiscard: 'Discard',
+    keepEditing: 'Keep editing',
+    restored: 'Unsaved draft restored.',
+    changedTitle: 'Changed meanwhile',
+    changed: 'This profile was changed after you started editing.',
+    reload: 'Reload',
+    saveAsCopy: 'Save as copy',
+    gone: 'The profile you were editing no longer exists. The draft was discarded.',
+    failureTitle: 'Not saved',
+    reasons: {
+      invalid_profile: 'The profile is not valid. Check the name and ID.',
+      account_profile:
+        'A profile linked to a Claude account cannot be changed here. Copy it instead.',
+      default_read_only: 'A default profile cannot be changed. Copy it instead.',
+      reserved_default_id: 'This ID belongs to a default profile.',
+      central_id: 'A central profile already uses this ID.',
+      id_taken: 'This ID is already used by another profile.',
+      not_found: 'The profile does not exist any more.',
+      conflict: 'The profile was changed after you started editing.',
+      unknown_mcp_server: 'An MCP server of this profile could not be found.',
+      unavailable: 'This Orca cannot store profiles.'
+    } satisfies Record<AgentProfileSaveRefusal, string>,
+    requestFailed: {
+      runtime_unavailable: 'Orca could not be reached.',
+      refused: 'Orca refused the request.',
+      timeout: 'Orca took too long to answer.',
+      too_large: 'The request was too large.',
+      failed: 'The request failed.'
+    } satisfies Record<EditorFailure['kind'], string>
+  },
+  loadFailed: {
+    runtime_unavailable: 'Orca could not be reached. Is the app running?',
+    refused: 'Orca refused to list the profiles.',
+    timeout: 'Orca took too long to answer.',
+    too_large: 'The profile list was too large.',
+    failed: 'The profiles could not be loaded.'
+  } satisfies Record<EditorFailure['kind'], string>,
+  tipsBasis:
+    'Tips come from your recent runs. Skills, subagents and MCP calls are detected; slash commands and hooks are not.',
+  usageUnavailable: 'Usage tips are not available: usage tracking is off or has no runs yet.'
+}

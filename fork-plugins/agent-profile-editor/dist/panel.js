@@ -1,0 +1,1336 @@
+// Built from src/panel.tsx by build.mjs. Do not edit.
+
+// fork-plugins/agent-profile-editor/src/orca-api.ts
+import {
+  atom,
+  Badge,
+  Button,
+  Callout,
+  EmptyState,
+  env,
+  Field,
+  Heading,
+  Input,
+  KeyValue,
+  on,
+  plugin,
+  Progress,
+  read,
+  Row,
+  Select,
+  Separator,
+  set,
+  Spinner,
+  Stack,
+  Switch,
+  Text,
+  Textarea,
+  update
+} from "orca";
+
+// src/shared/agent-profile/loadout/claude-loadout-compare.ts
+function normalizeMcpServerKey(name) {
+  return name.replace(/[^A-Za-z0-9_-]/g, "_");
+}
+function pluginNameOf(pluginId) {
+  const at = pluginId.lastIndexOf("@");
+  return at > 0 ? pluginId.slice(0, at) : pluginId;
+}
+
+// src/shared/agent-profile/editor/agent-profile-unused-tips.ts
+var MIN_RUNS_FOR_UNUSED_TIP = 3;
+var mcpPrefixOf = (pluginId) => `plugin_${normalizeMcpServerKey(pluginNameOf(pluginId))}_`;
+function unusedPluginTips(report, scope) {
+  const runs = report.runs.filter(
+    (run) => scope.profileIds.includes(run.profileId) && run.ist !== null && run.usage !== null
+  );
+  const byPrefixLength = [...scope.pluginIds].sort(
+    (a, b) => mcpPrefixOf(b).length - mcpPrefixOf(a).length
+  );
+  const tips = {};
+  for (const id of scope.pluginIds) {
+    if (scope.syncedIds.includes(id)) {
+      continue;
+    }
+    const name = pluginNameOf(id);
+    const offered = runs.filter((run) => run.ist?.plugins.includes(name));
+    if (offered.length < MIN_RUNS_FOR_UNUSED_TIP) {
+      continue;
+    }
+    const used = offered.some((run) => {
+      const usage = run.usage;
+      if (!usage) {
+        return false;
+      }
+      return usage.skills.some((entry) => entry.name.startsWith(`${name}:`)) || usage.subagents.some((entry) => entry.name.startsWith(`${name}:`)) || usage.mcpServers.some(
+        (key) => byPrefixLength.find((other) => key.startsWith(mcpPrefixOf(other))) === id
+      );
+    });
+    if (!used) {
+      tips[id] = { runs: offered.length };
+    }
+  }
+  return tips;
+}
+
+// src/shared/agent-profile/profile-context-weight.ts
+var ESTIMATED_TOKENS_PER_MCP_SERVER = 3e3;
+function weighProfileContext(profile, inventory, measurements) {
+  const chosen = profile.enabledPlugins ? new Set(profile.enabledPlugins) : null;
+  const installed = new Set(inventory.plugins.map((plugin2) => plugin2.id));
+  const active = inventory.plugins.filter(
+    (plugin2) => chosen ? (
+      // Org-synced plugins load whatever enabledPlugins says.
+      chosen.has(plugin2.id) || plugin2.scope === "synced"
+    ) : plugin2.enabled
+  );
+  const measuredPlugins = [];
+  const pending = [];
+  for (const plugin2 of active) {
+    const tokens = measurements[plugin2.id];
+    if (tokens === void 0) {
+      pending.push(plugin2.id);
+    } else {
+      measuredPlugins.push({
+        id: plugin2.id,
+        tokens,
+        locked: chosen !== null && !chosen.has(plugin2.id)
+      });
+    }
+  }
+  const servers = [];
+  const seen = /* @__PURE__ */ new Set();
+  const addServer = (name, source) => {
+    if (!seen.has(name)) {
+      seen.add(name);
+      servers.push({ name, source, tokens: ESTIMATED_TOKENS_PER_MCP_SERVER });
+    }
+  };
+  if (profile.mcpServers) {
+    for (const name of Object.keys(profile.mcpServers)) {
+      addServer(name, "profile");
+    }
+  } else {
+    for (const plugin2 of active) {
+      for (const name of plugin2.mcpServers) {
+        addServer(`${plugin2.name}:${name}`, "plugin");
+      }
+    }
+    for (const name of inventory.workspaceMcpServers) {
+      addServer(name, "workspace");
+    }
+  }
+  return {
+    measured: {
+      tokens: measuredPlugins.reduce((sum, plugin2) => sum + plugin2.tokens, 0),
+      plugins: measuredPlugins
+    },
+    estimated: {
+      tokens: servers.reduce((sum, server) => sum + server.tokens, 0),
+      mcpServers: servers
+    },
+    pending,
+    unknownPlugins: [...chosen ?? []].filter((id) => !installed.has(id)),
+    unmeasuredPluginDirs: profile.pluginDirs?.length ?? 0
+  };
+}
+
+// src/shared/agent-profile/claude-profile-files.ts
+var PROFILE_ID_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;
+function isSafeAgentProfileId(id) {
+  return PROFILE_ID_PATTERN.test(id);
+}
+
+// src/shared/agent-profile/editor/agent-profile-copy.ts
+var MAX_ID_LENGTH = 64;
+function slugOf(base) {
+  if (isSafeAgentProfileId(base)) {
+    return base;
+  }
+  const folded = base.replace(/ä/gi, (c) => c === "\xE4" ? "ae" : "Ae").replace(/ö/gi, (c) => c === "\xF6" ? "oe" : "Oe").replace(/ü/gi, (c) => c === "\xFC" ? "ue" : "Ue").replace(/ß/g, "ss").normalize("NFKD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9_-]+/g, "-").replace(/-+/g, "-").replace(/^-+|-+$/g, "");
+  return folded || "profile";
+}
+function freshAgentProfileId(base, taken, suffix) {
+  const slug = slugOf(base);
+  for (let n = 1; ; n += 1) {
+    const tail = `${suffix ? `-${suffix}` : ""}${n === 1 ? "" : `-${n}`}`;
+    const candidate = `${slug.slice(0, MAX_ID_LENGTH - tail.length)}${tail}`;
+    if (!taken.has(candidate)) {
+      return candidate;
+    }
+  }
+}
+function copyAgentProfileForEditing(source, takenIds2) {
+  const { accountId: _accountId, ...rest } = structuredClone(source);
+  return {
+    ...rest,
+    id: freshAgentProfileId(source.id, takenIds2, "copy"),
+    name: `${source.name} (copy)`
+  };
+}
+
+// src/shared/agent-profile/editor/agent-profile-draft.ts
+var unique = (values) => [...new Set(values)];
+function trimmedOrUndefined(value) {
+  const trimmed = value?.trim();
+  return trimmed ? trimmed : void 0;
+}
+function draftFromProfile(profile) {
+  return {
+    id: profile.id,
+    name: profile.name,
+    ...profile.group === void 0 ? {} : { group: profile.group },
+    ...profile.description === void 0 ? {} : { description: profile.description },
+    ...profile.permissionsNote === void 0 ? {} : { permissionsNote: profile.permissionsNote },
+    enabledPlugins: profile.enabledPlugins ? [...profile.enabledPlugins] : null,
+    mcpServerNames: profile.mcpServerNames ? [...profile.mcpServerNames] : null,
+    pluginDirs: [...profile.pluginDirs ?? []],
+    profileMcpServerNames: [...profile.mcpServerNames ?? []]
+  };
+}
+function newAgentProfileDraft(name, takenIds2) {
+  return {
+    id: freshAgentProfileId(name, takenIds2),
+    name,
+    enabledPlugins: null,
+    mcpServerNames: null,
+    pluginDirs: [],
+    profileMcpServerNames: []
+  };
+}
+function normalizeEditorFields(fields) {
+  const group = trimmedOrUndefined(fields.group);
+  const description = trimmedOrUndefined(fields.description);
+  const permissionsNote = trimmedOrUndefined(fields.permissionsNote);
+  return {
+    name: fields.name.trim(),
+    ...group === void 0 ? {} : { group },
+    ...description === void 0 ? {} : { description },
+    ...permissionsNote === void 0 ? {} : { permissionsNote },
+    enabledPlugins: fields.enabledPlugins ? unique(fields.enabledPlugins) : null,
+    mcpServerNames: fields.mcpServerNames ? unique(fields.mcpServerNames) : null
+  };
+}
+function editorFieldsOf(draft) {
+  return normalizeEditorFields({
+    name: draft.name,
+    group: draft.group,
+    description: draft.description,
+    permissionsNote: draft.permissionsNote,
+    enabledPlugins: draft.enabledPlugins,
+    mcpServerNames: draft.mcpServerNames
+  });
+}
+function comparable(draft) {
+  const fields = editorFieldsOf(draft);
+  return JSON.stringify([
+    fields.name,
+    fields.group ?? null,
+    fields.description ?? null,
+    fields.permissionsNote ?? null,
+    fields.enabledPlugins ? [...fields.enabledPlugins].sort() : null,
+    fields.mcpServerNames ? [...fields.mcpServerNames].sort() : null
+  ]);
+}
+function isAgentProfileDraftDirty(base, draft) {
+  return comparable(base) !== comparable(draft);
+}
+function togglePluginInDraft(draft, inventory, id, on2) {
+  if (inventory.plugins.some((plugin2) => plugin2.id === id && plugin2.scope === "synced")) {
+    return draft;
+  }
+  const current = draft.enabledPlugins ?? inventory.plugins.filter((plugin2) => plugin2.enabled && plugin2.scope !== "synced").map((plugin2) => plugin2.id);
+  const next = on2 ? unique([...current, id]) : current.filter((entry) => entry !== id);
+  return { ...draft, enabledPlugins: next };
+}
+function resetPluginsToClaudeDefault(draft) {
+  return { ...draft, enabledPlugins: null };
+}
+function setStrictMcpScope(draft, stash, on2) {
+  if (on2) {
+    return {
+      draft: { ...draft, mcpServerNames: draft.mcpServerNames ?? [...stash ?? []] },
+      stash: null
+    };
+  }
+  return {
+    draft: { ...draft, mcpServerNames: null },
+    stash: draft.mcpServerNames ? [...draft.mcpServerNames] : stash ? [...stash] : null
+  };
+}
+function toggleMcpServerInDraft(draft, name, on2) {
+  if (draft.mcpServerNames === null || !draft.profileMcpServerNames.includes(name)) {
+    return draft;
+  }
+  const names = on2 ? unique([...draft.mcpServerNames, name]) : draft.mcpServerNames.filter((entry) => entry !== name);
+  return { ...draft, mcpServerNames: names };
+}
+function draftBaseState(persisted, entries) {
+  if (persisted.baseId === null) {
+    return "current";
+  }
+  const entry = entries.find((candidate) => candidate.profile.id === persisted.baseId);
+  if (!entry) {
+    return "gone";
+  }
+  return entry.digest === persisted.baseDigest ? "current" : "changed";
+}
+function weighableProfile(draft) {
+  return {
+    ...draft.enabledPlugins ? { enabledPlugins: draft.enabledPlugins } : {},
+    pluginDirs: draft.pluginDirs,
+    ...draft.mcpServerNames ? { mcpServers: Object.fromEntries(draft.mcpServerNames.map((name) => [name, {}])) } : {}
+  };
+}
+
+// src/shared/agent-profile/editor/agent-profile-switch-rows.ts
+function pluginMeasurementStatus(id, reading) {
+  if (reading.measurements[id] !== void 0) {
+    return "measured";
+  }
+  if (reading.pending.includes(id)) {
+    return "measuring";
+  }
+  return reading.failed.includes(id) ? "failed" : "none";
+}
+function weigh(draft, reading) {
+  return weighProfileContext(weighableProfile(draft), reading.inventory, reading.measurements);
+}
+function withStrict(draft, strict) {
+  return {
+    ...draft,
+    mcpServerNames: strict ? draft.mcpServerNames ?? [...draft.profileMcpServerNames] : null
+  };
+}
+function pluginRows(draft, reading) {
+  const { plugins } = reading.inventory;
+  const rows = plugins.map((plugin2) => {
+    const status = pluginMeasurementStatus(plugin2.id, reading);
+    const locked = plugin2.scope === "synced";
+    const chosen = draft.enabledPlugins;
+    const on2 = locked || (chosen ? chosen.includes(plugin2.id) : plugin2.enabled);
+    const withPlugin = weigh(
+      togglePluginInDraft(draft, reading.inventory, plugin2.id, true),
+      reading
+    );
+    const without = locked ? null : weigh(togglePluginInDraft(draft, reading.inventory, plugin2.id, false), reading);
+    const strict = draft.mcpServerNames !== null;
+    const deltaOf = (pick) => without ? pick(withPlugin) - pick(without) : 0;
+    return {
+      id: plugin2.id,
+      name: plugin2.name,
+      on: on2,
+      locked,
+      notInstalled: false,
+      status,
+      measuredDelta: status !== "measured" ? null : locked ? reading.measurements[plugin2.id] ?? 0 : deltaOf((weight) => weight.measured.tokens),
+      estimatedDelta: locked ? strict ? 0 : lockedServerEstimate(withPlugin, plugin2.name) : deltaOf((weight) => weight.estimated.tokens)
+    };
+  });
+  const installed = new Set(plugins.map((plugin2) => plugin2.id));
+  for (const id of draft.enabledPlugins ?? []) {
+    if (!installed.has(id)) {
+      rows.push({
+        id,
+        name: id,
+        on: true,
+        locked: false,
+        notInstalled: true,
+        status: "none",
+        measuredDelta: 0,
+        estimatedDelta: 0
+      });
+    }
+  }
+  return rows;
+}
+function lockedServerEstimate(weight, pluginName) {
+  return weight.estimated.mcpServers.filter((server) => server.source === "plugin" && server.name.startsWith(`${pluginName}:`)).reduce((sum, server) => sum + server.tokens, 0);
+}
+function mcpRows(draft, reading) {
+  const strict = draft.mcpServerNames !== null;
+  const chosen = new Set(draft.mcpServerNames ?? []);
+  const rows = draft.profileMcpServerNames.map((name) => ({
+    name,
+    source: "profile",
+    on: strict && chosen.has(name),
+    switchable: strict,
+    estimatedDelta: strict && chosen.has(name) ? ESTIMATED_TOKENS_PER_MCP_SERVER : 0
+  }));
+  const defaults = weigh(withStrict(draft, false), reading).estimated.mcpServers;
+  for (const server of defaults) {
+    rows.push({
+      name: server.name,
+      source: server.source,
+      on: !strict,
+      switchable: false,
+      estimatedDelta: strict ? 0 : server.tokens
+    });
+  }
+  return rows;
+}
+function profileEditorSwitchRows(draft, reading) {
+  return {
+    plugins: pluginRows(draft, reading),
+    mcp: mcpRows(draft, reading),
+    strict: {
+      on: draft.mcpServerNames !== null,
+      estimatedWithStrict: weigh(withStrict(draft, true), reading).estimated.tokens,
+      estimatedWithoutStrict: weigh(withStrict(draft, false), reading).estimated.tokens
+    }
+  };
+}
+
+// src/shared/agent-profile/editor/agent-profile-weight-bar.ts
+function profileWeightBar(draft, reading) {
+  const weigh2 = (target) => weighProfileContext(weighableProfile(target), reading.inventory, reading.measurements);
+  const current = weigh2(draft);
+  const everything = weigh2({
+    ...draft,
+    enabledPlugins: reading.inventory.plugins.map((plugin2) => plugin2.id),
+    mcpServerNames: null
+  });
+  const maximum = everything.measured.tokens + everything.estimated.tokens + draft.profileMcpServerNames.length * ESTIMATED_TOKENS_PER_MCP_SERVER;
+  const total = current.measured.tokens + current.estimated.tokens;
+  return {
+    measured: current.measured.tokens,
+    estimated: current.estimated.tokens,
+    atLeast: current.pending.some((id) => reading.pending.includes(id)),
+    percent: maximum <= 0 ? 0 : Math.min(100, Math.max(0, Math.round(total / maximum * 100))),
+    failedPlugins: current.pending.filter((id) => reading.failed.includes(id)),
+    unmeasuredPluginDirs: current.unmeasuredPluginDirs,
+    unknownPlugins: current.unknownPlugins
+  };
+}
+
+// fork-plugins/agent-profile-editor/src/messages.ts
+var formatTokens = (tokens, locale) => new Intl.NumberFormat(locale).format(Math.round(tokens));
+var plural = (count, one, many) => count === 1 ? one : many;
+var M = {
+  title: "Agent profiles",
+  loading: "Loading profiles\u2026",
+  retry: "Try again",
+  noProfiles: "No profiles yet",
+  noProfilesHint: "Create one to choose what Claude loads at the start.",
+  profileLabel: "Profile",
+  newProfile: "New",
+  copyProfile: "Copy",
+  copyToEdit: "Copy to edit",
+  newProfileName: "New profile",
+  groups: { local: "Local", default: "Default", central: "Central" },
+  badges: { local: "Local", default: "Default", central: "Central", account: "Account" },
+  copyOnly: {
+    central: "A central profile is shared by your team and cannot be changed here.",
+    default: "A default profile stays as shipped. Copy it to change it.",
+    account: "This profile is linked to a Claude account. Copying it drops the account link."
+  },
+  readOnlyTitle: "Read-only",
+  fields: {
+    id: "ID",
+    idHint: "Letters, digits, dash and underscore, up to 64 characters.",
+    idInvalid: "Use letters, digits, dash and underscore only (1 to 64 characters).",
+    idTaken: "This ID is already used by another profile.",
+    name: "Name",
+    nameRequired: "A name is required.",
+    group: "Group",
+    description: "Description",
+    permissionsNote: "Permissions note"
+  },
+  unchangedNote: "Model, permissions and system prompt stay unchanged.",
+  weight: {
+    title: "Context weight",
+    total: "Total weight",
+    measured: "Measured (plugins)",
+    estimated: "Estimated (MCP, about 3,000 per server)",
+    atLeast: "at least",
+    measuring: (n) => `${n} ${plural(n, "plugin is", "plugins are")} being measured`,
+    failed: (n) => `${n} ${plural(n, "measurement", "measurements")} failed and not counted`,
+    unknown: (n) => `${n} ${plural(n, "plugin is", "plugins are")} not installed and not counted`,
+    dirs: (n) => `${n} plugin ${plural(n, "folder", "folders")} cannot be measured and not counted`,
+    unavailableTitle: "Weights unavailable",
+    unavailable: {
+      runtime_unavailable: "Orca could not be reached, so no weights are shown.",
+      refused: "Orca refused to read the weights.",
+      timeout: "Reading the weights took too long.",
+      too_large: "The weights answer was too large.",
+      failed: "The weights could not be read."
+    },
+    accountOnly: {
+      ssh: "This workspace runs on an SSH host: only your account\u2019s plugins are weighed.",
+      runtime: "This workspace runs on another host: only your account\u2019s plugins are weighed.",
+      wsl: "This workspace is in WSL: only your account\u2019s plugins are weighed.",
+      "no-workspace": "No workspace is open: only your account\u2019s plugins are weighed."
+    },
+    mcpJsonNote: "The workspace .mcp.json is not considered."
+  },
+  plugins: {
+    title: "Plugins",
+    mode: { default: "Claude default", custom: "Custom selection" },
+    backToDefault: "Back to Claude default",
+    firstSwitchNote: "Switching one plugin turns the Claude default into a fixed list: plugins you install later stay off for this profile.",
+    organization: "Organization \u2013 always loads",
+    notInstalled: "Not installed",
+    empty: "No plugins are installed.",
+    switchLabel: (name) => `Plugin ${name}`
+  },
+  delta: {
+    measured: (formatted) => `+${formatted} measured`,
+    estimated: (formatted) => `+~${formatted} MCP estimated`,
+    measuring: "measuring\u2026",
+    failed: "measurement failed",
+    none: "\u2013"
+  },
+  mcp: {
+    title: "MCP servers",
+    strictLabel: "Load only profile servers",
+    strictHint: "Off: Claude loads the servers of your plugins and the workspace. On: only the servers listed here.",
+    strictSaves: (formatted) => `Saves ~${formatted} estimated`,
+    strictCosts: (formatted) => `Adds ~${formatted} estimated`,
+    noProfileServers: "This profile has no MCP servers of its own. Creating new server configs is not part of this editor.",
+    fromPlugin: "from a plugin",
+    fromWorkspace: "from the workspace",
+    notLoaded: "not loaded",
+    readOnlyNote: "Servers of plugins and the workspace follow the plugin switches and cannot be switched one by one.",
+    switchLabel: (name) => `MCP server ${name}`
+  },
+  tip: {
+    badge: (runs) => `No use detected in ${runs} runs`,
+    text: (runs) => `No skill, agent or MCP call detected in the last ${runs} runs`
+  },
+  save: {
+    save: "Save",
+    create: "Create profile",
+    saving: "Saving\u2026",
+    discard: "Discard changes",
+    saved: "Saved. Selectable in the start picker.",
+    confirmDiscardTitle: "Discard unsaved changes?",
+    confirmDiscard: "Discard",
+    keepEditing: "Keep editing",
+    restored: "Unsaved draft restored.",
+    changedTitle: "Changed meanwhile",
+    changed: "This profile was changed after you started editing.",
+    reload: "Reload",
+    saveAsCopy: "Save as copy",
+    gone: "The profile you were editing no longer exists. The draft was discarded.",
+    failureTitle: "Not saved",
+    reasons: {
+      invalid_profile: "The profile is not valid. Check the name and ID.",
+      account_profile: "A profile linked to a Claude account cannot be changed here. Copy it instead.",
+      default_read_only: "A default profile cannot be changed. Copy it instead.",
+      reserved_default_id: "This ID belongs to a default profile.",
+      central_id: "A central profile already uses this ID.",
+      id_taken: "This ID is already used by another profile.",
+      not_found: "The profile does not exist any more.",
+      conflict: "The profile was changed after you started editing.",
+      unknown_mcp_server: "An MCP server of this profile could not be found.",
+      unavailable: "This Orca cannot store profiles."
+    },
+    requestFailed: {
+      runtime_unavailable: "Orca could not be reached.",
+      refused: "Orca refused the request.",
+      timeout: "Orca took too long to answer.",
+      too_large: "The request was too large.",
+      failed: "The request failed."
+    }
+  },
+  loadFailed: {
+    runtime_unavailable: "Orca could not be reached. Is the app running?",
+    refused: "Orca refused to list the profiles.",
+    timeout: "Orca took too long to answer.",
+    too_large: "The profile list was too large.",
+    failed: "The profiles could not be loaded."
+  },
+  tipsBasis: "Tips come from your recent runs. Skills, subagents and MCP calls are detected; slash commands and hooks are not.",
+  usageUnavailable: "Usage tips are not available: usage tracking is off or has no runs yet."
+};
+
+// src/shared/agent-profile/editor/editor-failure.ts
+function failureFromPanelRequestError(error) {
+  const code = typeof error === "object" && error !== null && "code" in error ? error.code : void 0;
+  switch (code) {
+    case "timeout":
+      return { kind: "timeout" };
+    case "too_large":
+      return { kind: "too_large" };
+    case "capability_denied":
+    case "consent_required":
+    case "not_permitted":
+      return { kind: "refused", detail: code };
+    case "unavailable":
+      return { kind: "failed", detail: "The plugin worker did not start." };
+    default:
+      return { kind: "failed" };
+  }
+}
+
+// src/shared/agent-profile/editor/latest-gate.ts
+function createLatestGate() {
+  let latest = 0;
+  let settled = true;
+  return {
+    begin() {
+      latest += 1;
+      settled = false;
+      const number = latest;
+      const ticket = (() => number === latest);
+      ticket.settle = () => {
+        if (number === latest) {
+          settled = true;
+        }
+      };
+      return ticket;
+    },
+    busy: () => !settled
+  };
+}
+
+// fork-plugins/agent-profile-editor/src/panel-state.ts
+var loadState = atom("load", { status: "loading" });
+var storedDraft = atom("draft", null, {
+  persist: "plugin",
+  version: 1
+});
+var draftNotice = atom("draftNotice", null);
+var saveState = atom("save", { status: "idle" });
+var usageState = atom("usage", null);
+var pendingSwitch = atom("pendingSwitch", null);
+var entryOf = (entries, id) => entries.find((entry) => entry.profile.id === id) ?? null;
+var isDraftDirty = (stored) => stored !== null && isAgentProfileDraftDirty(stored.initial, stored.draft);
+function weightReadingOf(state) {
+  if (state.status === "ready" && state.weights.status === "ready") {
+    return { reading: state.weights.reading, known: true };
+  }
+  return {
+    reading: {
+      inventory: { plugins: [], workspaceMcpServers: [] },
+      measurements: {},
+      pending: [],
+      failed: []
+    },
+    known: false
+  };
+}
+function loadedState() {
+  const state = read(loadState);
+  return state.status === "ready" ? state : null;
+}
+var takenIds = () => new Set(loadedState()?.catalog.takenIds ?? []);
+
+// fork-plugins/agent-profile-editor/src/panel-actions.ts
+var snapshotGate = createLatestGate();
+var weightsGate = createLatestGate();
+var firstSnapshot = true;
+var SNAPSHOT_TIMEOUT_MS = 45e3;
+function seedEdit(entry) {
+  const draft = draftFromProfile(entry.profile);
+  return {
+    draft,
+    initial: draft,
+    mode: "update",
+    baseId: entry.profile.id,
+    baseDigest: entry.digest,
+    stash: null,
+    idTouched: true,
+    pluginListNoted: draft.enabledPlugins !== null
+  };
+}
+function seedCopy(entry) {
+  const draft = draftFromProfile(copyAgentProfileForEditing(entry.profile, takenIds()));
+  return {
+    draft,
+    initial: draft,
+    mode: "create",
+    baseId: entry.profile.id,
+    baseDigest: entry.digest,
+    stash: null,
+    idTouched: false,
+    pluginListNoted: draft.enabledPlugins !== null
+  };
+}
+function seedNew() {
+  const draft = newAgentProfileDraft("New profile", takenIds());
+  return {
+    draft,
+    initial: draft,
+    mode: "create",
+    baseId: null,
+    baseDigest: null,
+    stash: null,
+    idTouched: false,
+    pluginListNoted: false
+  };
+}
+function adopt(stored) {
+  set(storedDraft, stored);
+  set(draftNotice, null);
+  set(pendingSwitch, null);
+  set(saveState, { status: "idle" });
+}
+function reconcileDraft(entries) {
+  const stored = read(storedDraft);
+  const wasFirst = firstSnapshot;
+  firstSnapshot = false;
+  const first = entries[0] ?? null;
+  if (!stored) {
+    adopt(first ? seedEdit(first) : null);
+    return;
+  }
+  if (stored.baseId === null) {
+    return;
+  }
+  const state = draftBaseState({ baseId: stored.baseId, baseDigest: stored.baseDigest }, entries);
+  const dirty = isDraftDirty(stored);
+  if (state === "gone") {
+    adopt(first ? seedEdit(first) : null);
+    set(draftNotice, "gone");
+  } else if (stored.mode === "update" && !dirty) {
+    const entry = entryOf(entries, stored.baseId);
+    if (entry && entry.digest !== stored.baseDigest) {
+      set(storedDraft, seedEdit(entry));
+    }
+  } else if (state === "changed") {
+    set(draftNotice, "changed");
+  } else if (wasFirst && dirty) {
+    set(draftNotice, "restored");
+  }
+}
+async function refreshSnapshot() {
+  const isLatest = snapshotGate.begin();
+  weightsGate.begin().settle();
+  let answer;
+  try {
+    answer = await plugin.request("editor.snapshot", {}, { timeoutMs: SNAPSHOT_TIMEOUT_MS });
+  } catch (error) {
+    answer = { ok: false, error: failureFromPanelRequestError(error) };
+  }
+  if (!isLatest()) {
+    return;
+  }
+  if (!answer.ok) {
+    if (read(loadState).status !== "ready") {
+      set(loadState, { status: "failed", error: answer.error });
+    }
+    return;
+  }
+  set(loadState, { status: "ready", ...answer.snapshot });
+  reconcileDraft(answer.snapshot.catalog.entries);
+}
+async function refreshWeights() {
+  if (weightsGate.busy()) {
+    return;
+  }
+  const isLatest = weightsGate.begin();
+  try {
+    const weights = await plugin.request("editor.weights", {}, { timeoutMs: SNAPSHOT_TIMEOUT_MS });
+    const state = loadedState();
+    if (isLatest() && state) {
+      set(loadState, { ...state, weights });
+    }
+  } catch {
+  } finally {
+    isLatest.settle();
+  }
+}
+function weightsArePending() {
+  const state = loadedState();
+  return state?.weights.status === "ready" && state.weights.reading.pending.length > 0;
+}
+async function ensureUsage() {
+  if (read(usageState) !== null) {
+    return;
+  }
+  set(usageState, "loading");
+  try {
+    set(usageState, await plugin.request("editor.usage", {}, { timeoutMs: 9e4 }));
+  } catch {
+    set(usageState, { status: "unavailable" });
+  }
+}
+function applySwitch(target) {
+  const state = loadedState();
+  if (!state) {
+    return;
+  }
+  const { entries } = state.catalog;
+  if (target.kind === "new") {
+    adopt(seedNew());
+    return;
+  }
+  if (target.kind === "select") {
+    const entry2 = entryOf(entries, target.id);
+    if (entry2) {
+      adopt(seedEdit(entry2));
+    }
+    return;
+  }
+  const entry = entryOf(entries, read(storedDraft)?.baseId ?? null);
+  if (entry) {
+    adopt(seedCopy(entry));
+  }
+}
+function requestSwitch(target) {
+  if (isDraftDirty(read(storedDraft))) {
+    set(pendingSwitch, target);
+    return;
+  }
+  applySwitch(target);
+}
+function confirmPendingSwitch() {
+  const target = read(pendingSwitch);
+  if (target) {
+    applySwitch(target);
+  }
+}
+function cancelPendingSwitch() {
+  set(pendingSwitch, null);
+}
+function discardChanges() {
+  const stored = read(storedDraft);
+  if (!stored) {
+    return;
+  }
+  adopt({ ...stored, draft: stored.initial, stash: null });
+}
+function reloadBase() {
+  const stored = read(storedDraft);
+  const entry = entryOf(loadedState()?.catalog.entries ?? [], stored?.baseId ?? null);
+  if (stored && entry) {
+    adopt(stored.mode === "update" ? seedEdit(entry) : seedCopy(entry));
+  }
+}
+function saveAsCopy() {
+  const stored = read(storedDraft);
+  if (!stored) {
+    return;
+  }
+  const draft = {
+    ...stored.draft,
+    id: freshAgentProfileId(stored.draft.id, takenIds(), "copy"),
+    name: `${stored.draft.name} (copy)`
+  };
+  adopt({ ...stored, draft, initial: stored.initial, mode: "create", idTouched: false });
+}
+async function saveDraft() {
+  const stored = read(storedDraft);
+  if (!stored || read(saveState).status === "saving") {
+    return;
+  }
+  set(saveState, { status: "saving" });
+  const request = {
+    mode: stored.mode,
+    id: stored.draft.id,
+    ...stored.mode === "create" && stored.baseId ? { baseId: stored.baseId } : {},
+    ...stored.mode === "update" && stored.baseDigest ? { baseDigest: stored.baseDigest } : {},
+    fields: editorFieldsOf(stored.draft)
+  };
+  let answer;
+  try {
+    answer = await plugin.request("editor.save", request, { timeoutMs: 3e4 });
+  } catch (error) {
+    set(saveState, { status: "failed", error: failureFromPanelRequestError(error) });
+    return;
+  }
+  if (!answer.ok) {
+    set(saveState, { status: "failed", error: answer.error });
+    return;
+  }
+  if (!answer.result.ok) {
+    set(saveState, { status: "refused", reason: answer.result.reason });
+    if (answer.result.reason === "conflict") {
+      set(draftNotice, "changed");
+    }
+    return;
+  }
+  adopt(seedEdit(answer.result));
+  firstSnapshot = false;
+  set(saveState, { status: "saved" });
+  await refreshSnapshot();
+}
+
+// fork-plugins/agent-profile-editor/src/panel-draft-edits.ts
+function editDraft(change) {
+  update(storedDraft, (stored) => stored ? change(stored) : stored);
+  if (read(saveState).status !== "saving") {
+    set(saveState, { status: "idle" });
+  }
+}
+var patch = (stored, next) => ({
+  ...stored,
+  draft: { ...stored.draft, ...next }
+});
+function setName(name) {
+  const taken = takenIds();
+  editDraft(
+    (stored) => patch(stored, {
+      name,
+      ...stored.mode === "create" && !stored.idTouched ? { id: freshAgentProfileId(name, taken) } : {}
+    })
+  );
+}
+function setId(id) {
+  editDraft((stored) => ({ ...patch(stored, { id }), idTouched: true }));
+}
+function setText(field, value) {
+  editDraft((stored) => patch(stored, { [field]: value }));
+}
+function togglePlugin(id, on2) {
+  const inventory = weightReadingOf(read(loadState)).reading.inventory;
+  editDraft((stored) => ({
+    ...stored,
+    draft: togglePluginInDraft(stored.draft, inventory, id, on2),
+    pluginListNoted: true
+  }));
+}
+function backToClaudeDefault() {
+  editDraft((stored) => ({ ...stored, draft: resetPluginsToClaudeDefault(stored.draft) }));
+}
+function setStrictMcp(on2) {
+  editDraft((stored) => {
+    const next = setStrictMcpScope(stored.draft, stored.stash, on2);
+    return { ...stored, draft: next.draft, stash: next.stash };
+  });
+}
+function toggleMcp(name, on2) {
+  editDraft((stored) => ({ ...stored, draft: toggleMcpServerInDraft(stored.draft, name, on2) }));
+}
+
+// fork-plugins/agent-profile-editor/src/jsx-runtime.ts
+import { Fragment, jsx, jsxs } from "orca/jsx-runtime";
+
+// fork-plugins/agent-profile-editor/src/panel-profile-header.tsx
+var UNSAVED = "__draft__";
+var optionLabel = (entry) => `${entry.profile.name} (${entry.profile.accountId !== void 0 ? M.badges.account : M.badges[entry.origin]})`;
+function ProfileHeader(props) {
+  const { entries, stored, editability } = props;
+  const creating = stored.mode === "create";
+  const options = entries.map((entry) => ({ value: entry.profile.id, label: optionLabel(entry) }));
+  if (creating) {
+    options.unshift({ value: UNSAVED, label: `${stored.draft.name || M.newProfileName} (unsaved)` });
+  }
+  return /* @__PURE__ */ jsxs(Stack, { gap: "sm", children: [
+    /* @__PURE__ */ jsx(
+      Select,
+      {
+        label: M.profileLabel,
+        value: creating ? UNSAVED : stored.baseId ?? "",
+        options,
+        onChange: (id) => id === UNSAVED ? void 0 : requestSwitch({ kind: "select", id })
+      }
+    ),
+    /* @__PURE__ */ jsxs(Row, { gap: "xs", children: [
+      /* @__PURE__ */ jsx(
+        Button,
+        {
+          size: "sm",
+          variant: "outline",
+          icon: "add",
+          onPress: () => requestSwitch({ kind: "new" }),
+          children: M.newProfile
+        }
+      ),
+      /* @__PURE__ */ jsx(
+        Button,
+        {
+          size: "sm",
+          variant: "outline",
+          icon: "copy",
+          disabled: stored.baseId === null,
+          onPress: () => requestSwitch({ kind: "copy" }),
+          children: M.copyProfile
+        }
+      )
+    ] }),
+    editability.kind === "copy-only" ? /* @__PURE__ */ jsx(Callout, { tone: "neutral", title: M.readOnlyTitle, children: /* @__PURE__ */ jsxs(Stack, { gap: "sm", children: [
+      /* @__PURE__ */ jsx(Text, { size: "sm", children: M.copyOnly[editability.reason] }),
+      /* @__PURE__ */ jsx(Row, { children: /* @__PURE__ */ jsx(Button, { size: "sm", onPress: () => requestSwitch({ kind: "copy" }), children: M.copyToEdit }) })
+    ] }) }) : null
+  ] });
+}
+function DraftNotices() {
+  const notice = read(draftNotice);
+  const pending = read(pendingSwitch);
+  return /* @__PURE__ */ jsxs(Stack, { gap: "sm", children: [
+    pending ? /* @__PURE__ */ jsx(Callout, { tone: "warning", title: M.save.confirmDiscardTitle, children: /* @__PURE__ */ jsxs(Row, { gap: "xs", children: [
+      /* @__PURE__ */ jsx(Button, { size: "sm", tone: "danger", onPress: confirmPendingSwitch, children: M.save.confirmDiscard }),
+      /* @__PURE__ */ jsx(Button, { size: "sm", variant: "outline", onPress: cancelPendingSwitch, children: M.save.keepEditing })
+    ] }) }) : null,
+    notice === "restored" ? /* @__PURE__ */ jsx(Callout, { tone: "neutral", children: M.save.restored }) : null,
+    notice === "gone" ? /* @__PURE__ */ jsx(Callout, { tone: "warning", children: M.save.gone }) : null,
+    notice === "changed" ? /* @__PURE__ */ jsx(Callout, { tone: "warning", title: M.save.changedTitle, children: /* @__PURE__ */ jsxs(Stack, { gap: "sm", children: [
+      /* @__PURE__ */ jsx(Text, { size: "sm", children: M.save.changed }),
+      /* @__PURE__ */ jsxs(Row, { gap: "xs", children: [
+        /* @__PURE__ */ jsx(Button, { size: "sm", variant: "outline", onPress: reloadBase, children: M.save.reload }),
+        /* @__PURE__ */ jsx(Button, { size: "sm", variant: "outline", onPress: saveAsCopy, children: M.save.saveAsCopy })
+      ] })
+    ] }) }) : null
+  ] });
+}
+function idErrorOf(stored, takenIds2) {
+  if (stored.mode !== "create") {
+    return void 0;
+  }
+  if (!isSafeAgentProfileId(stored.draft.id)) {
+    return M.fields.idInvalid;
+  }
+  return takenIds2.includes(stored.draft.id) ? M.fields.idTaken : void 0;
+}
+function ProfileFields(props) {
+  const { stored, editable } = props;
+  const state = read(loadState);
+  const takenIds2 = state.status === "ready" ? state.catalog.takenIds : [];
+  const { draft } = stored;
+  const idError = idErrorOf(stored, takenIds2);
+  return /* @__PURE__ */ jsxs(Stack, { gap: "sm", children: [
+    stored.mode === "create" ? /* @__PURE__ */ jsx(Field, { label: M.fields.id, description: M.fields.idHint, error: idError, children: /* @__PURE__ */ jsx(
+      Input,
+      {
+        label: M.fields.id,
+        labelHidden: true,
+        value: draft.id,
+        maxLength: 64,
+        invalid: idError !== void 0,
+        disabled: !editable,
+        onChange: setId
+      }
+    ) }) : /* @__PURE__ */ jsxs(Text, { size: "xs", muted: true, children: [
+      M.fields.id,
+      ": ",
+      draft.id
+    ] }),
+    /* @__PURE__ */ jsx(Field, { label: M.fields.name, error: draft.name.trim() ? void 0 : M.fields.nameRequired, children: /* @__PURE__ */ jsx(
+      Input,
+      {
+        label: M.fields.name,
+        labelHidden: true,
+        value: draft.name,
+        maxLength: 200,
+        invalid: !draft.name.trim(),
+        disabled: !editable,
+        onChange: setName
+      }
+    ) }),
+    /* @__PURE__ */ jsx(
+      Input,
+      {
+        label: M.fields.group,
+        value: draft.group ?? "",
+        maxLength: 200,
+        disabled: !editable,
+        onChange: (value) => setText("group", value)
+      }
+    ),
+    /* @__PURE__ */ jsx(
+      Textarea,
+      {
+        label: M.fields.description,
+        value: draft.description ?? "",
+        rows: 3,
+        maxLength: 4e3,
+        disabled: !editable,
+        onChange: (value) => setText("description", value)
+      }
+    ),
+    /* @__PURE__ */ jsx(
+      Textarea,
+      {
+        label: M.fields.permissionsNote,
+        value: draft.permissionsNote ?? "",
+        rows: 2,
+        maxLength: 4e3,
+        disabled: !editable,
+        onChange: (value) => setText("permissionsNote", value)
+      }
+    ),
+    /* @__PURE__ */ jsx(Text, { size: "xs", muted: true, children: M.unchangedNote })
+  ] });
+}
+function PluginModeRow(props) {
+  return /* @__PURE__ */ jsxs(Row, { justify: "between", align: "center", children: [
+    /* @__PURE__ */ jsx(Badge, { tone: props.custom ? "accent" : "neutral", children: props.custom ? M.plugins.mode.custom : M.plugins.mode.default }),
+    props.custom ? /* @__PURE__ */ jsx(Button, { size: "sm", variant: "ghost", disabled: !props.editable, onPress: backToClaudeDefault, children: M.plugins.backToDefault }) : null
+  ] });
+}
+
+// fork-plugins/agent-profile-editor/src/panel-save.tsx
+function SaveSection(props) {
+  const { stored, save, dirty } = props;
+  const creating = stored.mode === "create";
+  const saving = save.status === "saving";
+  const canSave = !saving && stored.draft.name.trim() !== "" && props.idError === void 0 && (creating || dirty);
+  return /* @__PURE__ */ jsxs(Stack, { gap: "sm", children: [
+    /* @__PURE__ */ jsxs(Row, { gap: "xs", children: [
+      /* @__PURE__ */ jsx(Button, { disabled: !canSave, onPress: () => void saveDraft(), children: saving ? M.save.saving : creating ? M.save.create : M.save.save }),
+      /* @__PURE__ */ jsx(Button, { variant: "outline", disabled: saving || !dirty, onPress: discardChanges, children: M.save.discard })
+    ] }),
+    save.status === "saved" ? /* @__PURE__ */ jsx(Callout, { tone: "success", children: M.save.saved }) : null,
+    save.status === "refused" ? /* @__PURE__ */ jsx(Callout, { tone: "danger", title: M.save.failureTitle, children: M.save.reasons[save.reason] }) : null,
+    save.status === "failed" ? /* @__PURE__ */ jsx(Callout, { tone: "danger", title: M.save.failureTitle, children: M.save.requestFailed[save.error.kind] }) : null,
+    /* @__PURE__ */ jsxs(Text, { size: "xs", muted: true, children: [
+      M.tipsBasis,
+      props.usageNote ? ` ${props.usageNote}` : ""
+    ] })
+  ] });
+}
+
+// fork-plugins/agent-profile-editor/src/panel-switches.tsx
+function pluginDelta(row, locale) {
+  const parts = [];
+  if (row.measuredDelta !== null) {
+    parts.push(M.delta.measured(formatTokens(row.measuredDelta, locale)));
+  } else if (row.status === "measuring") {
+    parts.push(M.delta.measuring);
+  } else if (row.status === "failed") {
+    parts.push(M.delta.failed);
+  }
+  if (row.estimatedDelta > 0) {
+    parts.push(M.delta.estimated(formatTokens(row.estimatedDelta, locale)));
+  }
+  return parts.length > 0 ? parts.join(" \xB7 ") : M.delta.none;
+}
+function PluginRow(props) {
+  const { row, tip } = props;
+  return /* @__PURE__ */ jsxs(Stack, { gap: "xs", children: [
+    /* @__PURE__ */ jsxs(Row, { justify: "between", align: "center", gap: "sm", children: [
+      /* @__PURE__ */ jsx(
+        Switch,
+        {
+          label: row.name,
+          checked: row.on,
+          disabled: !props.editable || row.locked,
+          onChange: (on2) => togglePlugin(row.id, on2)
+        }
+      ),
+      /* @__PURE__ */ jsxs(Row, { gap: "xs", align: "center", children: [
+        row.locked ? /* @__PURE__ */ jsx(Badge, { tone: "neutral", children: M.plugins.organization }) : null,
+        row.notInstalled && props.inventoryKnown ? /* @__PURE__ */ jsx(Badge, { tone: "warning", children: M.plugins.notInstalled }) : null
+      ] })
+    ] }),
+    /* @__PURE__ */ jsx(Text, { size: "xs", muted: true, children: row.notInstalled || !props.weightsKnown ? M.delta.none : pluginDelta(row, props.locale) }),
+    tip ? /* @__PURE__ */ jsx(Row, { children: /* @__PURE__ */ jsx(Badge, { tone: "warning", children: M.tip.badge(tip.runs) }) }) : null
+  ] });
+}
+function PluginSwitches(props) {
+  const { rows, stored, editable } = props;
+  const custom = stored.draft.enabledPlugins !== null;
+  const switchable = editable && (props.inventoryKnown || custom);
+  return /* @__PURE__ */ jsxs(Stack, { gap: "sm", children: [
+    /* @__PURE__ */ jsx(Heading, { level: 2, children: M.plugins.title }),
+    /* @__PURE__ */ jsx(PluginModeRow, { custom, editable }),
+    !custom && !stored.pluginListNoted && editable ? /* @__PURE__ */ jsx(Text, { size: "xs", muted: true, children: M.plugins.firstSwitchNote }) : null,
+    rows.plugins.length === 0 ? /* @__PURE__ */ jsx(Text, { muted: true, children: M.plugins.empty }) : null,
+    rows.plugins.map((row) => /* @__PURE__ */ jsx(
+      PluginRow,
+      {
+        row,
+        editable: switchable,
+        inventoryKnown: props.inventoryKnown,
+        weightsKnown: props.inventoryKnown,
+        tip: props.tips[row.id],
+        locale: props.locale
+      },
+      row.id
+    ))
+  ] });
+}
+function mcpNote(row) {
+  if (row.source === "plugin") {
+    return M.mcp.fromPlugin;
+  }
+  return row.source === "workspace" ? M.mcp.fromWorkspace : null;
+}
+function McpSwitches(props) {
+  const { rows, stored, editable, locale } = props;
+  const strict = stored.draft.mcpServerNames !== null;
+  const difference = rows.strict.estimatedWithoutStrict - rows.strict.estimatedWithStrict;
+  return /* @__PURE__ */ jsxs(Stack, { gap: "sm", children: [
+    /* @__PURE__ */ jsx(Heading, { level: 2, children: M.mcp.title }),
+    /* @__PURE__ */ jsx(
+      Switch,
+      {
+        label: M.mcp.strictLabel,
+        checked: strict,
+        disabled: !editable,
+        onChange: setStrictMcp
+      }
+    ),
+    /* @__PURE__ */ jsxs(Text, { size: "xs", muted: true, children: [
+      M.mcp.strictHint,
+      props.weightsKnown && difference !== 0 ? ` ${difference > 0 ? M.mcp.strictSaves(formatTokens(difference, locale)) : M.mcp.strictCosts(formatTokens(-difference, locale))}` : ""
+    ] }),
+    stored.draft.profileMcpServerNames.length === 0 && strict ? /* @__PURE__ */ jsx(Callout, { tone: "neutral", children: M.mcp.noProfileServers }) : null,
+    rows.mcp.length > 0 ? /* @__PURE__ */ jsx(Separator, {}) : null,
+    rows.mcp.map((row) => /* @__PURE__ */ jsxs(Row, { justify: "between", align: "center", gap: "sm", children: [
+      /* @__PURE__ */ jsx(
+        Switch,
+        {
+          label: row.name,
+          checked: row.on,
+          disabled: !editable || !row.switchable,
+          onChange: (on2) => toggleMcp(row.name, on2)
+        }
+      ),
+      /* @__PURE__ */ jsx(Text, { size: "xs", muted: true, children: [
+        mcpNote(row),
+        !row.on && row.source !== "profile" ? M.mcp.notLoaded : null,
+        props.weightsKnown && row.estimatedDelta > 0 ? M.delta.estimated(formatTokens(row.estimatedDelta, locale)) : null
+      ].filter((part) => part !== null).join(" \xB7 ") })
+    ] }, `${row.source}:${row.name}`)),
+    /* @__PURE__ */ jsx(Text, { size: "xs", muted: true, children: M.mcp.readOnlyNote })
+  ] });
+}
+
+// fork-plugins/agent-profile-editor/src/panel-weight.tsx
+function WeightSection(props) {
+  const { weights, bar, locale } = props;
+  const accountOnly = "scope" in weights.target ? weights.target.reason : null;
+  if (weights.status === "unavailable" || !bar) {
+    return /* @__PURE__ */ jsxs(Stack, { gap: "sm", children: [
+      /* @__PURE__ */ jsx(Heading, { level: 2, children: M.weight.title }),
+      /* @__PURE__ */ jsx(Callout, { tone: "warning", title: M.weight.unavailableTitle, children: weights.status === "unavailable" ? M.weight.unavailable[weights.error.kind] : M.weight.unavailable.failed })
+    ] });
+  }
+  const total = bar.measured + bar.estimated;
+  const prefix = bar.atLeast ? `${M.weight.atLeast} ` : "";
+  const measuring = weights.reading.pending.filter(
+    (id) => !weights.reading.failed.includes(id)
+  ).length;
+  return /* @__PURE__ */ jsxs(Stack, { gap: "sm", children: [
+    /* @__PURE__ */ jsx(Heading, { level: 2, children: M.weight.title }),
+    /* @__PURE__ */ jsx(Progress, { label: M.weight.total, value: bar.percent }),
+    /* @__PURE__ */ jsxs(Row, { justify: "between", align: "center", children: [
+      /* @__PURE__ */ jsx(Text, { weight: "semibold", children: M.weight.total }),
+      /* @__PURE__ */ jsxs(Text, { weight: "semibold", children: [
+        prefix,
+        formatTokens(total, locale)
+      ] })
+    ] }),
+    /* @__PURE__ */ jsx(
+      KeyValue,
+      {
+        items: [
+          { label: M.weight.measured, value: `${prefix}${formatTokens(bar.measured, locale)}` },
+          { label: M.weight.estimated, value: formatTokens(bar.estimated, locale) }
+        ]
+      }
+    ),
+    bar.atLeast ? /* @__PURE__ */ jsx(Text, { size: "xs", muted: true, children: M.weight.measuring(measuring) }) : null,
+    bar.failedPlugins.length > 0 ? /* @__PURE__ */ jsx(Text, { size: "xs", tone: "warning", children: M.weight.failed(bar.failedPlugins.length) }) : null,
+    bar.unknownPlugins.length > 0 ? /* @__PURE__ */ jsx(Text, { size: "xs", tone: "warning", children: M.weight.unknown(bar.unknownPlugins.length) }) : null,
+    bar.unmeasuredPluginDirs > 0 ? /* @__PURE__ */ jsx(Text, { size: "xs", muted: true, children: M.weight.dirs(bar.unmeasuredPluginDirs) }) : null,
+    accountOnly ? /* @__PURE__ */ jsxs(Text, { size: "xs", muted: true, children: [
+      M.weight.accountOnly[accountOnly],
+      " ",
+      M.weight.mcpJsonNote
+    ] }) : null
+  ] });
+}
+
+// fork-plugins/agent-profile-editor/src/panel.tsx
+var WEIGHT_POLL_MS = 3e3;
+function setup(ctx) {
+  void refreshSnapshot().then(() => ensureUsage());
+  const timer = setInterval(() => {
+    if (weightsArePending()) {
+      void refreshWeights();
+    }
+  }, WEIGHT_POLL_MS);
+  let seen;
+  ctx.subscriptions.push(
+    { dispose: () => clearInterval(timer) },
+    // Another workspace means another folder to weigh against. The first event is the current
+    // context, which the snapshot above already used; terminal changes do not move the folder.
+    on("workspace.changed", ({ context }) => {
+      const workspace = context ? `${context.workspaceId ?? ""}|${context.branch}|${context.displayName}` : "";
+      const moved = seen !== void 0 && seen !== workspace;
+      seen = workspace;
+      if (moved) {
+        void refreshSnapshot();
+      }
+    })
+  );
+}
+function Editor() {
+  const state = read(loadState);
+  const stored = read(storedDraft);
+  if (state.status !== "ready") {
+    return null;
+  }
+  if (!stored) {
+    return /* @__PURE__ */ jsx(EmptyState, { title: M.noProfiles, description: M.noProfilesHint, icon: "agent", children: /* @__PURE__ */ jsx(Button, { onPress: () => requestSwitch({ kind: "new" }), children: M.newProfile }) });
+  }
+  const locale = env.locale;
+  const entry = entryOf(state.catalog.entries, stored.mode === "update" ? stored.baseId : null);
+  const editability = entry?.editability ?? { kind: "editable" };
+  const editable = editability.kind === "editable";
+  const { reading, known } = weightReadingOf(state);
+  const rows = profileEditorSwitchRows(stored.draft, reading);
+  const bar = state.weights.status === "ready" ? profileWeightBar(stored.draft, reading) : null;
+  const usage = read(usageState);
+  const tips = usage !== null && usage !== "loading" && usage.status === "ready" ? unusedPluginTips(
+    { runs: usage.runs },
+    {
+      profileIds: [stored.draft.id, ...stored.baseId ? [stored.baseId] : []],
+      pluginIds: reading.inventory.plugins.map((plugin2) => plugin2.id),
+      syncedIds: reading.inventory.plugins.filter((plugin2) => plugin2.scope === "synced").map((plugin2) => plugin2.id)
+    }
+  ) : {};
+  const usageNote = usage !== null && usage !== "loading" && usage.status === "unavailable" ? M.usageUnavailable : null;
+  return /* @__PURE__ */ jsxs(Stack, { gap: "md", children: [
+    /* @__PURE__ */ jsx(ProfileHeader, { entries: state.catalog.entries, stored, editability }),
+    /* @__PURE__ */ jsx(DraftNotices, {}),
+    /* @__PURE__ */ jsx(ProfileFields, { stored, editable }),
+    /* @__PURE__ */ jsx(Separator, {}),
+    /* @__PURE__ */ jsx(WeightSection, { weights: state.weights, bar, locale }),
+    /* @__PURE__ */ jsx(Separator, {}),
+    /* @__PURE__ */ jsx(
+      PluginSwitches,
+      {
+        rows,
+        stored,
+        editable,
+        inventoryKnown: known,
+        tips,
+        locale
+      }
+    ),
+    /* @__PURE__ */ jsx(Separator, {}),
+    /* @__PURE__ */ jsx(
+      McpSwitches,
+      {
+        rows,
+        stored,
+        editable,
+        weightsKnown: known,
+        locale
+      }
+    ),
+    /* @__PURE__ */ jsx(Separator, {}),
+    editable ? /* @__PURE__ */ jsx(
+      SaveSection,
+      {
+        stored,
+        save: read(saveState),
+        dirty: isDraftDirty(stored),
+        idError: idErrorOf(stored, state.catalog.takenIds),
+        usageNote
+      }
+    ) : null
+  ] });
+}
+function Panel() {
+  const state = read(loadState);
+  if (state.status === "loading") {
+    return /* @__PURE__ */ jsx(Spinner, { label: M.loading });
+  }
+  if (state.status === "failed") {
+    return /* @__PURE__ */ jsxs(Stack, { gap: "sm", children: [
+      /* @__PURE__ */ jsx(Callout, { tone: "danger", title: M.title, children: M.loadFailed[state.error.kind] }),
+      /* @__PURE__ */ jsx(Button, { variant: "outline", onPress: () => void refreshSnapshot(), children: M.retry })
+    ] });
+  }
+  return /* @__PURE__ */ jsx(Editor, {});
+}
+export {
+  Panel as default,
+  setup
+};

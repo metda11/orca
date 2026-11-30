@@ -1,0 +1,168 @@
+import { Badge, Callout, Heading, Row, Separator, Stack, Switch, Text } from './orca-api'
+import type {
+  McpSwitchRow,
+  PluginSwitchRow,
+  ProfileEditorSwitchRows
+} from '../../../src/shared/agent-profile/editor/agent-profile-switch-rows'
+import type { UnusedPluginTip } from '../../../src/shared/agent-profile/editor/agent-profile-unused-tips'
+import { formatTokens, M } from './messages'
+import { PluginModeRow } from './panel-profile-header'
+import { setStrictMcp, toggleMcp, togglePlugin } from './panel-draft-edits'
+import type { StoredDraft } from './panel-state'
+
+function pluginDelta(row: PluginSwitchRow, locale: string): string {
+  const parts: string[] = []
+  if (row.measuredDelta !== null) {
+    parts.push(M.delta.measured(formatTokens(row.measuredDelta, locale)))
+  } else if (row.status === 'measuring') {
+    parts.push(M.delta.measuring)
+  } else if (row.status === 'failed') {
+    parts.push(M.delta.failed)
+  }
+  if (row.estimatedDelta > 0) {
+    parts.push(M.delta.estimated(formatTokens(row.estimatedDelta, locale)))
+  }
+  return parts.length > 0 ? parts.join(' · ') : M.delta.none
+}
+
+function PluginRow(props: {
+  row: PluginSwitchRow
+  editable: boolean
+  inventoryKnown: boolean
+  weightsKnown: boolean
+  tip: UnusedPluginTip | undefined
+  locale: string
+}) {
+  const { row, tip } = props
+  return (
+    <Stack gap="xs">
+      <Row justify="between" align="center" gap="sm">
+        <Switch
+          label={row.name}
+          checked={row.on}
+          disabled={!props.editable || row.locked}
+          onChange={(on) => togglePlugin(row.id, on)}
+        />
+        <Row gap="xs" align="center">
+          {row.locked ? <Badge tone="neutral">{M.plugins.organization}</Badge> : null}
+          {row.notInstalled && props.inventoryKnown ? (
+            <Badge tone="warning">{M.plugins.notInstalled}</Badge>
+          ) : null}
+        </Row>
+      </Row>
+      <Text size="xs" muted>
+        {row.notInstalled || !props.weightsKnown ? M.delta.none : pluginDelta(row, props.locale)}
+      </Text>
+      {tip ? (
+        <Row>
+          <Badge tone="warning">{M.tip.badge(tip.runs)}</Badge>
+        </Row>
+      ) : null}
+    </Stack>
+  )
+}
+
+export function PluginSwitches(props: {
+  rows: ProfileEditorSwitchRows
+  stored: StoredDraft
+  editable: boolean
+  inventoryKnown: boolean
+  tips: Record<string, UnusedPluginTip>
+  locale: string
+}) {
+  const { rows, stored, editable } = props
+  const custom = stored.draft.enabledPlugins !== null
+  // Without an inventory the default cannot be written out as a list, so nothing can be switched.
+  const switchable = editable && (props.inventoryKnown || custom)
+  return (
+    <Stack gap="sm">
+      <Heading level={2}>{M.plugins.title}</Heading>
+      <PluginModeRow custom={custom} editable={editable} />
+      {!custom && !stored.pluginListNoted && editable ? (
+        <Text size="xs" muted>
+          {M.plugins.firstSwitchNote}
+        </Text>
+      ) : null}
+      {rows.plugins.length === 0 ? <Text muted>{M.plugins.empty}</Text> : null}
+      {rows.plugins.map((row) => (
+        <PluginRow
+          key={row.id}
+          row={row}
+          editable={switchable}
+          inventoryKnown={props.inventoryKnown}
+          weightsKnown={props.inventoryKnown}
+          tip={props.tips[row.id]}
+          locale={props.locale}
+        />
+      ))}
+    </Stack>
+  )
+}
+
+function mcpNote(row: McpSwitchRow): string | null {
+  if (row.source === 'plugin') {
+    return M.mcp.fromPlugin
+  }
+  return row.source === 'workspace' ? M.mcp.fromWorkspace : null
+}
+
+export function McpSwitches(props: {
+  rows: ProfileEditorSwitchRows
+  stored: StoredDraft
+  editable: boolean
+  weightsKnown: boolean
+  locale: string
+}) {
+  const { rows, stored, editable, locale } = props
+  const strict = stored.draft.mcpServerNames !== null
+  const difference = rows.strict.estimatedWithoutStrict - rows.strict.estimatedWithStrict
+  return (
+    <Stack gap="sm">
+      <Heading level={2}>{M.mcp.title}</Heading>
+      <Switch
+        label={M.mcp.strictLabel}
+        checked={strict}
+        disabled={!editable}
+        onChange={setStrictMcp}
+      />
+      <Text size="xs" muted>
+        {M.mcp.strictHint}
+        {props.weightsKnown && difference !== 0
+          ? ` ${
+              difference > 0
+                ? M.mcp.strictSaves(formatTokens(difference, locale))
+                : M.mcp.strictCosts(formatTokens(-difference, locale))
+            }`
+          : ''}
+      </Text>
+      {stored.draft.profileMcpServerNames.length === 0 && strict ? (
+        <Callout tone="neutral">{M.mcp.noProfileServers}</Callout>
+      ) : null}
+      {rows.mcp.length > 0 ? <Separator /> : null}
+      {rows.mcp.map((row) => (
+        <Row key={`${row.source}:${row.name}`} justify="between" align="center" gap="sm">
+          <Switch
+            label={row.name}
+            checked={row.on}
+            disabled={!editable || !row.switchable}
+            onChange={(on) => toggleMcp(row.name, on)}
+          />
+          <Text size="xs" muted>
+            {[
+              mcpNote(row),
+              !row.on && row.source !== 'profile' ? M.mcp.notLoaded : null,
+              props.weightsKnown && row.estimatedDelta > 0
+                ? M.delta.estimated(formatTokens(row.estimatedDelta, locale))
+                : null
+            ]
+              .filter((part): part is string => part !== null)
+              .join(' · ')}
+          </Text>
+        </Row>
+      ))}
+      <Text size="xs" muted>
+        {M.mcp.readOnlyNote}
+      </Text>
+    </Stack>
+  )
+}

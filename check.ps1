@@ -1,10 +1,12 @@
 <#
 .SYNOPSIS
-  Prüft die Fork-Bereiche (Agent-Profile, Claude-Plugins, Automations, unsere RPC-Teile, Settings): Typecheck und Tests.
+  Prüft die Fork-Bereiche (Agent-Profile, Claude-Plugins, Automations, unsere RPC-Teile, Settings, Profil-Editor-Plugin): Typecheck und Tests.
 
 .DESCRIPTION
   Aktiviert wie start.ps1 Node 24 per fnm für diese Sitzung. Vitest läuft mit
   --exclude '.claude/**', sonst zieht es .claude/worktrees mit und läuft in Out-of-Memory.
+  Das Profil-Editor-Plugin (fork-plugins/agent-profile-editor) bekommt eigene Schritte: der Root-Typecheck
+  deckt es nicht ab, und sein gebündeltes dist/ muss zu den Quellen passen.
 
 .PARAMETER SkipTypecheck
   Nur die Tests.
@@ -75,7 +77,18 @@ Invoke-Step 'vitest (Fork-Bereiche)' {
     src/main/runtime/rpc/methods/claude-plugins src/main/runtime/rpc/methods/automations `
     src/main/runtime/rpc/methods/agent-launch src/main/runtime/rpc/methods/lazy-rpc-method-registry.test.ts `
     src/shared/settings src/renderer/src/components/agent-profile `
-    src/renderer/src/lib/agent-session/launch/profile
+    src/renderer/src/lib/agent-session/launch/profile src/cli/agent-profile-editor-client
+}
+
+$editorPlugin = 'fork-plugins/agent-profile-editor'
+Invoke-Step 'Profil-Editor-Plugin: Bundle passt zu den Quellen' { node "$editorPlugin/build.mjs" --check }
+if (-not $SkipTypecheck) {
+  Invoke-Step 'Profil-Editor-Plugin: Typecheck' { npx tsc -p $editorPlugin --noEmit }
+}
+if (Get-Command orca -ErrorAction SilentlyContinue) {
+  Invoke-Step 'Profil-Editor-Plugin: orca plugin check' { orca plugin check $editorPlugin }
+} else {
+  Write-Warning 'orca nicht im PATH: orca plugin check übersprungen.'
 }
 
 Write-Host 'Alle Prüfungen grün.' -ForegroundColor Green

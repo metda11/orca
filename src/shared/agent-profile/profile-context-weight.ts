@@ -1,4 +1,7 @@
-import type { ClaudePluginInventory } from '../claude-plugins/claude-plugin-inventory'
+import type {
+  ClaudePluginInventory,
+  ClaudePluginInventoryEntry
+} from '../claude-plugins/claude-plugin-inventory'
 import type { ClaudeAgentProfile } from './agent-profile-types'
 
 /** Rough share of one MCP server's tool schemas; the CLI does not count them before a session runs. */
@@ -26,13 +29,19 @@ export type ProfileContextWeight = {
   unmeasuredPluginDirs: number
 }
 
+/** The part of the inventory weighing reads; the editor passes this slice to stay under the plugin request size limit. */
+export type WeighableInventory = {
+  plugins: Pick<ClaudePluginInventoryEntry, 'id' | 'name' | 'scope' | 'enabled' | 'mcpServers'>[]
+  workspaceMcpServers: ClaudePluginInventory['workspaceMcpServers']
+}
+
 /**
  * What a profile start loads before the first prompt. Pure, so flipping a switch in the editor
  * recomputes it from the same inventory and measurements without a new start.
  */
 export function weighProfileContext(
   profile: Pick<ClaudeAgentProfile, 'enabledPlugins' | 'pluginDirs' | 'mcpServers'>,
-  inventory: Pick<ClaudePluginInventory, 'plugins' | 'workspaceMcpServers'>,
+  inventory: WeighableInventory,
   measurements: PluginAlwaysOnMeasurements
 ): ProfileContextWeight {
   const chosen = profile.enabledPlugins ? new Set(profile.enabledPlugins) : null

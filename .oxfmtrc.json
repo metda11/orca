@@ -17,6 +17,7 @@
     "resources/plugins/declarative/*.mjs",
     "resources/plugins/declarative/orca.d.ts",
     "examples/plugins/*/dist/**",
+    "fork-plugins/*/dist/**",
     "docs/schemas/plugins/**/*.schema.json",
     "docs/reference/plugin-manifest.md",
     "docs/reference/plugin-catalog.md",

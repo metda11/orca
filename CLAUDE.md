@@ -19,11 +19,21 @@ Soll-Liste und Allowlist der Fixes für `orca vm env doctor`: [docs/workstation-
 ## Lokal starten und prüfen
 
 - `.\start.ps1`: baut und startet den Fork (Dev-Profil `%APPDATA%\orca-dev`; `-Mode Packaged` für die gebaute App).
-- `.\check.ps1`: Typecheck und Tests der Fork-Bereiche (Agent-Profile, Claude-Plugins, Automations, unsere RPC-Teile, Settings). Vitest immer mit `--exclude '.claude/**'`. Neue Fork-Verzeichnisse dort in der Testliste ergänzen.
+- `.\check.ps1`: Typecheck und Tests der Fork-Bereiche (Agent-Profile, Claude-Plugins, Automations, unsere RPC-Teile, Settings, Profil-Editor-Plugin mit Bundle-Check). Vitest immer mit `--exclude '.claude/**'`. Neue Fork-Verzeichnisse dort in der Testliste ergänzen.
 
 ## Start-Picker für Agent-Profile
 
 Der Picker (`src/renderer/src/components/agent-profile/`) hängt nur an zwei Upstream-Stellen: `use-tab-agent-menu-launch.ts` (Wrapper `useProfileStartChoice` und `...pickedProfileLaunchArgs()` in den Launch-Args) und `main.tsx` (Host). Er trägt die Profil-ID über einen synchronen Scope (`profile-start-scope.ts`) in den Start: im Upstream-Sync prüfen, dass `runLaunch` die Args weiter synchron baut, sonst startet Claude ohne Profil (der Scope warnt dann per Toast). Die Texte stehen nur in `en.json` (kein `de.json`), Details im CHANGELOG.
+
+## Profil-Editor (Orca-Plugin)
+
+Der Editor ist ein Plugin-Panel in `fork-plugins/agent-profile-editor/` (Laden, Installieren, Neu-Bauen, Grenzen: dessen [README](fork-plugins/agent-profile-editor/README.md)). Die Regeln (Bearbeitbarkeit, Kopie, Entwurf, Schalterzeilen, Balken, Tipp) sind reine Funktionen in `src/shared/agent-profile/editor/`; Panel und Worker bündeln sie per esbuild. Main kennt nur zwei RPC-Methoden: `claudePlugins.profileEditorCatalog` und `claudePlugins.profileEditorSave` (Fork-Datei `agent-profile-editor-methods.ts`, Spread in `CLAUDE_PLUGIN_METHODS`). MCP-Configs verlassen Main nie (das Panel sieht nur Namen, es persistiert Entwürfe im Plugin-Speicher).
+
+- Nach jeder Änderung an `fork-plugins/agent-profile-editor/src/` oder `src/shared/agent-profile/editor/` das Bundle neu bauen und `dist/` mitcommitten (`check.ps1` prüft per `build.mjs --check`). Texte nur Englisch in `src/messages.ts`.
+- Der Worker erreicht Main über `<userData>/orca-runtime.json` und den NDJSON-Socket (`src/runtime-rpc.ts`, eigener Minimalclient; der CLI-Client zieht zod und Maschinenpfade ins Bundle). Das ist keine dokumentierte Plugin-API. Der Auth-Token bleibt im Worker: nie loggen, speichern oder ans Panel geben.
+- Beim Upstream-Sync prüfen: Format von `orca-runtime.json`, NDJSON-Umschlag und Admission (`src/cli/runtime/connection/transport.ts`), die Lazy-Gruppe `claudePlugins.`, das Routing von `usage.call` mit `claudeUsage:getProfileLoadout`, Mindestversion und Komponenten des Plugin-UI (`docs/reference/plugin-declarative-ui.md`). `rpc-params-catalog.generated.ts` bei Konflikt neu erzeugen (`pnpm run generate:rpc-params-catalog`), nicht von Hand mergen.
+- Die vom Editor berührten Upstream-Dateien (mit Zeilenzahl) stehen im CHANGELOG-Eintrag zum Editor; beim Sync dort prüfen.
+- Der Entwurf beim Schließen des Panels bleibt im Plugin-Speicher (`persist: 'plugin'`); `draftBaseState` erkennt ein inzwischen geändertes oder gelöschtes Basisprofil.
 
 ## Upstream-Sync (stablyai/orca)
 
