@@ -33,6 +33,9 @@ export function useProfileStartChoice(
   const { worktreeId, prompt, disabled } = context
   return useCallback(
     (row, draft, pickerEntry) => {
+      if (row.agent !== 'claude') {
+        return runLaunch(row, draft, pickerEntry)
+      }
       const store = useAppStore.getState()
       const execution = resolveAgentLaunchExecutionContext(store, { worktreeId })
       const offer =

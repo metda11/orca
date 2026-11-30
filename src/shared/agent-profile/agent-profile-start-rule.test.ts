@@ -5,8 +5,10 @@ import {
   shouldOfferAgentProfilePicker
 } from './agent-profile-start-rule'
 
-const ok = {
-  row: { kind: 'cli', agent: 'claude' } as const,
+type Offer = Parameters<typeof shouldOfferAgentProfilePicker>[0]
+
+const ok: Offer = {
+  row: { kind: 'cli', agent: 'claude' },
   prompt: undefined,
   disabled: false,
   executionHostIsLocal: true,
@@ -22,7 +24,7 @@ describe('shouldOfferAgentProfilePicker', () => {
     ).toBe(true)
   })
 
-  it.each([
+  const refused: [string, Partial<Offer>][] = [
     ['chat', { row: { kind: 'chat', agent: 'claude' } }],
     ['chat-unavailable', { row: { kind: 'chat-unavailable', agent: 'claude', reason: 'too-old' } }],
     ['codex', { row: { kind: 'cli', agent: 'codex' } }],
@@ -31,8 +33,9 @@ describe('shouldOfferAgentProfilePicker', () => {
     ['remote execution host', { executionHostIsLocal: false }],
     ['remote, WSL or web host', { hostIsLocal: false }],
     ['unknown profile folder', { profileRootSet: false }]
-  ] as const)('starts as before for %s', (_name, patch) => {
-    expect(shouldOfferAgentProfilePicker({ ...ok, ...patch } as typeof ok)).toBe(false)
+  ]
+  it.each(refused)('starts as before for %s', (_name, patch) => {
+    expect(shouldOfferAgentProfilePicker({ ...ok, ...patch })).toBe(false)
   })
 })
 

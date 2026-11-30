@@ -1,7 +1,5 @@
 import { useMemo } from 'react'
 import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
-import { cn } from '@/lib/class-names'
 import { useTranslate } from '@/i18n/use-translate'
 import type { AgentProfileCatalogEntry } from '../../../../shared/agent-profile/agent-profile-catalog'
 import { groupAgentProfileEntries } from '../../../../shared/agent-profile/agent-profile-display'
@@ -67,10 +65,8 @@ function Row({
   onSelect: (id: string | null) => void
 }): React.JSX.Element {
   return (
-    <Button
+    <button
       type="button"
-      variant="ghost"
-      size="sm"
       role="radio"
       aria-checked={selected}
       data-current={selected ? 'true' : undefined}
@@ -78,21 +74,14 @@ function Row({
       title={disabledReason ?? undefined}
       disabled={Boolean(disabledReason)}
       tabIndex={selected ? 0 : -1}
-      className={cn(
-        'h-auto w-full justify-start gap-2 px-2 py-1.5 text-left text-[13px] font-normal hover:bg-accent',
-        selected && 'bg-accent'
-      )}
+      className="flex w-full items-start rounded-md px-2 py-1.5 text-left text-[13px] outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 data-[current=true]:bg-accent"
       onClick={() => onSelect(id)}
     >
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
         <span className="flex items-center justify-between gap-2">
           <span className="flex min-w-0 items-center gap-1.5">
             <span className="truncate">{name}</span>
-            {badge ? (
-              <Badge variant="outline" className="h-4 px-1.5 py-0 text-3xs font-normal">
-                {badge}
-              </Badge>
-            ) : null}
+            {badge ? <Badge variant="referenceLabel">{badge}</Badge> : null}
           </span>
           <RowWeight weight={weight} name={name} />
         </span>
@@ -100,7 +89,7 @@ function Row({
           <span className="text-2xs whitespace-normal text-muted-foreground">{disabledReason}</span>
         ) : null}
       </span>
-    </Button>
+    </button>
   )
 }
 

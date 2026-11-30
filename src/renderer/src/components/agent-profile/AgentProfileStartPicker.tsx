@@ -101,15 +101,10 @@ export function AgentProfileStartPicker({
     }
   }
 
-  const card = useMemo(
-    () =>
-      describeAgentProfile(
-        selectedEntry,
-        weights.reading
-          ? { inventory: weights.reading.inventory, measurements: weights.reading.measurements }
-          : null
-      ),
-    [selectedEntry, weights.reading]
+  const { reading } = weights
+  const card = describeAgentProfile(
+    selectedEntry,
+    reading ? { inventory: reading.inventory, measurements: reading.measurements } : null
   )
 
   const state = agentProfileStartState({
