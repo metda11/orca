@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { failureFromPanelRequestError } from '../../../../shared/agent-profile/editor/editor-failure'
+import { failureFromPanelRequestError } from '../../shared/agent-profile/editor/editor-failure'
 import { failureFromRuntimeError } from './editor-request-error'
 import { RuntimeRpcError } from './runtime-rpc'
 

@@ -38,7 +38,7 @@ function profileWeightsTarget(workspace) {
   return parseWslUncPath(path) ? accountOnly("wsl") : { params: { cwd: path } };
 }
 
-// src/main/claude/agent-profile/editor-plugin/runtime-rpc.ts
+// src/cli/agent-profile-editor-client/runtime-rpc.ts
 import { randomUUID } from "node:crypto";
 import { lstatSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
@@ -240,7 +240,7 @@ async function callRuntime(method, params, timeoutMs, deps = defaultRuntimeDeps)
   throw lastError;
 }
 
-// src/main/claude/agent-profile/editor-plugin/editor-request-error.ts
+// src/cli/agent-profile-editor-client/editor-request-error.ts
 var REFUSED_RPC_CODES = /* @__PURE__ */ new Set(["forbidden", "unauthorized", "method_not_found"]);
 var MAX_DETAIL_LENGTH = 200;
 function failureFromRuntimeError(error) {

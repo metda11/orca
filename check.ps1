@@ -77,7 +77,7 @@ Invoke-Step 'vitest (Fork-Bereiche)' {
     src/main/runtime/rpc/methods/claude-plugins src/main/runtime/rpc/methods/automations `
     src/main/runtime/rpc/methods/agent-launch src/main/runtime/rpc/methods/lazy-rpc-method-registry.test.ts `
     src/shared/settings src/renderer/src/components/agent-profile `
-    src/renderer/src/lib/agent-session/launch/profile
+    src/renderer/src/lib/agent-session/launch/profile src/cli/agent-profile-editor-client
 }
 
 $editorPlugin = 'fork-plugins/agent-profile-editor'
