@@ -566,12 +566,21 @@ function failureFromPanelRequestError(error) {
 // src/shared/agent-profile/editor/latest-gate.ts
 function createLatestGate() {
   let latest = 0;
+  let settled = true;
   return {
     begin() {
       latest += 1;
-      const ticket = latest;
-      return () => ticket === latest;
-    }
+      settled = false;
+      const number = latest;
+      const ticket = (() => number === latest);
+      ticket.settle = () => {
+        if (number === latest) {
+          settled = true;
+        }
+      };
+      return ticket;
+    },
+    busy: () => !settled
   };
 }
 
@@ -685,8 +694,9 @@ function reconcileDraft(entries) {
     set(draftNotice, "restored");
   }
 }
-async function refreshSnapshot(thenEdit) {
+async function refreshSnapshot() {
   const isLatest = snapshotGate.begin();
+  weightsGate.begin().settle();
   let answer;
   try {
     answer = await plugin.request("editor.snapshot", {}, { timeoutMs: SNAPSHOT_TIMEOUT_MS });
@@ -703,15 +713,12 @@ async function refreshSnapshot(thenEdit) {
     return;
   }
   set(loadState, { status: "ready", ...answer.snapshot });
-  const saved = thenEdit ? entryOf(answer.snapshot.catalog.entries, thenEdit) : null;
-  if (saved) {
-    adopt(seedEdit(saved));
-    firstSnapshot = false;
-  } else {
-    reconcileDraft(answer.snapshot.catalog.entries);
-  }
+  reconcileDraft(answer.snapshot.catalog.entries);
 }
 async function refreshWeights() {
+  if (weightsGate.busy()) {
+    return;
+  }
   const isLatest = weightsGate.begin();
   try {
     const weights = await plugin.request("editor.weights", {}, { timeoutMs: SNAPSHOT_TIMEOUT_MS });
@@ -720,6 +727,8 @@ async function refreshWeights() {
       set(loadState, { ...state, weights });
     }
   } catch {
+  } finally {
+    isLatest.settle();
   }
 }
 function weightsArePending() {
@@ -832,8 +841,10 @@ async function saveDraft() {
     }
     return;
   }
-  await refreshSnapshot(answer.result.profile.id);
+  adopt(seedEdit(answer.result));
+  firstSnapshot = false;
   set(saveState, { status: "saved" });
+  await refreshSnapshot();
 }
 
 // fork-plugins/agent-profile-editor/src/panel-draft-edits.ts

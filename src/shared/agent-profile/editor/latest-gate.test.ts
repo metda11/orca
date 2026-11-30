@@ -34,4 +34,23 @@ describe('createLatestGate', () => {
   it('lets a lone request apply', () => {
     expect(createLatestGate().begin()()).toBe(true)
   })
+
+  it('is busy until the newest ticket settles, and an older ticket settling does not free it', () => {
+    const gate = createLatestGate()
+    expect(gate.busy()).toBe(false)
+    const old = gate.begin()
+    const fresh = gate.begin()
+    old.settle()
+    expect(gate.busy()).toBe(true)
+    fresh.settle()
+    expect(gate.busy()).toBe(false)
+  })
+
+  it('supersedes an open request with a ticket that settles at once', () => {
+    const gate = createLatestGate()
+    const poll = gate.begin()
+    gate.begin().settle()
+    expect(poll()).toBe(false)
+    expect(gate.busy()).toBe(false)
+  })
 })

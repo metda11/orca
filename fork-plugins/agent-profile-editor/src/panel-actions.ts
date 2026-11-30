@@ -37,7 +37,7 @@ let firstSnapshot = true
 
 const SNAPSHOT_TIMEOUT_MS = 45_000
 
-function seedEdit(entry: AgentProfileEditorEntry): StoredDraft {
+function seedEdit(entry: Pick<AgentProfileEditorEntry, 'profile' | 'digest'>): StoredDraft {
   const draft = draftFromProfile(entry.profile)
   return {
     draft,
@@ -116,9 +116,11 @@ function reconcileDraft(entries: readonly AgentProfileEditorEntry[]): void {
   }
 }
 
-/** Loads catalog and weights. `thenEdit` opens that profile afterwards (after a save). */
-export async function refreshSnapshot(thenEdit?: string): Promise<void> {
+/** Loads catalog and weights. */
+export async function refreshSnapshot(): Promise<void> {
   const isLatest = snapshotGate.begin()
+  // The snapshot carries its own weights; a poll started for an older workspace must not overwrite them.
+  weightsGate.begin().settle()
   let answer: SnapshotAnswer
   try {
     answer = await plugin.request('editor.snapshot', {}, { timeoutMs: SNAPSHOT_TIMEOUT_MS })
@@ -135,16 +137,13 @@ export async function refreshSnapshot(thenEdit?: string): Promise<void> {
     return
   }
   set(loadState, { status: 'ready', ...answer.snapshot })
-  const saved = thenEdit ? entryOf(answer.snapshot.catalog.entries, thenEdit) : null
-  if (saved) {
-    adopt(seedEdit(saved))
-    firstSnapshot = false
-  } else {
-    reconcileDraft(answer.snapshot.catalog.entries)
-  }
+  reconcileDraft(answer.snapshot.catalog.entries)
 }
 
 export async function refreshWeights(): Promise<void> {
+  if (weightsGate.busy()) {
+    return
+  }
   const isLatest = weightsGate.begin()
   try {
     const weights = await plugin.request('editor.weights', {}, { timeoutMs: SNAPSHOT_TIMEOUT_MS })
@@ -154,6 +153,8 @@ export async function refreshWeights(): Promise<void> {
     }
   } catch {
     // The next poll or reload tries again; the numbers on screen stay.
+  } finally {
+    isLatest.settle()
   }
 }
 
@@ -280,6 +281,9 @@ export async function saveDraft(): Promise<void> {
     }
     return
   }
-  await refreshSnapshot(answer.result.profile.id)
+  // The save answer itself re-seeds the draft (update mode, new digest), so a failed or superseded snapshot cannot leave it stale.
+  adopt(seedEdit(answer.result))
+  firstSnapshot = false
   set(saveState, { status: 'saved' })
+  await refreshSnapshot()
 }

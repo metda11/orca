@@ -4,7 +4,7 @@ import type {
   ClaudeProfileRunReport
 } from '../../agent-usage/analytics/claude-profile-usage-types'
 import type { ClaudeLoadoutUsage } from '../loadout/claude-loadout-types'
-import { MIN_RUNS_FOR_UNUSED_TIP, unusedPluginTips } from './agent-profile-unused-tips'
+import { unusedPluginTips } from './agent-profile-unused-tips'
 
 const NO_USE: ClaudeLoadoutUsage = { tools: [], skills: [], subagents: [], mcpServers: [] }
 
@@ -57,12 +57,12 @@ const scope = {
 describe('unusedPluginTips', () => {
   it('tips a plugin that was offered in enough runs and never called, with the run count', () => {
     const tips = unusedPluginTips(report([run(), run(), run(), run()]), scope)
-    expect(MIN_RUNS_FOR_UNUSED_TIP).toBe(3)
     expect(tips['review@m']).toEqual({ runs: 4 })
     expect(tips['lint@m']).toEqual({ runs: 4 })
   })
 
-  it('gives no tip below the minimum number of runs', () => {
+  it('tips at exactly three runs and not at two', () => {
+    expect(unusedPluginTips(report([run(), run(), run()]), scope)['review@m']).toEqual({ runs: 3 })
     expect(unusedPluginTips(report([run(), run()]), scope)).toEqual({})
   })
 

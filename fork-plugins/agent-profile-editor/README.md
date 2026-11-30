@@ -20,6 +20,7 @@ with every switch, and a plugin your recent runs never called gets a tip.
 - MCP: only plugins, the "Load only profile servers" scope and the profile's own servers can be
   switched. Servers of the workspace `.mcp.json` and of plugins are listed, not switched one by one, and
   creating new server configs is not part of the editor.
+- A default profile whose template changed cannot be reset here (the panel only copies it).
 - The panel needs an open workspace and the desktop app. For SSH, WSL or paired-runtime workspaces only
   the account's plugins are weighed.
 - It is not offered as a bundled Orca plugin (Orca bundles only its own publisher's), so it is loaded
