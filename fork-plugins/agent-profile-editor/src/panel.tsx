@@ -6,6 +6,7 @@ import {
   EmptyState,
   env,
   on,
+  plugin,
   read,
   Separator,
   Spinner,
@@ -17,6 +18,7 @@ import { profileEditorSwitchRows } from '../../../src/shared/agent-profile/edito
 import { profileWeightBar } from '../../../src/shared/agent-profile/editor/agent-profile-weight-bar'
 import { M } from './messages'
 import {
+  applyEditorTarget,
   ensureUsage,
   refreshSnapshot,
   refreshWeights,
@@ -41,7 +43,7 @@ const WEIGHT_POLL_MS = 3000
 
 /** Runs once before the first render. */
 export function setup(ctx: PanelContext): void {
-  void refreshSnapshot().then(() => ensureUsage())
+  void refreshSnapshot().then(() => Promise.all([ensureUsage(), applyEditorTarget()]))
   const timer = setInterval(() => {
     if (weightsArePending()) {
       void refreshWeights()
@@ -51,6 +53,8 @@ export function setup(ctx: PanelContext): void {
   let seen: string | undefined
   ctx.subscriptions.push(
     { dispose: () => clearInterval(timer) },
+    // The universe panel's "Open in editor" names the profile to show.
+    plugin.on('editor.focusProfile', () => void applyEditorTarget()),
     // Another workspace means another folder to weigh against. The first event is the current
     // context, which the snapshot above already used; terminal changes do not move the folder.
     on('workspace.changed', ({ context }) => {

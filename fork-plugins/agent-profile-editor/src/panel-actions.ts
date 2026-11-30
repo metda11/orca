@@ -163,6 +163,30 @@ export function weightsArePending(): boolean {
   return state?.weights.status === 'ready' && state.weights.reading.pending.length > 0
 }
 
+/**
+ * Shows the profile the universe panel asked for, handed out once by the worker. Unsaved changes
+ * are asked about first, like any switch; a profile the catalog does not know after a reload is dropped.
+ */
+export async function applyEditorTarget(): Promise<void> {
+  let taken
+  try {
+    taken = await plugin.request('editor.takeTarget', {}, { timeoutMs: 10_000 })
+  } catch {
+    return
+  }
+  const { profileId } = taken
+  if (profileId === null) {
+    return
+  }
+  const known = () => entryOf(loadedState()?.catalog.entries ?? [], profileId) !== null
+  if (!known()) {
+    await refreshSnapshot()
+  }
+  if (known()) {
+    requestSwitch({ kind: 'select', id: profileId })
+  }
+}
+
 /** The recent runs, asked for once per panel run and never in the way of the editor. */
 export async function ensureUsage(): Promise<void> {
   if (read(usageState) !== null) {

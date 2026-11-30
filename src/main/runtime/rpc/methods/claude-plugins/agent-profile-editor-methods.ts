@@ -1,4 +1,5 @@
 import { defineMethod } from '../../core'
+import { PROFILE_START_METHOD } from './agent-profile-start-method'
 import {
   ProfileEditorCatalogParams,
   ProfileEditorSaveParams
@@ -43,5 +44,6 @@ export const PROFILE_EDITOR_SAVE_METHOD = defineMethod({
 // The `claudePlugins.` prefix is already a registered lazy group, which keeps these off upstream registries.
 export const AGENT_PROFILE_EDITOR_METHODS = [
   PROFILE_EDITOR_CATALOG_METHOD,
-  PROFILE_EDITOR_SAVE_METHOD
+  PROFILE_EDITOR_SAVE_METHOD,
+  PROFILE_START_METHOD
 ]

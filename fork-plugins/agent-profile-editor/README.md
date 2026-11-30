@@ -1,6 +1,11 @@
-# Agent Profile Editor
+# Agent Profiles (editor and universe)
 
-An Orca plugin panel in the right sidebar to create, copy and edit **local** agent profiles. Plugins and
+One Orca plugin with two panels in the right sidebar: the **editor** (below) and the **universe** map
+([further down](#profile-universe)). Both read the same catalog and weights through the plugin's worker.
+
+## Editor
+
+An Orca plugin panel to create, copy and edit **local** agent profiles. Plugins and
 MCP servers are a switch list; next to each switch stands the weight it adds, a total bar on top moves
 with every switch, and a plugin your recent runs never called gets a tip.
 
@@ -15,7 +20,43 @@ with every switch, and a plugin your recent runs never called gets a tip.
   trace, so it is a hint, not proof.
 - Panel texts are English only, like the start picker.
 
+## Profile universe
+
+The panel `Profile universe` is an area map of your profiles: roles, then profiles in them, then the plugins
+each profile loads. **Area is context weight** (measured plugin tokens; MCP servers at a flat estimate, in the
+warning tone and labelled "MCP estimated").
+
+- A plugin that two or more profiles load is tinted and labelled `shared ×N`. An organization-synced plugin
+  sits in every profile, so it is labelled `synced` instead and never counts as shared.
+- A plugin still being measured is a thin tile with `…`; the map asks again every 3 s while one is measuring
+  and the panel is visible. A failed or never-measured plugin is labelled `?` and not counted.
+- The order is the catalog's, never the weight, so nothing moves under the pointer when a number arrives.
+  Areas are whole percents and approximate; the exact numbers are in the card and in the table below the map
+  (the table is also the keyboard and narrow-sidebar way to a profile).
+- Without weights (Orca unreachable, or the weights failed) all areas are equal. For SSH, WSL, paired-runtime
+  or no workspace only the account's plugins are weighed, and the panel says so.
+- A click on a profile opens its card: what it loads and weighs, what it switches off, permissions.
+  **Start in <workspace>** opens a Claude terminal with the profile in the focused workspace, with the same
+  file writing and preflight as an automation run. Start is closed, with the reason, when no workspace is
+  open, the workspace is remote or in WSL, the profile is linked to a Claude account, or the profile changed
+  since the map was drawn (the map then reloads). A failed preflight lists its findings. There is no
+  preflight preview on the card.
+- **Open in editor** (**View in editor** for central and default profiles) shows the editor panel and selects
+  the profile there; unsaved changes in the editor are asked about first.
+
+Start goes through Orca's runtime socket (`claudePlugins.profileStart`), not through the host call
+`agent.launch`, because that call takes no profile. The trusted-worker approval is what allows this, plus the
+checks in Orca's main process (known profile, digest, local workspace, no account link). The plugin never gets
+the workspace id: the panel holds a fingerprint of it, and the worker starts only in the workspace that still
+matches.
+
 ## Limits (as a plugin)
+
+- The map lives in the right activity bar: a plugin cannot add an entry to the left sidebar
+  (`contributes.sidebarCards` is reserved), and a components panel cannot draw free graphics (a solar-system
+  view would need another UI kind).
+- The panels need Orca 1.4.248 or later (the `Box` component), the desktop app (components panels do not run
+  in the browser client or on mobile) and the INNONAV fork of Orca (the runtime methods are fork code).
 
 - MCP: only plugins, the "Load only profile servers" scope and the profile's own servers can be
   switched. Servers of the workspace `.mcp.json` and of plugins are listed, not switched one by one, and
@@ -37,12 +78,13 @@ with every switch, and a plugin your recent runs never called gets a tip.
 3. For users: `orca plugin install ./fork-plugins/agent-profile-editor` (key `local.agent-profile-editor`).
    Install again after an update.
 
-The start picker's "Edit profiles" button opens the panel once the plugin is loaded.
+The start picker's "Edit profiles" button opens the editor panel once the plugin is loaded. The universe
+panel is in the same plugin: open it from the right activity bar (icon "layers").
 
 ## Rebuild
 
 Orca loads the plugin without a build step, so the bundles in `dist/` are committed. After changing
-`src/` or `src/shared/agent-profile/editor/` run
+`src/`, `src/shared/agent-profile/editor/` or `src/shared/agent-profile/universe/` run
 
 ```
 node fork-plugins/agent-profile-editor/build.mjs

@@ -3,6 +3,7 @@
 export {
   atom,
   Badge,
+  Box,
   Button,
   Callout,
   EmptyState,
@@ -22,6 +23,7 @@ export {
   Spinner,
   Stack,
   Switch,
+  Table,
   Text,
   Textarea,
   update,

@@ -1,4 +1,5 @@
-// Bundles the panel (src/panel.tsx -> dist/panel.js) and the worker (src/worker.ts -> dist/worker.mjs).
+// Bundles the panels (src/panel.tsx -> dist/panel.js, src/universe-panel.tsx -> dist/universe-panel.js)
+// and the worker (src/worker.ts -> dist/worker.mjs).
 // Orca loads the plugin without a build step, so dist/ is committed: `node build.mjs` writes it,
 // `node build.mjs --check` fails when the committed bundle no longer matches the sources.
 import { readFile, writeFile, mkdir } from 'node:fs/promises'
@@ -17,24 +18,41 @@ const shared = {
   logLevel: 'warning'
 }
 
+const panelTarget = (name) => ({
+  out: `dist/${name}.js`,
+  options: {
+    ...shared,
+    entryPoints: [`fork-plugins/agent-profile-editor/src/${name}.tsx`],
+    outfile: `fork-plugins/agent-profile-editor/dist/${name}.js`,
+    target: 'es2022',
+    jsx: 'automatic',
+    // Every `orca` import goes through src/orca-api.ts and src/jsx-runtime.ts, so the bundle imports
+    // each of them once; the JSX runtime specifier below resolves to the second one.
+    jsxImportSource: 'orca-bundled',
+    // The plugin's tsconfig says `orca` (for the type checker) and would win over the option above.
+    tsconfigRaw: { compilerOptions: { jsx: 'react-jsx', jsxImportSource: 'orca-bundled' } },
+    alias: { 'orca-bundled/jsx-runtime': path.join(root, 'src', 'jsx-runtime.ts') },
+    // `orca` is provided by Orca at runtime.
+    external: ['orca', 'orca/*'],
+    banner: { js: `// Built from src/${name}.tsx by build.mjs. Do not edit.` }
+  }
+})
+
 const targets = [
+  panelTarget('panel'),
+  panelTarget('universe-panel'),
   {
-    out: 'dist/panel.js',
+    // `orca plugin check` refuses imports from outside the plugin folder, and these scenarios build their
+    // data with the shared rules, so the scenarios ship bundled (dist/panel.check.ts only has type imports).
+    out: 'dist/universe-panel.check.ts',
     options: {
       ...shared,
-      entryPoints: ['fork-plugins/agent-profile-editor/src/panel.tsx'],
-      outfile: 'fork-plugins/agent-profile-editor/dist/panel.js',
-      target: 'es2022',
-      jsx: 'automatic',
-      // Every `orca` import goes through src/orca-api.ts and src/jsx-runtime.ts, so the bundle imports
-      // each of them once; the JSX runtime specifier below resolves to the second one.
-      jsxImportSource: 'orca-bundled',
-      // The plugin's tsconfig says `orca` (for the type checker) and would win over the option above.
-      tsconfigRaw: { compilerOptions: { jsx: 'react-jsx', jsxImportSource: 'orca-bundled' } },
-      alias: { 'orca-bundled/jsx-runtime': path.join(root, 'src', 'jsx-runtime.ts') },
-      // `orca` is provided by Orca at runtime.
+      entryPoints: ['fork-plugins/agent-profile-editor/src/universe-panel.check.ts'],
+      outfile: 'fork-plugins/agent-profile-editor/dist/universe-panel.check.ts',
+      platform: 'node',
+      target: 'node20',
       external: ['orca', 'orca/*'],
-      banner: { js: '// Built from src/panel.tsx by build.mjs. Do not edit.' }
+      banner: { js: '// Built from src/universe-panel.check.ts by build.mjs. Do not edit.' }
     }
   },
   {

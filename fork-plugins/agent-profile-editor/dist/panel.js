@@ -4,6 +4,7 @@
 import {
   atom,
   Badge,
+  Box,
   Button,
   Callout,
   EmptyState,
@@ -23,6 +24,7 @@ import {
   Spinner,
   Stack,
   Switch,
+  Table,
   Text,
   Textarea,
   update
@@ -735,6 +737,25 @@ function weightsArePending() {
   const state = loadedState();
   return state?.weights.status === "ready" && state.weights.reading.pending.length > 0;
 }
+async function applyEditorTarget() {
+  let taken;
+  try {
+    taken = await plugin.request("editor.takeTarget", {}, { timeoutMs: 1e4 });
+  } catch {
+    return;
+  }
+  const { profileId } = taken;
+  if (profileId === null) {
+    return;
+  }
+  const known = () => entryOf(loadedState()?.catalog.entries ?? [], profileId) !== null;
+  if (!known()) {
+    await refreshSnapshot();
+  }
+  if (known()) {
+    requestSwitch({ kind: "select", id: profileId });
+  }
+}
 async function ensureUsage() {
   if (read(usageState) !== null) {
     return;
@@ -1228,7 +1249,7 @@ function WeightSection(props) {
 // fork-plugins/agent-profile-editor/src/panel.tsx
 var WEIGHT_POLL_MS = 3e3;
 function setup(ctx) {
-  void refreshSnapshot().then(() => ensureUsage());
+  void refreshSnapshot().then(() => Promise.all([ensureUsage(), applyEditorTarget()]));
   const timer = setInterval(() => {
     if (weightsArePending()) {
       void refreshWeights();
@@ -1237,6 +1258,8 @@ function setup(ctx) {
   let seen;
   ctx.subscriptions.push(
     { dispose: () => clearInterval(timer) },
+    // The universe panel's "Open in editor" names the profile to show.
+    plugin.on("editor.focusProfile", () => void applyEditorTarget()),
     // Another workspace means another folder to weigh against. The first event is the current
     // context, which the snapshot above already used; terminal changes do not move the folder.
     on("workspace.changed", ({ context }) => {

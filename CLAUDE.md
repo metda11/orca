@@ -35,6 +35,17 @@ Der Editor ist ein Plugin-Panel in `fork-plugins/agent-profile-editor/` (Laden, 
 - Die vom Editor berührten Upstream-Dateien (mit Zeilenzahl) stehen im CHANGELOG-Eintrag zum Editor; beim Sync dort prüfen.
 - Der Entwurf beim Schließen des Panels bleibt im Plugin-Speicher (`persist: 'plugin'`); `draftBaseState` erkennt ein inzwischen geändertes oder gelöschtes Basisprofil.
 
+## Profil-Universum (zweites Panel desselben Plugins)
+
+Die Flächenkarte (Rolle, Profil, Plugin; Fläche = Gewicht) ist das Panel `universe` in `fork-plugins/agent-profile-editor/` (kein eigenes Plugin: ein Worker, ein `dist/`; Nutzung und Grenzen im [README](fork-plugins/agent-profile-editor/README.md#profile-universe)). Die Regeln sind reine Funktionen in `src/shared/agent-profile/universe/` (Gruppierung, Teilen, Layout, Start-Entscheidung `decideProfileStart`); die Worker-Anfragen mit eingespeisten Abhängigkeiten in `src/cli/agent-profile-editor-client/universe-requests.ts`. Entscheidungen:
+
+- Ein Plugin kann keinen linken Sidebar-Eintrag beitragen (`sidebarCards` ist reserviert), darum rechte Activity-Bar. Kein freies SVG im Components-Panel: die Sonnensystem-Grafik ist ein eigener Folge-Slice.
+- Start aus der Karte: eigene RPC-Methode `claudePlugins.profileStart` (`agent-profile-map-start.ts`, in `AGENT_PROFILE_EDITOR_METHODS`). Sie nutzt `resolveAgentProfileLaunchRequest` (auch von Automations genutzt: Dateien schreiben und Preflight vor dem Terminal) und `createTerminal`. Host-`agent.launch` kennt kein Profil, ein Hook umginge Preflight und Run-Record. Jede Ablehnung passiert vor dem ersten Schreiben; kein Pfad startet Claude ohne Profil. Der Pfad ist nicht der Picker-Pfad: die Vereinheitlichung ist #61.
+- Der Worker gibt dem Panel nie die rohe Workspace-ID, nur einen Fingerabdruck; beim Start prüft er neu und startet nur im noch fokussierten Workspace.
+- Editor-Link: `universe.openEditor` zeigt das Editor-Panel per `plugins.open` (wie `orca plugin open`, Host-Recht des lokalen Runtime-Clients) und der Editor holt sich das Ziel per `editor.takeTarget` (einmalig) oder `editor.focusProfile`.
+- Die Panel-Beschriftung (`Box` ab Orca 1.4.248) und die Prozentflächen sind nicht in einer laufenden App gesehen worden (`orca plugin shot --scenario` braucht ein verstecktes Fenster). Vor dem Verlassen auf die Darstellung einmal mit `orca plugin shot` bei 320 und 480 px prüfen; Rückfall wäre eine Rollenliste mit Balken.
+- Beim Upstream-Sync zusätzlich prüfen: `plugins.list` und `plugins.open` (Parameter; `plugins.open` braucht `host-admin`), `createTerminal` mit `agentProfile`, Box-Props in `docs/reference/plugin-declarative-ui.md`. Von der Karte berührte Upstream-Datei: nur `rpc-params-catalog.generated.ts` (+2, neu erzeugen statt mergen).
+
 ## Upstream-Sync (stablyai/orca)
 
 Remotes: `origin` = metda11/orca, `upstream` = stablyai/orca (einmalig:

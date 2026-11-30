@@ -261,11 +261,444 @@ function failureFromRuntimeError(error) {
   }
 }
 
+// src/shared/agent-profile/universe/profile-editor-plugin-key.ts
+var PROFILE_EDITOR_PLUGIN_ID = "agent-profile-editor";
+var PROFILE_EDITOR_PANEL_ID = "editor";
+function isProfileEditorPluginKey(pluginKey) {
+  const parts = pluginKey.split(".");
+  return parts.length === 2 && parts[0] !== "" && parts[1] === PROFILE_EDITOR_PLUGIN_ID;
+}
+
+// src/shared/agent-profile/universe/profile-host.ts
+function classifyProfileHost(workspace) {
+  const target = profileWeightsTarget(workspace);
+  if (!("scope" in target)) {
+    return "local";
+  }
+  return target.reason === "no-workspace" ? "none" : target.reason;
+}
+
+// src/shared/agent-profile/default-agent-profiles.ts
+var DEFAULT_AGENT_PROFILES = [
+  {
+    id: "orca-plan",
+    name: "Plan only",
+    group: "Orca",
+    description: "Plans a change without editing: Claude starts in plan mode and asks before it acts.",
+    permissionsNote: "Plan mode: no edits or commands until you approve the plan.",
+    permissionMode: "plan"
+  },
+  {
+    id: "orca-review",
+    name: "Review (no edits)",
+    group: "Orca",
+    description: "Reviews code without editing files through Claude's edit tools.",
+    permissionsNote: "Edit, Write and NotebookEdit are blocked; shell commands can still change files.",
+    disallowedTools: ["Edit", "Write", "NotebookEdit"]
+  }
+];
+
+// src/shared/agent-profile/agent-profile-display.ts
+function readProfileText(value) {
+  if (typeof value !== "string") {
+    return void 0;
+  }
+  const text = value.trim();
+  return text ? text : void 0;
+}
+function fieldsOf(profile) {
+  const group = readProfileText(profile?.group);
+  const description = readProfileText(profile?.description);
+  const permissionsNote = readProfileText(profile?.permissionsNote);
+  return {
+    ...group === void 0 ? {} : { group },
+    ...description === void 0 ? {} : { description },
+    ...permissionsNote === void 0 ? {} : { permissionsNote }
+  };
+}
+function agentProfileDisplayFields(entry, templates = DEFAULT_AGENT_PROFILES) {
+  const own = fieldsOf(entry.profile);
+  if (entry.origin !== "default" || entry.defaultState !== "outdated") {
+    return own;
+  }
+  return {
+    ...fieldsOf(templates.find((template) => template.id === entry.profile.id)),
+    ...own
+  };
+}
+function groupKey(label) {
+  return label.trim().replace(/\s+/g, " ").toLowerCase();
+}
+function groupAgentProfileEntries(entries) {
+  const named = /* @__PURE__ */ new Map();
+  const unnamed = [];
+  for (const entry of entries) {
+    const label = agentProfileDisplayFields(entry).group;
+    if (label === void 0) {
+      unnamed.push(entry);
+      continue;
+    }
+    const key = groupKey(label);
+    const group = named.get(key);
+    if (group) {
+      group.entries.push(entry);
+    } else {
+      named.set(key, { key, label, entries: [entry] });
+    }
+  }
+  const groups = [...named.values()].sort((a, b) => a.key < b.key ? -1 : a.key > b.key ? 1 : 0);
+  return unnamed.length ? [...groups, { key: "", label: null, entries: unnamed }] : groups;
+}
+
+// src/shared/agent-profile/profile-context-weight.ts
+var ESTIMATED_TOKENS_PER_MCP_SERVER = 3e3;
+function weighProfileContext(profile, inventory, measurements) {
+  const chosen = profile.enabledPlugins ? new Set(profile.enabledPlugins) : null;
+  const installed = new Set(inventory.plugins.map((plugin) => plugin.id));
+  const active = inventory.plugins.filter(
+    (plugin) => chosen ? (
+      // Org-synced plugins load whatever enabledPlugins says.
+      chosen.has(plugin.id) || plugin.scope === "synced"
+    ) : plugin.enabled
+  );
+  const measuredPlugins = [];
+  const pending = [];
+  for (const plugin of active) {
+    const tokens = measurements[plugin.id];
+    if (tokens === void 0) {
+      pending.push(plugin.id);
+    } else {
+      measuredPlugins.push({
+        id: plugin.id,
+        tokens,
+        locked: chosen !== null && !chosen.has(plugin.id)
+      });
+    }
+  }
+  const servers = [];
+  const seen = /* @__PURE__ */ new Set();
+  const addServer = (name, source) => {
+    if (!seen.has(name)) {
+      seen.add(name);
+      servers.push({ name, source, tokens: ESTIMATED_TOKENS_PER_MCP_SERVER });
+    }
+  };
+  if (profile.mcpServers) {
+    for (const name of Object.keys(profile.mcpServers)) {
+      addServer(name, "profile");
+    }
+  } else {
+    for (const plugin of active) {
+      for (const name of plugin.mcpServers) {
+        addServer(`${plugin.name}:${name}`, "plugin");
+      }
+    }
+    for (const name of inventory.workspaceMcpServers) {
+      addServer(name, "workspace");
+    }
+  }
+  return {
+    measured: {
+      tokens: measuredPlugins.reduce((sum, plugin) => sum + plugin.tokens, 0),
+      plugins: measuredPlugins
+    },
+    estimated: {
+      tokens: servers.reduce((sum, server) => sum + server.tokens, 0),
+      mcpServers: servers
+    },
+    pending,
+    unknownPlugins: [...chosen ?? []].filter((id) => !installed.has(id)),
+    unmeasuredPluginDirs: profile.pluginDirs?.length ?? 0
+  };
+}
+
+// src/shared/agent-profile/editor/agent-profile-switch-rows.ts
+function pluginMeasurementStatus(id, reading) {
+  if (reading.measurements[id] !== void 0) {
+    return "measured";
+  }
+  if (reading.pending.includes(id)) {
+    return "measuring";
+  }
+  return reading.failed.includes(id) ? "failed" : "none";
+}
+
+// src/shared/agent-profile/universe/profile-universe.ts
+var nameOfPluginId = (id) => id.split("@")[0] || id;
+function weighable(profile) {
+  return {
+    ...profile.enabledPlugins ? { enabledPlugins: profile.enabledPlugins } : {},
+    ...profile.pluginDirs ? { pluginDirs: profile.pluginDirs } : {},
+    ...profile.mcpServerNames ? { mcpServers: Object.fromEntries(profile.mcpServerNames.map((name) => [name, {}])) } : {}
+  };
+}
+function buildProfile(entry, reading) {
+  const { profile } = entry;
+  const display = agentProfileDisplayFields(entry);
+  const base = {
+    id: profile.id,
+    name: profile.name,
+    origin: entry.origin,
+    ...entry.defaultState ? { defaultState: entry.defaultState } : {},
+    ...entry.shadowsLocal ? { shadowsLocal: true } : {},
+    editable: entry.editability.kind === "editable",
+    accountLinked: profile.accountId !== void 0,
+    digest: entry.digest,
+    ...display.description ? { description: display.description } : {},
+    ...display.permissionsNote ? { permissionsNote: display.permissionsNote } : {},
+    model: profile.model ?? null,
+    permissionMode: profile.permissionMode ?? null,
+    allowedTools: profile.allowedTools?.length ?? 0,
+    disallowedTools: profile.disallowedTools?.length ?? 0,
+    implicitPlugins: profile.enabledPlugins === void 0,
+    mcpStrict: profile.mcpServerNames !== void 0,
+    mcpServerNames: profile.mcpServerNames ?? [],
+    unmeasuredPluginDirs: profile.pluginDirs?.length ?? 0
+  };
+  if (!reading) {
+    return {
+      ...base,
+      tokens: null,
+      lowerBound: false,
+      unmeasured: 0,
+      unknownPlugins: [],
+      plugins: (profile.enabledPlugins ?? []).map((id) => ({
+        id,
+        name: nameOfPluginId(id),
+        tokens: null,
+        state: "unknown",
+        synced: false
+      })).sort(byName),
+      switchesOff: null,
+      mcp: null
+    };
+  }
+  const weight = weighProfileContext(weighable(profile), reading.inventory, reading.measurements);
+  const installed = new Map(reading.inventory.plugins.map((plugin) => [plugin.id, plugin]));
+  const measuredTokens = new Map(
+    weight.measured.plugins.map((plugin) => [plugin.id, plugin.tokens])
+  );
+  const activeIds = [...weight.measured.plugins.map((plugin) => plugin.id), ...weight.pending];
+  const plugins = activeIds.map((id) => {
+    const plugin = installed.get(id);
+    const tokens = measuredTokens.get(id);
+    const status = pluginMeasurementStatus(id, reading);
+    return {
+      id,
+      name: plugin?.name ?? nameOfPluginId(id),
+      tokens: tokens ?? null,
+      state: tokens !== void 0 ? "measured" : status === "measuring" ? "pending" : status === "failed" ? "failed" : "unmeasurable",
+      synced: plugin?.scope === "synced"
+    };
+  }).sort(byName);
+  const chosen = profile.enabledPlugins ? new Set(profile.enabledPlugins) : null;
+  return {
+    ...base,
+    tokens: {
+      measured: weight.measured.tokens,
+      estimated: weight.estimated.tokens,
+      total: weight.measured.tokens + weight.estimated.tokens
+    },
+    lowerBound: plugins.some((plugin) => plugin.state === "pending"),
+    unmeasured: plugins.filter(
+      (plugin) => plugin.state === "failed" || plugin.state === "unmeasurable"
+    ).length,
+    unknownPlugins: weight.unknownPlugins,
+    plugins,
+    switchesOff: chosen ? reading.inventory.plugins.filter((plugin) => plugin.enabled && plugin.scope !== "synced" && !chosen.has(plugin.id)).map((plugin) => plugin.name).sort() : [],
+    mcp: { count: weight.estimated.mcpServers.length, tokens: weight.estimated.tokens }
+  };
+}
+function byName(a, b) {
+  return a.name === b.name ? compare(a.id, b.id) : compare(a.name, b.name);
+}
+function compare(a, b) {
+  return a < b ? -1 : a > b ? 1 : 0;
+}
+var sumOrNull = (values) => values.some((value) => value === null) ? null : values.reduce((a, b) => a + (b ?? 0), 0);
+function buildProfileUniverse(args) {
+  const { reading } = args;
+  const groups = groupAgentProfileEntries(args.entries);
+  const built = groups.map((group) => ({
+    group,
+    profiles: group.entries.map((entry) => buildProfile(entry, reading))
+  }));
+  const countAll = /* @__PURE__ */ new Map();
+  const countByRole = built.map(({ profiles }) => {
+    const roleCounts = /* @__PURE__ */ new Map();
+    for (const profile of profiles) {
+      for (const plugin of profile.plugins) {
+        countAll.set(plugin.id, (countAll.get(plugin.id) ?? 0) + 1);
+        roleCounts.set(plugin.id, (roleCounts.get(plugin.id) ?? 0) + 1);
+      }
+    }
+    return roleCounts;
+  });
+  const roles = built.map(({ group, profiles }, index) => {
+    const completed = profiles.map((profile) => ({
+      ...profile,
+      plugins: profile.plugins.map((plugin) => {
+        const sharedCount = countAll.get(plugin.id) ?? 1;
+        return {
+          ...plugin,
+          sharedCount,
+          sharedInRole: countByRole[index].get(plugin.id) ?? 1,
+          shared: !plugin.synced && sharedCount >= 2
+        };
+      })
+    }));
+    return {
+      key: group.key,
+      label: group.label,
+      tokens: sumOrNull(completed.map((profile) => profile.tokens?.total ?? null)),
+      lowerBound: completed.some((profile) => profile.lowerBound),
+      profiles: completed
+    };
+  });
+  const names = /* @__PURE__ */ new Map();
+  for (const role of roles) {
+    for (const profile of role.profiles) {
+      for (const plugin of profile.plugins) {
+        names.set(plugin.id, plugin.name);
+      }
+    }
+  }
+  const sharedPlugins = [...countAll].filter(([id, count]) => count >= 2 && !isSynced(roles, id)).map(([id, count]) => ({ id, name: names.get(id) ?? nameOfPluginId(id), count })).sort(byName);
+  return {
+    roles,
+    sharedPlugins,
+    weighed: reading !== null,
+    polling: roles.some(
+      (role) => role.profiles.some((profile) => profile.plugins.some((plugin) => plugin.state === "pending"))
+    )
+  };
+}
+function isSynced(roles, id) {
+  return roles.some(
+    (role) => role.profiles.some(
+      (profile) => profile.plugins.some((plugin) => plugin.id === id && plugin.synced)
+    )
+  );
+}
+
+// src/shared/agent-profile/universe/universe-view.ts
+function weightsNote(weights) {
+  if (weights.status === "unavailable") {
+    return { status: "unavailable", error: weights.error };
+  }
+  return "scope" in weights.target ? { status: "account-only", reason: weights.target.reason } : { status: "workspace" };
+}
+function buildUniverseView(args) {
+  const { catalog, weights, workspace } = args;
+  return {
+    universe: buildProfileUniverse({
+      entries: catalog.entries,
+      reading: weights.status === "ready" ? weights.reading : null
+    }),
+    weights: weightsNote(weights),
+    workspace: {
+      label: workspace?.name ?? null,
+      fingerprint: workspace ? args.fingerprintOf(workspace.id) : null,
+      host: classifyProfileHost(workspace)
+    }
+  };
+}
+
+// src/cli/agent-profile-editor-client/universe-requests.ts
+var START_TIMEOUT_MS = 9e4;
+var isStartAnswer = (value) => typeof value === "object" && value !== null && "ok" in value && (value.ok === true || value.ok === false && "code" in value && "message" in value);
+function createUniverseRequests(deps) {
+  const starting = /* @__PURE__ */ new Set();
+  let waitingEditorTarget = null;
+  return {
+    async read() {
+      const snapshot = await deps.loadSnapshot();
+      if (!snapshot.ok) {
+        return snapshot;
+      }
+      return {
+        ok: true,
+        view: buildUniverseView({
+          catalog: snapshot.catalog,
+          weights: snapshot.weights,
+          workspace: snapshot.workspace,
+          fingerprintOf: deps.fingerprintOf
+        })
+      };
+    },
+    async start(request) {
+      if (starting.has(request.profileId)) {
+        return {
+          ok: false,
+          code: "start_in_progress",
+          message: "This profile is already starting."
+        };
+      }
+      starting.add(request.profileId);
+      try {
+        const workspaceId = await deps.focusedWorkspaceId();
+        if (workspaceId === null) {
+          return {
+            ok: false,
+            code: "no_workspace",
+            message: "Open a workspace to start a profile in it."
+          };
+        }
+        if (deps.fingerprintOf(workspaceId) !== request.fingerprint) {
+          return {
+            ok: false,
+            code: "workspace_changed",
+            message: "Another workspace is focused now. The map is redrawn for it; start again."
+          };
+        }
+        try {
+          const answer = await deps.callRuntime(
+            "claudePlugins.profileStart",
+            { workspaceId, profileId: request.profileId, expectedDigest: request.expectedDigest },
+            START_TIMEOUT_MS
+          );
+          if (!isStartAnswer(answer)) {
+            return {
+              ok: false,
+              code: "runtime_failed",
+              message: "Orca sent an unreadable answer.",
+              error: { kind: "failed" }
+            };
+          }
+          return answer;
+        } catch (error) {
+          return {
+            ok: false,
+            code: "runtime_failed",
+            message: "Orca could not start the profile.",
+            error: deps.failureOf(error)
+          };
+        }
+      } finally {
+        starting.delete(request.profileId);
+      }
+    },
+    async openEditor(request) {
+      waitingEditorTarget = request.profileId;
+      const opened = await deps.openEditorPanel().catch(() => false);
+      deps.announceEditorTarget(request.profileId);
+      return { ok: true, opened };
+    },
+    /** The editor asks once when it opens or hears the announcement; a target is handed out once. */
+    takeEditorTarget() {
+      const profileId = waitingEditorTarget;
+      waitingEditorTarget = null;
+      return { profileId };
+    }
+  };
+}
+
 // fork-plugins/agent-profile-editor/src/worker.ts
 var CATALOG_TIMEOUT_MS = 15e3;
 var SAVE_TIMEOUT_MS = 15e3;
 var WEIGHTS_TIMEOUT_MS = 3e4;
 var USAGE_TIMEOUT_MS = 6e4;
+var PLUGIN_LIST_TIMEOUT_MS = 15e3;
 async function focusedWorkspace(orca) {
   try {
     const context = await orca.host.call("workspace.readContext");
@@ -323,29 +756,58 @@ function sliceRuns(report) {
     } : null
   }));
 }
+async function loadSnapshot(orca) {
+  const workspace = await focusedWorkspace(orca);
+  const [catalog, weights] = await Promise.all([
+    callRuntime(
+      "claudePlugins.profileEditorCatalog",
+      {},
+      CATALOG_TIMEOUT_MS
+    ).then(
+      (value) => ({ ok: true, value }),
+      (error) => ({ ok: false, error: failureFromRuntimeError(error) })
+    ),
+    readWeights(workspace)
+  ]);
+  if (!catalog.ok) {
+    return { ok: false, error: catalog.error };
+  }
+  return {
+    ok: true,
+    snapshot: { catalog: catalog.value, weights, workspaceName: workspace?.name ?? null },
+    workspace
+  };
+}
+async function openEditorPanel() {
+  const list = await callRuntime(
+    "plugins.list",
+    {},
+    PLUGIN_LIST_TIMEOUT_MS
+  );
+  const key = list.find((entry) => isProfileEditorPluginKey(entry.pluginKey))?.pluginKey;
+  if (!key) {
+    return false;
+  }
+  await callRuntime(
+    "plugins.open",
+    { pluginKey: key, panelId: PROFILE_EDITOR_PANEL_ID },
+    PLUGIN_LIST_TIMEOUT_MS
+  );
+  return true;
+}
+var fingerprints = /* @__PURE__ */ new Map();
+function fingerprintOf(workspaceId) {
+  let token = fingerprints.get(workspaceId);
+  if (token === void 0) {
+    token = globalThis.crypto.randomUUID();
+    fingerprints.set(workspaceId, token);
+  }
+  return token;
+}
 function activate(orca) {
   orca.panels.handle("editor.snapshot", async () => {
-    const workspace = await focusedWorkspace(orca);
-    const [catalog, weights] = await Promise.all([
-      callRuntime(
-        "claudePlugins.profileEditorCatalog",
-        {},
-        CATALOG_TIMEOUT_MS
-      ).then(
-        (value) => ({ ok: true, value }),
-        (error) => ({ ok: false, error: failureFromRuntimeError(error) })
-      ),
-      readWeights(workspace)
-    ]);
-    if (!catalog.ok) {
-      return { ok: false, error: catalog.error };
-    }
-    const snapshot = {
-      catalog: catalog.value,
-      weights,
-      workspaceName: workspace?.name ?? null
-    };
-    return { ok: true, snapshot };
+    const loaded = await loadSnapshot(orca);
+    return loaded.ok ? { ok: true, snapshot: loaded.snapshot } : loaded;
   });
   orca.panels.handle("editor.weights", async () => readWeights(await focusedWorkspace(orca)));
   orca.panels.handle("editor.usage", async () => {
@@ -372,6 +834,27 @@ function activate(orca) {
       return { ok: false, error: failureFromRuntimeError(error) };
     }
   });
+  const universe = createUniverseRequests({
+    loadSnapshot: async () => {
+      const loaded = await loadSnapshot(orca);
+      return loaded.ok ? {
+        ok: true,
+        catalog: loaded.snapshot.catalog,
+        weights: loaded.snapshot.weights,
+        workspace: loaded.workspace
+      } : loaded;
+    },
+    focusedWorkspaceId: async () => (await focusedWorkspace(orca))?.id ?? null,
+    fingerprintOf,
+    callRuntime,
+    failureOf: failureFromRuntimeError,
+    openEditorPanel,
+    announceEditorTarget: (profileId) => orca.panels.post("editor.focusProfile", { profileId })
+  });
+  orca.panels.handle("universe.read", () => universe.read());
+  orca.panels.handle("universe.start", (request) => universe.start(request));
+  orca.panels.handle("universe.openEditor", (request) => universe.openEditor(request));
+  orca.panels.handle("editor.takeTarget", () => universe.takeEditorTarget());
 }
 export {
   activate as default

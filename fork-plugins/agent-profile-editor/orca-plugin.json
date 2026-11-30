@@ -2,10 +2,10 @@
   "manifestVersion": 2,
   "execution": "trusted-worker",
   "id": "agent-profile-editor",
-  "name": "Agent Profile Editor",
+  "name": "Agent Profiles",
   "version": "1.0.0",
-  "description": "Create, copy and edit local agent profiles: plugins and MCP servers as a switch list with the weight each switch adds, a live total bar and a tip for plugins your recent runs never called.",
-  "engines": { "orca": ">=1.4.247" },
+  "description": "Agent profiles in the right sidebar: an area map by role and profile (area is context weight, shared plugins marked, start from the map) and an editor with the weight each switch adds, a live total bar and a tip for plugins your recent runs never called.",
+  "engines": { "orca": ">=1.4.248" },
   "pluginApi": 1,
   "main": "dist/worker.mjs",
   "contributes": {
@@ -15,6 +15,13 @@
         "title": "Agent profiles",
         "icon": "agent",
         "entry": "dist/panel.js",
+        "ui": "components"
+      },
+      {
+        "id": "universe",
+        "title": "Profile universe",
+        "icon": "layers",
+        "entry": "dist/universe-panel.js",
         "ui": "components"
       }
     ]
