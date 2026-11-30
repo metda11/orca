@@ -1,0 +1,133 @@
+import { parseExecutionHostId } from '../../../shared/execution-host/execution-host'
+import {
+  AGENT_PROFILE_REFUSAL_MESSAGES,
+  agentProfileRefusalMessage
+} from '../../../shared/agent-profile/agent-profile-refusal-copy'
+import { AgentProfileLaunchError } from '../../../shared/agent-profile/claude-profile-startup-args'
+import { classifyProfileHost } from '../../../shared/agent-profile/universe/profile-host'
+import type {
+  ProfileStartAnswer,
+  ProfileStartFailureCode
+} from '../../../shared/agent-profile/universe/profile-start-answer'
+import {
+  decideProfileStart,
+  type ProfileStartRefusal
+} from '../../../shared/agent-profile/universe/profile-start-decision'
+import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
+import { agentProfileDigest, loadAgentProfileCatalog } from './agent-profile-catalog-service'
+import { resolveAgentProfileLaunchRequest } from './agent-profile-launch-request'
+import { agentProfileSettingsStoreOf } from './agent-profile-runtime-store'
+
+export type ProfileStartRuntime = Pick<
+  OrcaRuntimeService,
+  'requireStore' | 'resolveManagedTerminalWorkspaceTarget' | 'createTerminal'
+>
+
+const MAP_REFUSAL_MESSAGES: Record<ProfileStartRefusal, string> = {
+  no_workspace: 'Open a workspace to start a profile in it.',
+  unknown: AGENT_PROFILE_REFUSAL_MESSAGES.agent_profile_unknown,
+  stale: 'The profile changed since the map was drawn. Review it and start again.',
+  host_unsupported: AGENT_PROFILE_REFUSAL_MESSAGES.agent_profile_host_unsupported,
+  account_unsupported: AGENT_PROFILE_REFUSAL_MESSAGES.agent_profile_account_unsupported
+}
+
+const LAUNCH_ERROR_CODES: Record<AgentProfileLaunchError['code'], ProfileStartFailureCode> = {
+  agent_profile_agent_unsupported: 'agent_unsupported',
+  agent_profile_host_unsupported: 'host_unsupported',
+  agent_profile_unknown: 'unknown',
+  agent_profile_account_unsupported: 'account_unsupported',
+  agent_profile_id_invalid: 'id_invalid',
+  agent_profile_preflight_failed: 'preflight_failed'
+}
+
+const MAX_DETAIL_LENGTH = 200
+
+function refused(code: ProfileStartRefusal): ProfileStartAnswer {
+  return { ok: false, code, message: MAP_REFUSAL_MESSAGES[code] }
+}
+
+/**
+ * Starts Claude with a profile in a workspace the map named, the way an automation run does:
+ * the same file materialization and preflight, then a terminal with the resolved profile. Every
+ * refusal happens before anything is written, and no path starts Claude without the profile.
+ */
+export async function startProfileFromMap(
+  runtime: ProfileStartRuntime,
+  request: { workspaceId: string; profileId: string; expectedDigest: string },
+  options: { userDataDir?: string } = {}
+): Promise<ProfileStartAnswer> {
+  const store = agentProfileSettingsStoreOf(runtime.requireStore())
+  if (!store) {
+    return { ok: false, code: 'launch_failed', message: 'Agent profiles are not available here.' }
+  }
+  const catalog = await loadAgentProfileCatalog(store)
+  const entry = catalog.entries.find((item) => item.profile.id === request.profileId) ?? null
+
+  const selector = `id:${request.workspaceId}`
+  const target = await runtime
+    .resolveManagedTerminalWorkspaceTarget(selector, undefined, false)
+    .catch((error: unknown) => {
+      if (error instanceof Error && error.message === 'selector_not_found') {
+        return null
+      }
+      throw error
+    })
+  // The floating workspace has no folder of its own to start a profile in.
+  if (!target?.managedWorktree) {
+    return refused('no_workspace')
+  }
+  const { scope } = target
+  const hostId =
+    scope.folderWorkspace?.executionHostId ??
+    target.managedWorktree.hostId ??
+    (scope.connectionId ? `ssh:${encodeURIComponent(scope.connectionId)}` : null)
+  const decision = decideProfileStart({
+    entry: entry ? { accountLinked: entry.profile.accountId !== undefined } : null,
+    expectedDigest: request.expectedDigest,
+    currentDigest: entry ? agentProfileDigest(entry.profile) : null,
+    host: classifyProfileHost({ path: scope.path, hostId })
+  })
+  if (decision.kind === 'refuse') {
+    return refused(decision.code)
+  }
+
+  try {
+    const agentProfile = await resolveAgentProfileLaunchRequest({
+      profileId: request.profileId,
+      agentId: 'claude',
+      repo: scope.repo ?? {
+        path: scope.path,
+        connectionId: scope.connectionId,
+        executionHostId: parseExecutionHostId(hostId)?.id
+      },
+      cwd: scope.path,
+      settings: store.getSettings(),
+      ...(options.userDataDir ? { userDataDir: options.userDataDir } : {})
+    })
+    await runtime.createTerminal(selector, {
+      startupAgent: 'claude',
+      agentProfile,
+      title: agentProfile.profile?.name ?? request.profileId,
+      // The person pressed Start: a stopped WSL distro may be woken, like an agent launch from the window.
+      wslUserAct: true
+    })
+    return { ok: true }
+  } catch (error) {
+    if (error instanceof AgentProfileLaunchError) {
+      return {
+        ok: false,
+        code: LAUNCH_ERROR_CODES[error.code],
+        message: agentProfileRefusalMessage(error),
+        ...(error.findings.length ? { findings: [...error.findings] } : {})
+      }
+    }
+    return {
+      ok: false,
+      code: 'launch_failed',
+      message: (error instanceof Error ? error.message : 'The start failed.').slice(
+        0,
+        MAX_DETAIL_LENGTH
+      )
+    }
+  }
+}

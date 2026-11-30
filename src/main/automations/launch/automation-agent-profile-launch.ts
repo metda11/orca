@@ -1,18 +1,12 @@
-import { join } from 'node:path'
-import { getAppEnvironment } from '../../../shared/app-lifecycle/app-environment'
 import type { Automation } from '../../../shared/automations/automation-definition'
 import type { GlobalSettings } from '../../../shared/settings/global-settings-types'
-import type { ClaudeAgentProfile } from '../../../shared/agent-profile/agent-profile-types'
 import type { Repo } from '../../../shared/repository/repo-types'
-import { repoIsRemote } from '../../../shared/agent-launch/startup/agent-launch-remote'
-import { isWslUncPath } from '../../../shared/file-access/wsl-paths'
 import { agentProfileRefusalMessage } from '../../../shared/agent-profile/agent-profile-refusal-copy'
 import {
   AgentProfileLaunchError,
   type AgentProfileLaunchRequest
 } from '../../../shared/agent-profile/claude-profile-startup-args'
-import { buildAgentProfileCatalog } from '../../claude/agent-profile/agent-profile-catalog-service'
-import { prepareAgentProfileForPtySpawn } from '../../claude/agent-profile/agent-profile-spawn-preparation'
+import { resolveAgentProfileLaunchRequest } from '../../claude/agent-profile/agent-profile-launch-request'
 import { AutomationRunLaunchError } from './automation-launch'
 
 /** Run failure for a start that cannot carry the profile; a run without it would do less than configured. */
@@ -42,22 +36,14 @@ export async function prepareAutomationAgentProfile(args: {
   if (!id) {
     return undefined
   }
-  const rootDir = args.userDataDir ?? join(getAppEnvironment().getPath('userData'))
-  let profile: ClaudeAgentProfile
   try {
-    if (automation.agentId !== 'claude') {
-      throw new AgentProfileLaunchError('agent_profile_agent_unsupported')
-    }
-    if (repoIsRemote(repo) || isWslUncPath(cwd) || isWslUncPath(repo.path)) {
-      throw new AgentProfileLaunchError('agent_profile_host_unsupported')
-    }
-    // Why the catalog: a read-only team profile lives in the central folder, not in settings.
-    const catalog = await buildAgentProfileCatalog(args.settings ?? {})
-    profile = await prepareAgentProfileForPtySpawn({
+    return await resolveAgentProfileLaunchRequest({
       profileId: id,
+      agentId: automation.agentId,
+      repo,
       cwd,
-      settings: { agentProfiles: catalog.entries.map((entry) => entry.profile) },
-      userDataDir: rootDir
+      settings: args.settings,
+      ...(args.userDataDir ? { userDataDir: args.userDataDir } : {})
     })
   } catch (error) {
     if (error instanceof AgentProfileLaunchError) {
@@ -65,6 +51,4 @@ export async function prepareAutomationAgentProfile(args: {
     }
     throw error
   }
-  // The startup plan reads settings.agentProfiles only; the resolved profile covers a central one.
-  return { id, rootDir, profile }
 }

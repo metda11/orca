@@ -354,6 +354,7 @@ import {
   ProfileEditorCatalogParams,
   ProfileEditorSaveParams
 } from './claude-plugins/agent-profile-editor-params'
+import { ProfileStartParams } from './claude-plugins/agent-profile-start-params'
 import { ClaudePluginInventoryParams } from './claude-plugins/claude-plugin-inventory-params'
 import {
   ClientEventsSubscribeParams,
@@ -1584,6 +1585,7 @@ export const RPC_PARAMS_BY_METHOD = {
   'claudePlugins.inventory': ClaudePluginInventoryParams,
   'claudePlugins.profileEditorCatalog': ProfileEditorCatalogParams,
   'claudePlugins.profileEditorSave': ProfileEditorSaveParams,
+  'claudePlugins.profileStart': ProfileStartParams,
   'claudePlugins.weights': ClaudePluginInventoryParams,
   'clipboard.abortImageUpload': AbortImageUpload,
   'clipboard.appendImageUploadChunk': AppendImageUploadChunk,
