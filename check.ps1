@@ -81,7 +81,6 @@ Invoke-Step 'vitest (Fork-Bereiche)' {
 }
 
 $editorPlugin = 'fork-plugins/agent-profile-editor'
-Invoke-Step 'Profil-Editor-Plugin: vitest' { npx vitest run --config "$editorPlugin/vitest.config.mts" }
 Invoke-Step 'Profil-Editor-Plugin: Bundle passt zu den Quellen' { node "$editorPlugin/build.mjs" --check }
 if (-not $SkipTypecheck) {
   Invoke-Step 'Profil-Editor-Plugin: Typecheck' { npx tsc -p $editorPlugin --noEmit }

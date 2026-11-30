@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { createLatestGate } from './latest-gate'
+import { createLatestGate } from '../../../../../fork-plugins/agent-profile-editor/src/latest-gate'
 
 describe('createLatestGate', () => {
   it('discards an older answer that arrives after a newer one was requested', async () => {
