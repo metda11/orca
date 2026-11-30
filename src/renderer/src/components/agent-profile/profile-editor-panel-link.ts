@@ -1,24 +1,16 @@
-export const PROFILE_EDITOR_PLUGIN_ID = 'agent-profile-editor'
-export const PROFILE_EDITOR_PANEL_ID = 'editor'
+import {
+  isProfileEditorPluginKey,
+  PROFILE_EDITOR_PANEL_ID
+} from '../../../../shared/agent-profile/universe/profile-editor-plugin-key'
 
 type PanelRef = { pluginKey: string; id: string; tabKey: `plugin:${string}` }
 
-/**
- * The sidebar tab of the Agent Profile Editor plugin, whoever installed it: its key is
- * `<publisher>.agent-profile-editor` (`local.` for a folder). A plugin that merely ends in the
- * same words has another id and does not match.
- */
+/** The sidebar tab of the Agent Profile Editor plugin, whoever installed it. */
 export function findProfileEditorPanelTabKey(
   panels: readonly PanelRef[]
 ): `plugin:${string}` | null {
-  const match = panels.find((panel) => {
-    const parts = panel.pluginKey.split('.')
-    return (
-      parts.length === 2 &&
-      parts[0] !== '' &&
-      parts[1] === PROFILE_EDITOR_PLUGIN_ID &&
-      panel.id === PROFILE_EDITOR_PANEL_ID
-    )
-  })
+  const match = panels.find(
+    (panel) => isProfileEditorPluginKey(panel.pluginKey) && panel.id === PROFILE_EDITOR_PANEL_ID
+  )
   return match?.tabKey ?? null
 }
