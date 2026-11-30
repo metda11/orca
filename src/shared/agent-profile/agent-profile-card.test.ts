@@ -108,15 +108,17 @@ describe('describeAgentProfile', () => {
     })
   })
 
-  it('takes template texts for an outdated default copy, not for an edited or local one', () => {
-    const profile = { id: 'orca-plan', name: 'Plan only', permissionMode: 'plan' as const }
-    const base = { profile, readOnly: false }
-    expect(
-      describeAgentProfile({ ...base, origin: 'default', defaultState: 'outdated' }, null)
-    ).toMatchObject({ group: 'Orca', description: expect.stringContaining('Plans a change') })
-    expect(
-      describeAgentProfile({ ...base, origin: 'default', defaultState: 'edited' }, null).description
-    ).toBeUndefined()
-    expect(describeAgentProfile({ ...base, origin: 'local' }, null).description).toBeUndefined()
+  // The outdated/edited/local rule itself is tested with agentProfileDisplayFields; this only pins the wiring.
+  it('takes the display fields of the catalog entry', () => {
+    const entry: AgentProfileCatalogEntry = {
+      profile: { id: 'orca-plan', name: 'Plan only', permissionMode: 'plan' },
+      origin: 'default',
+      defaultState: 'outdated',
+      readOnly: false
+    }
+    expect(describeAgentProfile(entry, null)).toMatchObject({
+      group: 'Orca',
+      description: expect.stringContaining('Plans a change')
+    })
   })
 })
