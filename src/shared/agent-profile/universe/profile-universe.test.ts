@@ -171,6 +171,24 @@ describe('buildProfileUniverse', () => {
     expect(universe.sharedPlugins).toEqual([{ id: 'a@m', name: 'a', count: 2 }])
   })
 
+  it('derives the plugins of an implicit list from the inventory when a reading exists', () => {
+    const universe = buildProfileUniverse({
+      entries: [entry('implicit', { plugins: null })],
+      reading: reading()
+    })
+    const [profile] = profilesOf(universe)
+    expect(profile.implicitPlugins).toBe(true)
+    expect(profile.plugins.map((p) => [p.id, p.state])).toEqual([
+      ['a@m', 'measured'],
+      ['b@m', 'measured'],
+      ['c@m', 'measured']
+    ])
+    expect(profile.switchesOff).toEqual([])
+    expect(profile.tokens?.measured).toBe(600)
+    // No explicit list, so nothing is shared by choice.
+    expect(universe.sharedPlugins).toEqual([])
+  })
+
   it('marks a plugin shared from two profiles on, never from one, and counts per role', () => {
     const universe = buildProfileUniverse({
       entries: [
@@ -202,7 +220,7 @@ describe('buildProfileUniverse', () => {
     expect(universe.sharedPlugins.map((x) => x.id)).toEqual(['a@m'])
   })
 
-  it('shows a central profile once and keeps a default copy in its template role', () => {
+  it('marks central and default profiles read-only and passes shadowsLocal through', () => {
     const universe = buildProfileUniverse({
       entries: [
         entry('team', { origin: 'central', shadowsLocal: true, group: 'Orca' }),
@@ -212,8 +230,10 @@ describe('buildProfileUniverse', () => {
     })
     const [team, tpl] = profilesOf(universe)
     expect(team).toMatchObject({ origin: 'central', shadowsLocal: true, editable: false })
-    expect(tpl.editable).toBe(false)
-    expect(universe.roles).toHaveLength(1)
+    expect(tpl).toMatchObject({ origin: 'default', editable: false })
+    expect(tpl.shadowsLocal).toBeUndefined()
+    // The map lists every catalog entry it is given; hiding a local twin of a central profile is the catalog's job.
+    expect(universe.roles.map((role) => role.profiles.length)).toEqual([2])
   })
 
   it('keeps the order whatever the weights are', () => {

@@ -127,7 +127,7 @@ export function UniverseCard(props: {
 
       <Stack gap="xs">
         <Button
-          disabled={decision.kind === 'refuse' || starting}
+          disabled={decision.kind === 'refuse' || start.status === 'starting'}
           onPress={() => void startProfile(profile.id)}
         >
           {starting ? U.start.starting : U.start.button(view.workspace.label ?? '…')}

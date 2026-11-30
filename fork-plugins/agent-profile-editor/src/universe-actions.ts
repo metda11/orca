@@ -2,9 +2,11 @@ import { plugin, read, set } from './orca-api'
 import { failureFromPanelRequestError } from '../../../src/shared/agent-profile/editor/editor-failure'
 import { createLatestGate } from '../../../src/shared/agent-profile/editor/latest-gate'
 import type { UniverseReadAnswer } from '../../../src/shared/agent-profile/universe/universe-answers'
+import { createStartGuard } from '../../../src/shared/agent-profile/universe/start-guard'
 import { editorHint, selectedProfileId, universeLoad, universeStart } from './universe-state'
 
 const readGate = createLatestGate()
+const startGuard = createStartGuard()
 const READ_TIMEOUT_MS = 45_000
 const START_TIMEOUT_MS = 120_000
 
@@ -45,11 +47,16 @@ export function refreshUniverseUnlessBusy(): void {
 export function selectProfile(profileId: string | null): void {
   set(selectedProfileId, profileId)
   set(editorHint, null)
-  set(universeStart, { status: 'idle' })
+  // A start that is still running keeps its state, so the Start button stays disabled until it ends.
+  if (read(universeStart).status !== 'starting') {
+    set(universeStart, { status: 'idle' })
+  }
 }
 
 export function resetForWorkspaceChange(): void {
+  startGuard.reset()
   selectProfile(null)
+  set(universeStart, { status: 'idle' })
   set(universeLoad, { status: 'loading' })
 }
 
@@ -66,6 +73,10 @@ export async function startProfile(profileId: string): Promise<void> {
   if (!profile || view.workspace.fingerprint === null) {
     return
   }
+  const ticket = startGuard.begin()
+  if (!ticket) {
+    return
+  }
   set(universeStart, { status: 'starting', profileId })
   let answer
   try {
@@ -79,6 +90,10 @@ export async function startProfile(profileId: string): Promise<void> {
       { timeoutMs: START_TIMEOUT_MS }
     )
   } catch (error) {
+    ticket.finish()
+    if (!ticket.isCurrent()) {
+      return
+    }
     set(universeStart, {
       status: 'failed',
       profileId,
@@ -89,6 +104,11 @@ export async function startProfile(profileId: string): Promise<void> {
         error: failureFromPanelRequestError(error)
       }
     })
+    return
+  }
+  ticket.finish()
+  // The workspace changed while the start ran: the answer belongs to the old workspace, drop it.
+  if (!ticket.isCurrent()) {
     return
   }
   if (answer.ok) {

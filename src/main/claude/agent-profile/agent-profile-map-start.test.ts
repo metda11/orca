@@ -23,17 +23,23 @@ function setup(
     target?: unknown
     hostId?: string | null
     path?: string
+    connectionId?: string | null
+    folderHostId?: string
+    repo?: unknown
   } = {}
 ) {
   const createTerminal = vi.fn().mockResolvedValue({ handle: 'term-1' })
   const resolveTarget = vi.fn().mockResolvedValue(
     overrides.target ?? {
-      managedWorktree: { id: 'wt-1', hostId: overrides.hostId ?? 'local' },
+      managedWorktree: {
+        id: 'wt-1',
+        hostId: 'hostId' in overrides ? overrides.hostId : 'local'
+      },
       scope: {
         path: overrides.path ?? '/work/repo',
-        connectionId: null,
-        repo: { path: '/work/repo', connectionId: null },
-        folderWorkspace: null
+        connectionId: overrides.connectionId ?? null,
+        repo: 'repo' in overrides ? overrides.repo : { path: '/work/repo', connectionId: null },
+        folderWorkspace: overrides.folderHostId ? { executionHostId: overrides.folderHostId } : null
       }
     }
   )
@@ -60,6 +66,9 @@ describe('startProfileFromMap', () => {
 
     await expect(startProfileFromMap(runtime, request(worker))).resolves.toEqual({ ok: true })
 
+    expect(resolveRequest).toHaveBeenCalledWith(
+      expect.objectContaining({ profileId: 'worker', agentId: 'claude', cwd: '/work/repo' })
+    )
     expect(createTerminal).toHaveBeenCalledWith('id:wt-1', {
       startupAgent: 'claude',
       agentProfile: launchRequest,
@@ -68,8 +77,34 @@ describe('startProfileFromMap', () => {
     })
   })
 
+  it("passes the workspace's own repo to the resolver, or builds one from the folder when there is none", async () => {
+    resolveRequest.mockClear()
+    resolveRequest.mockResolvedValue({ id: 'worker', rootDir: '/data', profile: worker })
+    const repo = { path: '/work/repo', connectionId: null }
+    await startProfileFromMap(setup({ repo }).runtime, request(worker))
+    expect(resolveRequest).toHaveBeenLastCalledWith(expect.objectContaining({ repo }))
+
+    await startProfileFromMap(setup({ repo: null }).runtime, request(worker))
+    expect(resolveRequest).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        repo: { path: '/work/repo', connectionId: null, executionHostId: 'local' }
+      })
+    )
+    resolveRequest.mockReset()
+  })
+
   it.each([
     ['a remote host', { hostId: 'ssh:box' }, 'host_unsupported'],
+    [
+      'an SSH repo without a host id (only the connection id says it is remote)',
+      { hostId: null, connectionId: 'conn-1' },
+      'host_unsupported'
+    ],
+    [
+      'a folder workspace on a runtime host, which wins over a local worktree host',
+      { folderHostId: 'runtime:x' },
+      'host_unsupported'
+    ],
     ['a WSL folder', { path: '\\\\wsl.localhost\\Ubuntu\\home\\me\\repo' }, 'host_unsupported']
   ])('refuses %s before any file is written or terminal opened', async (_name, setupArgs, code) => {
     resolveRequest.mockClear()

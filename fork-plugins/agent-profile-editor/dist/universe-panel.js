@@ -510,6 +510,32 @@ function createLatestGate() {
   };
 }
 
+// src/shared/agent-profile/universe/start-guard.ts
+function createStartGuard() {
+  let epoch = 0;
+  let runningEpoch = null;
+  return {
+    begin() {
+      if (runningEpoch === epoch) {
+        return null;
+      }
+      const mine = epoch;
+      runningEpoch = mine;
+      return {
+        isCurrent: () => mine === epoch,
+        finish() {
+          if (runningEpoch === mine) {
+            runningEpoch = null;
+          }
+        }
+      };
+    },
+    reset() {
+      epoch += 1;
+    }
+  };
+}
+
 // fork-plugins/agent-profile-editor/src/universe-state.ts
 var universeLoad = atom("universe.load", { status: "loading" });
 var selectedProfileId = atom("universe.selected", null);
@@ -521,6 +547,7 @@ var editorHint = atom(
 
 // fork-plugins/agent-profile-editor/src/universe-actions.ts
 var readGate = createLatestGate();
+var startGuard = createStartGuard();
 var READ_TIMEOUT_MS = 45e3;
 var START_TIMEOUT_MS = 12e4;
 async function refreshUniverse() {
@@ -556,10 +583,14 @@ function refreshUniverseUnlessBusy() {
 function selectProfile(profileId) {
   set(selectedProfileId, profileId);
   set(editorHint, null);
-  set(universeStart, { status: "idle" });
+  if (read(universeStart).status !== "starting") {
+    set(universeStart, { status: "idle" });
+  }
 }
 function resetForWorkspaceChange() {
+  startGuard.reset();
   selectProfile(null);
+  set(universeStart, { status: "idle" });
   set(universeLoad, { status: "loading" });
 }
 async function startProfile(profileId) {
@@ -570,6 +601,10 @@ async function startProfile(profileId) {
   const { view } = state;
   const profile = view.universe.roles.flatMap((role) => role.profiles).find((candidate) => candidate.id === profileId);
   if (!profile || view.workspace.fingerprint === null) {
+    return;
+  }
+  const ticket = startGuard.begin();
+  if (!ticket) {
     return;
   }
   set(universeStart, { status: "starting", profileId });
@@ -585,6 +620,10 @@ async function startProfile(profileId) {
       { timeoutMs: START_TIMEOUT_MS }
     );
   } catch (error) {
+    ticket.finish();
+    if (!ticket.isCurrent()) {
+      return;
+    }
     set(universeStart, {
       status: "failed",
       profileId,
@@ -595,6 +634,10 @@ async function startProfile(profileId) {
         error: failureFromPanelRequestError(error)
       }
     });
+    return;
+  }
+  ticket.finish();
+  if (!ticket.isCurrent()) {
     return;
   }
   if (answer.ok) {
@@ -683,7 +726,7 @@ function UniverseCard(props) {
       /* @__PURE__ */ jsx(
         Button,
         {
-          disabled: decision.kind === "refuse" || starting,
+          disabled: decision.kind === "refuse" || start.status === "starting",
           onPress: () => void startProfile(profile.id),
           children: starting ? U.start.starting : U.start.button(view.workspace.label ?? "\u2026")
         }
