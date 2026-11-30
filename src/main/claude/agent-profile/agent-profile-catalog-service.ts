@@ -9,6 +9,7 @@ import {
   type DefaultProfileState
 } from '../../../shared/agent-profile/agent-profile-catalog'
 import { DEFAULT_AGENT_PROFILES } from '../../../shared/agent-profile/default-agent-profiles'
+import { freshAgentProfileId } from '../../../shared/agent-profile/editor/agent-profile-copy'
 import { readCentralAgentProfileFolder } from './central-agent-profile-folder'
 
 type SettingsKeys = 'agentProfiles' | 'agentProfileCentralDir' | 'agentProfileDefaultBaselines'
@@ -104,16 +105,6 @@ export async function loadAgentProfileCatalog(
   return buildAgentProfileCatalog(store.getSettings())
 }
 
-function backupId(id: string, taken: ReadonlySet<string>): string {
-  for (let n = 1; ; n += 1) {
-    const suffix = n === 1 ? '-edited' : `-edited-${n}`
-    const candidate = `${id.slice(0, 64 - suffix.length)}${suffix}`
-    if (!taken.has(candidate)) {
-      return candidate
-    }
-  }
-}
-
 /**
  * Put a default profile back to its template. An edited copy is kept as a separate local profile
  * first, so the reset loses nothing; an untouched copy needs no backup.
@@ -142,7 +133,7 @@ export async function resetDefaultAgentProfile(
     const baseline = settings.agentProfileDefaultBaselines?.[id]
     const untouched = baseline !== undefined && agentProfileDigest(profiles[index]) === baseline
     if (!untouched) {
-      backup = backupId(id, new Set(profiles.map((profile) => profile.id)))
+      backup = freshAgentProfileId(id, new Set(profiles.map((profile) => profile.id)), 'edited')
       profiles.push({
         ...profiles[index],
         id: backup,
