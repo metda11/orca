@@ -17,6 +17,12 @@ export type ClaudeProfileMcpServer = Record<string, unknown>
 export type ClaudeAgentProfile = {
   id: string
   name: string
+  /** Role the picker files the profile under; display only, never reaches the launch arguments. */
+  group?: string
+  /** What the profile is for; display only. */
+  description?: string
+  /** Free statement about the profile's permissions, shown beside the facts; display only. */
+  permissionsNote?: string
   /** `<name>@<marketplace>` ids to enable; every other installed plugin is switched off for this start. */
   enabledPlugins?: string[]
   /** Extra plugin folders passed as `--plugin-dir`. */

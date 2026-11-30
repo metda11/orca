@@ -41,6 +41,22 @@ describe('buildClaudeProfileLaunch', () => {
     })
   })
 
+  it('ignores the display-only fields', () => {
+    const base = {
+      id: 'p3',
+      name: 'Plan',
+      enabledPlugins: ['a@m'],
+      permissionMode: 'plan' as const
+    }
+    const options = { installedPluginIds: ['a@m', 'b@m'], files }
+    expect(
+      buildClaudeProfileLaunch(
+        { ...base, group: 'Orca', description: 'Plans.', permissionsNote: 'Asks first.' },
+        options
+      )
+    ).toEqual(buildClaudeProfileLaunch(base, options))
+  })
+
   it('emits nothing for an empty profile', () => {
     expect(
       buildClaudeProfileLaunch({ id: 'p2', name: 'Plain' }, { installedPluginIds: [], files })
