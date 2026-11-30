@@ -1,10 +1,20 @@
-import type { ClaudeProfileLoadoutReport } from '../../agent-usage/analytics/claude-profile-usage-types'
 import { normalizeMcpServerKey, pluginNameOf } from '../loadout/claude-loadout-compare'
 
 /** Fewer evaluable runs say too little: one quiet run is noise, not a pattern. */
 export const MIN_RUNS_FOR_UNUSED_TIP = 3
 
 export type UnusedPluginTip = { runs: number }
+
+/** The part of a run report the tip reads; the full report is far larger than a panel answer may be. */
+export type ProfileRunUsageSlice = {
+  profileId: string
+  ist: { plugins: string[] } | null
+  usage: {
+    skills: { name: string }[]
+    subagents: { name: string }[]
+    mcpServers: string[]
+  } | null
+}
 
 const mcpPrefixOf = (pluginId: string): string =>
   `plugin_${normalizeMcpServerKey(pluginNameOf(pluginId))}_`
@@ -14,7 +24,7 @@ const mcpPrefixOf = (pluginId: string): string =>
  * no trace in the log, so this is a hint ("no call detected"), not proof that nothing used them.
  */
 export function unusedPluginTips(
-  report: ClaudeProfileLoadoutReport,
+  report: { runs: readonly ProfileRunUsageSlice[] },
   scope: {
     /** The profile's own id plus, for a copy, the id it was copied from. */
     profileIds: readonly string[]

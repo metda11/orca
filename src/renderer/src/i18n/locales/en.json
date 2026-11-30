@@ -27386,6 +27386,8 @@
       "checkUnavailable": "The check could not run here. Orca checks again when Claude starts.",
       "warnings": "Worth knowing",
       "start": "Start",
+      "editProfiles": "Edit profiles",
+      "editorMissing": "Load the Agent Profile Editor plugin (Settings → Plugins) to edit profiles.",
       "rowWeight": "~{{tokens}} tokens",
       "rowWeightAtLeast": "at least {{tokens}} tokens",
       "originCentral": "Central",

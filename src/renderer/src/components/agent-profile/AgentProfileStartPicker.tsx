@@ -22,6 +22,7 @@ import type { ClaudeAgentProfile } from '../../../../shared/agent-profile/agent-
 import { useClaudePluginWeights } from '../automations/authoring/use-profile-context-weight'
 import { AgentProfileCard } from './AgentProfileCard'
 import { AgentProfileStartList, type AgentProfileRowWeight } from './AgentProfileStartList'
+import { openProfileEditorPanel, useProfileEditorPanelTab } from './open-profile-editor-panel'
 import {
   closeAgentProfileStartPicker,
   type AgentProfileStartRequest
@@ -44,6 +45,7 @@ export function AgentProfileStartPicker({
   const t = useTranslate()
   const [catalog, setCatalog] = useState<CatalogState>({ status: 'loading' })
   const [selectedId, setSelectedId] = useState<string | null>(null)
+  const editorPanel = useProfileEditorPanelTab()
   const startRef = useRef<HTMLButtonElement>(null)
   const startedRef = useRef(false)
   const startingRef = useRef(false)
@@ -134,6 +136,13 @@ export function AgentProfileStartPicker({
     }
   }
 
+  // Jumping to the editor ends this start; starting from there is a separate step.
+  const openEditor = async (): Promise<void> => {
+    if (await openProfileEditorPanel()) {
+      closeAgentProfileStartPicker()
+    }
+  }
+
   const check = preflight?.check
   return (
     <Dialog open onOpenChange={(open) => (open ? undefined : closeAgentProfileStartPicker())}>
@@ -218,6 +227,24 @@ export function AgentProfileStartPicker({
           </div>
         </div>
         <DialogFooter>
+          {editorPanel.tabKey ? (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="mr-auto"
+              onClick={() => void openEditor()}
+            >
+              {t('agentProfile.startPicker.editProfiles', 'Edit profiles')}
+            </Button>
+          ) : editorPanel.loaded ? (
+            <p className="mr-auto self-center text-xs text-muted-foreground">
+              {t(
+                'agentProfile.startPicker.editorMissing',
+                'Load the Agent Profile Editor plugin (Settings → Plugins) to edit profiles.'
+              )}
+            </p>
+          ) : null}
           <DialogCancel />
           <Button
             ref={startRef}

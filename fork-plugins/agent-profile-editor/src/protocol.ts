@@ -1,0 +1,43 @@
+// The panel <-> worker contract. The shapes come from src/shared (type-only imports, removed by the
+// bundler), so panel, worker and Orca's main process read one definition.
+import type {
+  AgentProfileEditorCatalog,
+  AgentProfileSaveRequest,
+  AgentProfileSaveResult,
+  ProfileLoadoutUsage,
+  ProfileWeightReading
+} from '../../../src/shared/agent-profile/editor/agent-profile-editor-types'
+import type { ProfileWeightsTarget } from '../../../src/shared/agent-profile/editor/agent-profile-weights-target'
+import type { EditorFailure } from './editor-failure'
+
+export type EditorFailed = { ok: false; error: EditorFailure }
+
+/** The weights are optional: switches and saving work without them, only the numbers go missing. */
+export type WeightsAnswer =
+  | { status: 'ready'; reading: ProfileWeightReading; target: ProfileWeightsTarget }
+  | { status: 'unavailable'; error: EditorFailure; target: ProfileWeightsTarget }
+
+export type EditorSnapshot = {
+  catalog: AgentProfileEditorCatalog
+  weights: WeightsAnswer
+  workspaceName: string | null
+}
+
+export type SnapshotAnswer = { ok: true; snapshot: EditorSnapshot } | EditorFailed
+export type SaveAnswer = { ok: true; result: AgentProfileSaveResult } | EditorFailed
+
+declare module 'orca' {
+  // oxlint-disable-next-line typescript/consistent-type-definitions -- declaration merging needs an interface
+  interface PluginRequests {
+    'editor.snapshot': {
+      input: Record<string, never>
+      output: SnapshotAnswer
+    }
+    'editor.weights': { input: Record<string, never>; output: WeightsAnswer }
+    'editor.usage': { input: Record<string, never>; output: ProfileLoadoutUsage }
+    'editor.save': {
+      input: AgentProfileSaveRequest
+      output: SaveAnswer
+    }
+  }
+}

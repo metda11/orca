@@ -1,7 +1,7 @@
 import type { ClaudePluginInventory } from '../../claude-plugins/claude-plugin-inventory'
 import type { AgentProfileOrigin, DefaultProfileState } from '../agent-profile-catalog'
 import type { ClaudeAgentProfile } from '../agent-profile-types'
-import type { ClaudeProfileLoadoutReport } from '../../agent-usage/analytics/claude-profile-usage-types'
+import type { ProfileRunUsageSlice } from './agent-profile-unused-tips'
 
 /** Why a profile cannot be edited in place; the editor offers a copy instead. */
 export type AgentProfileCopyOnlyReason = 'central' | 'default' | 'account'
@@ -87,7 +87,7 @@ export type AgentProfileSaveResult =
 
 /** What the editor worker hands the panel for the usage-based tip. */
 export type ProfileLoadoutUsage =
-  | { status: 'ready'; report: ClaudeProfileLoadoutReport }
+  | { status: 'ready'; runs: ProfileRunUsageSlice[] }
   | { status: 'unavailable' }
 
 /** The profile minus MCP configs; the one place a config is dropped before it leaves the main process. */
