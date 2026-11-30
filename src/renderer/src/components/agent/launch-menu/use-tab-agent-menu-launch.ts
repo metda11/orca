@@ -21,6 +21,8 @@ import { activeAgentNotesSendFailureMessage } from '@/lib/agent-session/messagin
 import { getAgentCatalog } from '@/lib/agent-catalog/agent-catalog'
 import { translate } from '@/i18n/i18n'
 import { readAgentMenuTerminalPending } from './agent-menu-launch-facts'
+import { useProfileStartChoice } from '@/components/agent-profile/profile-start-choice'
+import { pickedProfileLaunchArgs } from '@/components/agent-profile/profile-start-scope'
 
 export type QuickLaunchAgentMenuItemsProps = {
   worktreeId: string
@@ -104,6 +106,7 @@ export function useTabAgentMenuLaunch({
           : {}),
         worktreeId,
         groupId,
+        ...pickedProfileLaunchArgs(),
         // A caller's prompt (notes) owns the launch; otherwise the picker panel's typed one.
         ...(prompt !== undefined ? { prompt } : draft?.prompt ? { prompt: draft.prompt } : {}),
         ...(promptDelivery !== undefined ? { promptDelivery } : {}),
@@ -161,5 +164,5 @@ export function useTabAgentMenuLaunch({
     ]
   )
 
-  return runLaunch
+  return useProfileStartChoice(runLaunch, { worktreeId, prompt, disabled })
 }

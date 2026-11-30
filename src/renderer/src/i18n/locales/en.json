@@ -27373,6 +27373,52 @@
     "openAsChat": "Open as chat",
     "openAsTerminal": "Open as terminal"
   },
+  "agentProfile": {
+    "startPicker": {
+      "title": "Start Claude",
+      "description": "Choose a profile for this terminal.",
+      "noProfile": "No profile",
+      "noProfileHint": "Claude starts with your usual settings.",
+      "ungrouped": "No group",
+      "loading": "Loading profiles…",
+      "loadFailed": "Profiles could not be loaded. You can still start without a profile.",
+      "checking": "Checking profile…",
+      "checkUnavailable": "The check could not run here. Orca checks again when Claude starts.",
+      "warnings": "Worth knowing",
+      "start": "Start",
+      "rowWeight": "~{{tokens}} tokens",
+      "rowWeightAtLeast": "at least {{tokens}} tokens",
+      "originCentral": "Central",
+      "originDefault": "Default",
+      "originLocal": "Local",
+      "notApplied": "Claude started without the chosen profile."
+    },
+    "card": {
+      "purpose": "What it is for",
+      "purposeNone": "No description yet.",
+      "brings": "What it brings",
+      "bringsPlugin": "{{name}}: {{skills}} skills, {{agents}} agents, {{commands}} commands",
+      "bringsMcp": "MCP server {{name}}",
+      "bringsModel": "Model {{model}}",
+      "bringsPluginDirs": "{{count}} extra plugin folders (not measured)",
+      "bringsSystemPrompt": "Adds to the system prompt",
+      "bringsNothing": "Nothing beyond Claude's defaults.",
+      "switchesOff": "What it switches off",
+      "switchesOffUnknown": "Not known until the plugin list loads.",
+      "switchesOffPlugins": "Plugins off: {{plugins}}",
+      "switchesOffStrictMcp": "Only its own MCP servers load; off: {{servers}}",
+      "switchesOffTools": "Tools off: {{tools}}",
+      "switchesOffNothing": "Nothing.",
+      "weight": "Context weight",
+      "permissions": "Permissions",
+      "permissionMode": "Mode: {{mode}}",
+      "allowedTools": "Allowed without asking: {{tools}}",
+      "disallowedTools": "Blocked: {{tools}}",
+      "permissionsDefault": "Claude's default permissions.",
+      "permissionsNote": "Profile says: {{text}}",
+      "unknownPlugins": "Not installed: {{plugins}}"
+    }
+  },
   "automations": {
     "runFailures": {
       "botProviderErrorNotSaved": "The bot's turn failed, but this run did not save the provider's error. The original Chat may contain more details.",

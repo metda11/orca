@@ -245,4 +245,25 @@ describe('central profile folder', () => {
     expect(parseCentralAgentProfile({ id: 'a', name: 'A', allowedTools: [1] })).toBeNull()
     expect(parseCentralAgentProfile({ id: 'a', name: ' ' })).toBeNull()
   })
+
+  it('keeps the display fields and rejects a wrong type for them', () => {
+    expect(
+      parseCentralAgentProfile({
+        id: 'a',
+        name: 'A',
+        group: 'Review',
+        description: 'Reads code.',
+        permissionsNote: 'No edits.'
+      })
+    ).toEqual({
+      id: 'a',
+      name: 'A',
+      group: 'Review',
+      description: 'Reads code.',
+      permissionsNote: 'No edits.'
+    })
+    expect(parseCentralAgentProfile({ id: 'a', name: 'A', description: 5 })).toBeNull()
+    expect(parseCentralAgentProfile({ id: 'a', name: 'A', group: [] })).toBeNull()
+    expect(parseCentralAgentProfile({ id: 'a', name: 'A', permissionsNote: {} })).toBeNull()
+  })
 })

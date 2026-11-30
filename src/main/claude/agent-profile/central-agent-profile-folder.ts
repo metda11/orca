@@ -59,6 +59,9 @@ export function parseCentralAgentProfile(value: unknown): ClaudeAgentProfile | n
   if (!name.trim()) {
     return null
   }
+  const group = optional(value.group, isString)
+  const description = optional(value.description, isString)
+  const permissionsNote = optional(value.permissionsNote, isString)
   const enabledPlugins = optional(value.enabledPlugins, isStringArray)
   const pluginDirs = optional(value.pluginDirs, isStringArray)
   const mcpServers = optional(value.mcpServers, isMcp)
@@ -71,6 +74,9 @@ export function parseCentralAgentProfile(value: unknown): ClaudeAgentProfile | n
   const defaultTask = optional(value.defaultTask, isString)
   const accountId = optional(value.accountId, isString)
   if (
+    !group ||
+    !description ||
+    !permissionsNote ||
     !enabledPlugins ||
     !pluginDirs ||
     !mcpServers ||
@@ -88,6 +94,9 @@ export function parseCentralAgentProfile(value: unknown): ClaudeAgentProfile | n
   return {
     id,
     name,
+    ...(group.value === undefined ? {} : { group: group.value }),
+    ...(description.value === undefined ? {} : { description: description.value }),
+    ...(permissionsNote.value === undefined ? {} : { permissionsNote: permissionsNote.value }),
     ...(enabledPlugins.value === undefined ? {} : { enabledPlugins: enabledPlugins.value }),
     ...(pluginDirs.value === undefined ? {} : { pluginDirs: pluginDirs.value }),
     ...(mcpServers.value === undefined ? {} : { mcpServers: mcpServers.value }),

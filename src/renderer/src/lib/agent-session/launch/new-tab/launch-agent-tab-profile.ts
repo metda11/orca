@@ -33,6 +33,19 @@ export function refuseAgentProfileInChat(
   return refuseAgentProfileStart(args, CHAT_MESSAGE, notifyFailure)
 }
 
+/** Profile files live on this machine, so a remote, WSL or web-hosted workspace cannot carry a profile. */
+export function agentProfileHostIsLocal(
+  store: AppState,
+  worktreeId: string,
+  isRemote: boolean
+): boolean {
+  return (
+    !isRemote &&
+    !worktreeUsesWslPath(store, worktreeId) &&
+    !isWebRuntimeSessionActive(runtimeEnvironmentIdOrLocalUnlessTwin(store, worktreeId))
+  )
+}
+
 /** Resolve the request a terminal tab start applies, or the refusal that replaces a start without it. */
 export function planNewTabAgentProfile(
   args: LaunchAgentInNewTabArgs,
@@ -50,10 +63,7 @@ export function planNewTabAgentProfile(
     agent: args.agent,
     profileId: args.agentProfileId,
     profiles: readEffectiveAgentProfiles(store.settings?.agentProfiles),
-    hostIsLocal:
-      !isRemote &&
-      !worktreeUsesWslPath(store, args.worktreeId) &&
-      !isWebRuntimeSessionActive(runtimeEnvironmentIdOrLocalUnlessTwin(store, args.worktreeId))
+    hostIsLocal: agentProfileHostIsLocal(store, args.worktreeId, isRemote)
   })
   return resolved.ok
     ? { request: resolved.request }

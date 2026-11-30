@@ -27,6 +27,7 @@ import { getOrCreateRendererRoot } from './app-shell/startup/react-renderer-root
 import './lib/pane-manager/terminal-rendering/pane-webgl-renderer'
 import { primeTerminalWebglAddon } from './lib/pane-manager/terminal-rendering/terminal-webgl-addon-loader'
 import { SkillWarningPreviewLauncher } from './components/skills/installation/preview/SkillWarningPreviewLauncher'
+import { AgentProfileStartPickerHost } from './components/agent-profile/AgentProfileStartPickerHost'
 import { installBrowserClientPageRenderer } from './components/browser-pane/host-guest/client-pages/browser-client-page-renderer-installation'
 import { registerBrowserClientPageGuestMessageHandler } from './components/browser-pane/host-guest/client-pages/browser-client-page-retained-elements'
 import { handleGuestWindowCloseMessage } from './components/browser-pane/host-guest/lifecycle/browser-page-window-close'
@@ -96,6 +97,7 @@ function RendererRoot(): React.JSX.Element {
     >
       <App />
       <SkillWarningPreviewLauncher />
+      <AgentProfileStartPickerHost />
     </RecoverableRenderErrorBoundary>
   )
 }
