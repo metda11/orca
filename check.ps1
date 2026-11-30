@@ -74,7 +74,8 @@ Invoke-Step 'vitest (Fork-Bereiche)' {
     src/main/automations src/main/claude src/shared/agent-profile `
     src/main/runtime/rpc/methods/claude-plugins src/main/runtime/rpc/methods/automations `
     src/main/runtime/rpc/methods/agent-launch src/main/runtime/rpc/methods/lazy-rpc-method-registry.test.ts `
-    src/shared/settings
+    src/shared/settings src/renderer/src/components/agent-profile `
+    src/renderer/src/lib/agent-session/launch/profile
 }
 
 Write-Host 'Alle Prüfungen grün.' -ForegroundColor Green

@@ -21,6 +21,10 @@ Soll-Liste und Allowlist der Fixes für `orca vm env doctor`: [docs/workstation-
 - `.\start.ps1`: baut und startet den Fork (Dev-Profil `%APPDATA%\orca-dev`; `-Mode Packaged` für die gebaute App).
 - `.\check.ps1`: Typecheck und Tests der Fork-Bereiche (Agent-Profile, Claude-Plugins, Automations, unsere RPC-Teile, Settings). Vitest immer mit `--exclude '.claude/**'`. Neue Fork-Verzeichnisse dort in der Testliste ergänzen.
 
+## Start-Picker für Agent-Profile
+
+Der Picker (`src/renderer/src/components/agent-profile/`) hängt nur an zwei Upstream-Stellen: `use-tab-agent-menu-launch.ts` (Wrapper `useProfileStartChoice` und `...pickedProfileLaunchArgs()` in den Launch-Args) und `main.tsx` (Host). Er trägt die Profil-ID über einen synchronen Scope (`profile-start-scope.ts`) in den Start: im Upstream-Sync prüfen, dass `runLaunch` die Args weiter synchron baut, sonst startet Claude ohne Profil (der Scope warnt dann per Toast). Die Texte stehen nur in `en.json` (kein `de.json`), Details im CHANGELOG.
+
 ## Upstream-Sync (stablyai/orca)
 
 Remotes: `origin` = metda11/orca, `upstream` = stablyai/orca (einmalig:
