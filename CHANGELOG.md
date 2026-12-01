@@ -23,6 +23,10 @@ Fork-specific changes on top of stablyai/orca. Format: [Keep a Changelog](https:
 - A run of an automation on an existing workspace folder waits (stays queued) while another run on the same folder is starting or running, and starts when that run ends.
 - Agent profile runs are matched to their Claude session by session id instead of working folder and 10-minute window: `runs.json` records the pane (`paneKey`) at the start and the pane's first hook event pins the run to the Claude session id (`sessionId`), so a resumed session is matched too. A start that no hook event ever reported stays unmatched; records written before this change keep the old folder and window match.
 
+### Fixed
+
+- Profile universe: a single click on a row of the profile table below the map opens that profile's card, like a tile on the map. Before, Orca's Table (no selection mode) ignored a single click and only Enter on the focused table or a double click opened the card. Keyboard: Tab focuses the table, the arrow keys move the highlighted row, Enter or Space opens it.
+
 ### Added
 
 - User guide for agent profiles: [docs/agent-profiles.md](docs/agent-profiles.md) explains profiles and their origins, context weight, preflight, the start picker and its quick starts, the "Agent Profiles" plugin (editor, universe and solar system, how it connects to Orca), automations with a profile and Stats & Usage, with diagrams.

@@ -228,6 +228,14 @@ export function UniverseTable(props: { universe: ProfileUniverse; locale: string
         { key: 'plugins', label: U.columns.plugins, align: 'end', hideBelow: 'md' }
       ]}
       rows={rows}
+      // Orca's Table only acts on Enter or a double click; a click, or Space after the arrows, only
+      // selects. Selecting a row opens its card too, so one click reaches a profile like a map tile.
+      selectionMode="single"
+      onSelectionChange={({ keys }) => {
+        if (keys[0] !== undefined) {
+          selectProfile(keys[0])
+        }
+      }}
       onRowAction={({ key }) => selectProfile(key)}
     />
   )

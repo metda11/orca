@@ -214,7 +214,8 @@ Kontextgewicht.**
   fehlgeschlagene als `?`.
 - Die Reihenfolge ist die des Katalogs, nie das Gewicht: Nichts springt unter dem Mauszeiger, wenn
   eine Zahl eintrifft. Flächen sind ganze Prozent; die genauen Zahlen stehen in der Karte und in der
-  Tabelle darunter (auch der Weg per Tastatur und bei schmaler Sidebar).
+  Tabelle darunter (auch der Weg per Tastatur und bei schmaler Sidebar: ein Klick auf eine Zeile
+  öffnet den Steckbrief; per Tastatur Tab auf die Tabelle, Pfeiltasten zur Zeile, Enter oder Leertaste).
 - **Klick auf ein Profil** öffnet den Steckbrief mit **Start in <Workspace>** (gleiche Dateien und
   gleicher Preflight wie bei einer Automation) und **Open in editor** (bei zentralen und
   Vorlagen-Profilen **View in editor**; ungespeicherte Änderungen im Editor werden vorher abgefragt).
