@@ -71,7 +71,8 @@ export const preflightError = pickerFixture(
           code: 'mcp_env_unset',
           severity: 'warning',
           subject: 'DOCS_TOKEN',
-          message: 'DOCS_TOKEN is not set; the docs server may not sign in.'
+          params: { server: 'docs' },
+          message: "MCP server docs reads DOCS_TOKEN, which is not set in Orca's environment."
         }
       ]
     }
@@ -88,5 +89,8 @@ export const refusedAccountProfile = pickerFixture({}, 'orca-review')
 export const catalogFailed = pickerFixture({ catalog: 'fail' })
 
 export const centralOnly = pickerFixture({
-  catalog: { warnings: [], entries: FIXTURE_CATALOG.entries.filter((e) => e.origin === 'central') }
+  catalog: {
+    warnings: [],
+    entries: FIXTURE_CATALOG.entries.filter((e) => e.origin === 'central')
+  }
 })

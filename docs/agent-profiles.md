@@ -110,7 +110,9 @@ Rechner, ohne Netzwerk:
 - Tool-Namen nur für Server im strikten Scope
 - Firmenrichtlinie `disableSideloadFlags` (managed-settings, unter Windows auch Registry)
 
-**Fehler sperren den Start** und werden angezeigt, Warnungen werden nur gelistet. Kein Startweg
+**Fehler sperren den Start** und werden angezeigt, Warnungen werden nur gelistet. Picker, Karte und
+Sonnensystem zeigen die Befunde in Orcas UI-Sprache; im Lauf-Protokoll einer Automation und in der
+Fehlermeldung beim Start bleiben sie englisch. Kein Startweg
 startet Claude stillschweigend ohne Profil: Was nicht geht, wird mit Grund abgelehnt.
 
 Abgelehnt werden immer: andere Agents als Claude, Chats, Remote-/WSL-/Web-Hosts, Prompts, die auf

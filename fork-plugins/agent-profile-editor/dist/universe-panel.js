@@ -591,6 +591,29 @@ function preflightVerdict(findings) {
   return { blocked: errors.length > 0, errors, warnings };
 }
 
+// src/shared/agent-profile/agent-profile-preflight-text.ts
+var CODES_NAMING_A_SERVER = /* @__PURE__ */ new Set([
+  "mcp_server_invalid",
+  "mcp_env_unset",
+  "mcp_script_missing",
+  "mcp_tool_server_unknown",
+  "mcp_tool_out_of_scope"
+]);
+function agentProfilePreflightText(finding, texts) {
+  if (!Object.hasOwn(texts, finding.code)) {
+    return finding.message;
+  }
+  const server = finding.params?.server;
+  if (CODES_NAMING_A_SERVER.has(finding.code) && !server) {
+    return finding.message;
+  }
+  const flags = finding.params?.flags;
+  if (finding.code === "sideload_disabled" && !flags?.length) {
+    return finding.message;
+  }
+  return texts[finding.code](finding.subject, server ?? "", (flags ?? []).join(", "));
+}
+
 // fork-plugins/agent-profile-editor/src/universe-messages-de.ts
 var UNIVERSE_DE = {
   title: "Profil-Universum",
@@ -612,7 +635,12 @@ var UNIVERSE_DE = {
   unknownWeight: "Gewicht unbekannt",
   mapLabel: "Profilkarte: Fl\xE4che ist Kontextgewicht",
   tableLabel: "Profile",
-  columns: { profile: "Profil", role: "Rolle", weight: "Gewicht", plugins: "Plugins" },
+  columns: {
+    profile: "Profil",
+    role: "Rolle",
+    weight: "Gewicht",
+    plugins: "Plugins"
+  },
   legend: {
     title: "So liest du die Karte",
     area: "Fl\xE4che ist Kontextgewicht: erst Rollen, dann Profile, dann Plugins.",
@@ -668,6 +696,7 @@ var UNIVERSE_DE = {
     started: "Gestartet. Das Claude-Terminal ist im Arbeitsbereich ge\xF6ffnet.",
     failedTitle: "Nicht gestartet",
     findings: "Die Vorabpr\xFCfung hat gefunden:",
+    preflightFailed: "Das Profil hat die Pr\xFCfung auf diesem Computer nicht bestanden.",
     refused: {
       no_workspace: "\xD6ffne einen Arbeitsbereich, um ein Profil darin zu starten.",
       unknown: "Das Profil gibt es nicht mehr.",
@@ -690,6 +719,18 @@ var UNIVERSE_DE = {
     recheck: "Erneut pr\xFCfen",
     warningsTitle: "Startet mit Warnungen",
     unavailable: "Das Profil konnte nicht vorab gepr\xFCft werden. Der Start pr\xFCft es."
+  },
+  finding: {
+    plugin_missing: (subject) => `Plugin ${subject} ist hier nicht installiert.`,
+    plugin_folder_missing: (subject) => `Plugin ${subject} ist installiert, aber sein Ordner fehlt auf der Festplatte.`,
+    plugin_dir_missing: (subject) => `Plugin-Ordner ${subject} existiert nicht.`,
+    mcp_server_invalid: (_subject, server) => `MCP-Server ${server} hat weder einen Befehl noch eine URL.`,
+    mcp_env_unset: (subject, server) => `MCP-Server ${server} liest die Variable ${subject}, die in Orcas Umgebung nicht gesetzt ist.`,
+    mcp_script_missing: (subject, server) => `MCP-Server ${server} startet ${subject}, aber die Datei existiert nicht.`,
+    mcp_tool_server_unknown: (subject, server) => `Tool ${subject} nennt MCP-Server ${server}, der nirgends definiert ist, wo dieser Start nachsieht.`,
+    mcp_tool_out_of_scope: (subject, server) => `Tool ${subject} nennt MCP-Server ${server}, den der strikte MCP-Umfang dieses Profils nicht l\xE4dt.`,
+    agent_unknown: (subject) => `--agent ${subject} nennt keinen Agenten, den dieser Start laden kann.`,
+    sideload_disabled: (_subject, _server, flags) => `Die verwalteten Einstellungen deiner Organisation (disableSideloadFlags) lassen Claude ${flags} verwerfen.`
   },
   central: {
     title: "Zentraler Profilordner",
@@ -728,7 +769,12 @@ var UNIVERSE_EN = {
   unknownWeight: "weight unknown",
   mapLabel: "Profile map: area is context weight",
   tableLabel: "Profiles",
-  columns: { profile: "Profile", role: "Role", weight: "Weight", plugins: "Plugins" },
+  columns: {
+    profile: "Profile",
+    role: "Role",
+    weight: "Weight",
+    plugins: "Plugins"
+  },
   legend: {
     title: "How to read the map",
     area: "Area is context weight: roles, then profiles, then plugins.",
@@ -783,6 +829,7 @@ var UNIVERSE_EN = {
     started: "Started. The Claude terminal opened in the workspace.",
     failedTitle: "Not started",
     findings: "Preflight found:",
+    preflightFailed: "The profile failed its check on this computer.",
     refused: {
       no_workspace: "Open a workspace to start a profile in it.",
       unknown: "The profile no longer exists.",
@@ -805,6 +852,19 @@ var UNIVERSE_EN = {
     recheck: "Check again",
     warningsTitle: "Starts with warnings",
     unavailable: "The profile could not be checked in advance. The start checks it."
+  },
+  // One wording per preflight finding code (agent-profile-preflight-text.ts); names and paths only.
+  finding: {
+    plugin_missing: (subject) => `Plugin ${subject} is not installed here.`,
+    plugin_folder_missing: (subject) => `Plugin ${subject} is installed, but its folder is gone from disk.`,
+    plugin_dir_missing: (subject) => `Plugin folder ${subject} does not exist.`,
+    mcp_server_invalid: (_subject, server) => `MCP server ${server} has neither a command nor a url.`,
+    mcp_env_unset: (subject, server) => `MCP server ${server} reads ${subject}, which is not set in Orca's environment.`,
+    mcp_script_missing: (subject, server) => `MCP server ${server} starts ${subject}, which does not exist.`,
+    mcp_tool_server_unknown: (subject, server) => `Tool ${subject} names MCP server ${server}, which is not defined anywhere this start can see.`,
+    mcp_tool_out_of_scope: (subject, server) => `Tool ${subject} names MCP server ${server}, which this profile's strict MCP scope does not load.`,
+    agent_unknown: (subject) => `--agent ${subject} names no agent this start can load.`,
+    sideload_disabled: (_subject, _server, flags) => `Your organization's managed settings (disableSideloadFlags) make Claude discard ${flags}.`
   },
   central: {
     title: "Central profile folder",
@@ -835,6 +895,9 @@ function centralWarningText(warning) {
     case "central_profile_duplicate_id":
       return U.central.duplicate(warning.file, warning.id);
   }
+}
+function findingText(finding) {
+  return agentProfilePreflightText(finding, U.finding);
 }
 
 // src/shared/agent-profile/editor/editor-failure.ts
@@ -1083,7 +1146,7 @@ function PluginLine(props) {
   ] });
 }
 function FindingLines(props) {
-  return /* @__PURE__ */ jsx(Stack, { gap: "xs", children: props.findings.map((finding) => /* @__PURE__ */ jsx(Text, { size: "xs", children: finding.message }, `${finding.code}:${finding.subject}`)) });
+  return /* @__PURE__ */ jsx(Stack, { gap: "xs", children: props.findings.map((finding) => /* @__PURE__ */ jsx(Text, { size: "xs", children: findingText(finding) }, `${finding.code}:${finding.subject}`)) });
 }
 function PreflightNote(props) {
   const { preflight } = props;
@@ -1143,7 +1206,7 @@ function StartResult(props) {
     return null;
   }
   const { answer } = start;
-  const text = answer.code === "runtime_failed" ? U.start.runtime[answer.error.kind] : answer.message || U.start.runtime.failed;
+  const text = answer.code === "runtime_failed" ? U.start.runtime[answer.error.kind] : answer.code === "preflight_failed" && answer.findings?.length ? U.start.preflightFailed : answer.message || U.start.runtime.failed;
   const findings = "findings" in answer ? answer.findings ?? [] : [];
   return /* @__PURE__ */ jsx(Callout, { tone: "danger", title: U.start.failedTitle, children: /* @__PURE__ */ jsxs(Stack, { gap: "xs", children: [
     /* @__PURE__ */ jsx(Text, { size: "sm", children: text }),
@@ -1219,7 +1282,10 @@ function UniverseCard(props) {
             label: U.card.measured,
             value: `${prefix}${formatTokens(profile.tokens.measured, locale)}`
           },
-          { label: U.card.estimated, value: formatTokens(profile.tokens.estimated, locale) }
+          {
+            label: U.card.estimated,
+            value: formatTokens(profile.tokens.estimated, locale)
+          }
         ]
       }
     ),

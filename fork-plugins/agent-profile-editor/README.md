@@ -23,7 +23,9 @@ with every switch, and a plugin your recent runs never called gets a tip.
   trace, so it is a hint, not proof.
 - Panel texts follow Orca's UI language: German for `de` (`de-DE`, `de-AT`, `de-CH`), English otherwise
   (`src/messages-en.ts`/`-de.ts`, `src/universe-messages-en.ts`/`-de.ts`). The panel titles in the right
-  activity bar come from the manifest and stay English.
+  activity bar come from the manifest and stay English. Preflight findings are worded here from their
+  code and values (`finding` in the universe catalogs); a finding from an older Orca without those values
+  keeps main's English text.
 
 ## Profile universe
 

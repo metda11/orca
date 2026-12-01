@@ -19,6 +19,18 @@ export type AgentProfilePreflightFinding = {
   message: string
   /** What the finding is about: a plugin id, server name, path or variable name. Never a variable's value. */
   subject: string
+  /**
+   * What a UI needs besides `subject` to word the finding in its own language
+   * (agent-profile-preflight-text.ts). `message` stays English for spawn errors and automation run records.
+   */
+  params?: AgentProfilePreflightParams
+}
+
+export type AgentProfilePreflightParams = {
+  /** The MCP server the finding names (the `mcp_*` codes). */
+  server?: string
+  /** The command-line flags Claude discards (`sideload_disabled`). */
+  flags?: string[]
 }
 
 export type AgentProfilePreflightInputs = {
@@ -160,6 +172,7 @@ function mcpServerFindings(
       code: 'mcp_server_invalid',
       severity: 'error',
       subject: name,
+      params: { server: name },
       message: `MCP server ${name} has neither a command nor a url.`
     })
   }
@@ -179,6 +192,7 @@ function mcpServerFindings(
           code: 'mcp_env_unset',
           severity: 'warning',
           subject: variable,
+          params: { server: name },
           // Why: only the variable's name is reported; it may be missing from Orca's environment yet set in the shell that starts the agent.
           message: `MCP server ${name} reads ${variable}, which is not set in Orca's environment.`
         })
@@ -192,6 +206,7 @@ function mcpServerFindings(
         code: 'mcp_script_missing',
         severity: 'error',
         subject: script,
+        params: { server: name },
         message: `MCP server ${name} starts ${script}, which does not exist.`
       })
     }
@@ -231,6 +246,7 @@ function toolScopeFindings(
         code: known ? 'mcp_tool_out_of_scope' : 'mcp_tool_server_unknown',
         severity,
         subject: tool,
+        params: { server },
         message: known
           ? `Tool ${tool} names MCP server ${server}, which this profile's strict MCP scope does not load.`
           : `Tool ${tool} names MCP server ${server}, which is not defined anywhere this start can see.`
@@ -288,6 +304,7 @@ function sideloadFindings(
           code: 'sideload_disabled',
           severity: 'error',
           subject: dropped.join(', '),
+          params: { flags: dropped },
           message: `Your organization's managed settings (disableSideloadFlags) make Claude discard ${dropped.join(' and ')}.`
         }
       ]

@@ -19,7 +19,7 @@ import type { UniverseView } from '../../../src/shared/agent-profile/universe/un
 import type { AgentProfileCatalogWarning } from '../../../src/shared/agent-profile/agent-profile-catalog'
 import type { AgentProfilePreflightFinding } from '../../../src/shared/agent-profile/agent-profile-preflight'
 import { preflightVerdict } from '../../../src/shared/agent-profile/universe/profile-preflight-answer'
-import { centralWarningText, formatTokens, U } from './universe-messages'
+import { centralWarningText, findingText, formatTokens, U } from './universe-messages'
 import { checkPreflight, openInEditor, selectProfile, startProfile } from './universe-actions'
 import {
   editorHint,
@@ -64,7 +64,7 @@ function FindingLines(props: { findings: readonly AgentProfilePreflightFinding[]
     <Stack gap="xs">
       {props.findings.map((finding) => (
         <Text key={`${finding.code}:${finding.subject}`} size="xs">
-          {finding.message}
+          {findingText(finding)}
         </Text>
       ))}
     </Stack>
@@ -168,7 +168,9 @@ function StartResult(props: { start: UniverseStart; profileId: string }) {
   const text =
     answer.code === 'runtime_failed'
       ? U.start.runtime[answer.error.kind]
-      : answer.message || U.start.runtime.failed
+      : answer.code === 'preflight_failed' && answer.findings?.length
+        ? U.start.preflightFailed
+        : answer.message || U.start.runtime.failed
   const findings = 'findings' in answer ? (answer.findings ?? []) : []
   return (
     <Callout tone="danger" title={U.start.failedTitle}>
@@ -278,7 +280,10 @@ export function UniverseCard(props: {
                   label: U.card.measured,
                   value: `${prefix}${formatTokens(profile.tokens.measured, locale)}`
                 },
-                { label: U.card.estimated, value: formatTokens(profile.tokens.estimated, locale) }
+                {
+                  label: U.card.estimated,
+                  value: formatTokens(profile.tokens.estimated, locale)
+                }
               ]
         }
       />

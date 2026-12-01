@@ -3,6 +3,8 @@
 // not have; here the language comes from `window.orca.locale`, so the panel follows Orca's UI language
 // like the other two. Its own texts (solar-messages.ts) stay English.
 import type { OrcaFrameApi } from 'orca/frame'
+import type { AgentProfilePreflightFinding } from '../../../src/shared/agent-profile/agent-profile-preflight'
+import { agentProfilePreflightText } from '../../../src/shared/agent-profile/agent-profile-preflight-text'
 import { localizedCatalog } from './locale'
 import { MESSAGES_DE } from './messages-de'
 import { MESSAGES_EN, type Messages } from './messages-en'
@@ -20,3 +22,7 @@ export const U: UniverseMessages = localizedCatalog(
   { en: UNIVERSE_EN, de: UNIVERSE_DE },
   frameLocale
 )
+
+/** One preflight finding in the frame's language; main's English text when it sends no values for it. */
+export const findingText = (finding: AgentProfilePreflightFinding): string =>
+  agentProfilePreflightText(finding, U.finding)

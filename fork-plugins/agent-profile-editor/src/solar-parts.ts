@@ -17,7 +17,7 @@ import {
   state,
   weightText
 } from './solar-store'
-import { formatTokens, M, U } from './solar-catalogs'
+import { findingText, formatTokens, M, U } from './solar-catalogs'
 
 export function weightsNote(view: UniverseView): HTMLElement | null {
   const { weights } = view
@@ -93,7 +93,9 @@ function startResult(profileId: string): HTMLElement | null {
   const text =
     answer.code === 'runtime_failed'
       ? U.start.runtime[answer.error.kind]
-      : answer.message || U.start.runtime.failed
+      : answer.code === 'preflight_failed' && answer.findings?.length
+        ? U.start.preflightFailed
+        : answer.message || U.start.runtime.failed
   const findings = 'findings' in answer ? (answer.findings ?? []) : []
   return el(
     'div',
@@ -101,7 +103,7 @@ function startResult(profileId: string): HTMLElement | null {
     el('strong', {}, U.start.failedTitle),
     el('p', {}, text),
     findings.length > 0 ? el('p', { class: 'muted' }, U.start.findings) : null,
-    ...findings.map((finding) => el('p', { class: 'small' }, finding.message))
+    ...findings.map((finding) => el('p', { class: 'small' }, findingText(finding)))
   )
 }
 
@@ -142,7 +144,10 @@ export function card(
   }
   return el(
     'section',
-    { class: `card ${roleClass(view.universe.roles.indexOf(role))}`, 'aria-label': profile.name },
+    {
+      class: `card ${roleClass(view.universe.roles.indexOf(role))}`,
+      'aria-label': profile.name
+    },
     el(
       'div',
       { class: 'card-head' },
