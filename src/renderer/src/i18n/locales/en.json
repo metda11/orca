@@ -27393,7 +27393,8 @@
       "originCentral": "Central",
       "originDefault": "Default",
       "originLocal": "Local",
-      "notApplied": "Claude started without the chosen profile."
+      "notApplied": "Claude started without the chosen profile.",
+      "askOnQuickStart": "Also ask for shortcut and floating-button starts"
     },
     "card": {
       "purpose": "What it is for",

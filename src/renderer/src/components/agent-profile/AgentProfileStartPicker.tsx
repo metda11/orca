@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Loader2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { Checkbox } from '@/components/ui/checkbox'
 import {
   Dialog,
   DialogContent,
@@ -28,6 +29,7 @@ import {
   type AgentProfileStartRequest
 } from './profile-start-picker-request'
 import { useAgentProfilePreflight } from './use-agent-profile-preflight'
+import { useAskOnQuickStart, writeAskOnQuickStart } from './profile-quick-start-opt-out'
 
 type CatalogState =
   | { status: 'loading' | 'failed' }
@@ -49,6 +51,7 @@ export function AgentProfileStartPicker({
   const startRef = useRef<HTMLButtonElement>(null)
   const startedRef = useRef(false)
   const startingRef = useRef(false)
+  const askOnQuickStart = useAskOnQuickStart()
 
   useEffect(() => {
     let cancelled = false
@@ -129,6 +132,9 @@ export function AgentProfileStartPicker({
     }
     startedRef.current = true
     closeAgentProfileStartPicker()
+    if (request.focusesItself) {
+      return
+    }
     // The launch queued its focus for a menu that is already closed, so the new terminal is focused here.
     const tabId = useAppStore.getState().activeTabId
     if (tabId) {
@@ -245,6 +251,16 @@ export function AgentProfileStartPicker({
               )}
             </p>
           ) : null}
+          <label className="flex items-center gap-1.5 self-center text-xs text-muted-foreground">
+            <Checkbox
+              checked={askOnQuickStart}
+              onCheckedChange={(checked) => writeAskOnQuickStart(checked === true)}
+            />
+            {t(
+              'agentProfile.startPicker.askOnQuickStart',
+              'Also ask for shortcut and floating-button starts'
+            )}
+          </label>
           <DialogCancel />
           <Button
             ref={startRef}
