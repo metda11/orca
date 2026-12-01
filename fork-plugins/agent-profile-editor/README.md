@@ -37,7 +37,8 @@ warning tone and labelled "MCP estimated").
   and the panel is visible. A failed or never-measured plugin is labelled `?` and not counted.
 - The order is the catalog's, never the weight, so nothing moves under the pointer when a number arrives.
   Areas are whole percents and approximate; the exact numbers are in the card and in the table below the map
-  (the table is also the keyboard and narrow-sidebar way to a profile).
+  (the table is also the keyboard and narrow-sidebar way to a profile: a click on a row opens its card;
+  with the keyboard, Tab focuses the table, the arrow keys move the highlighted row, Enter or Space opens it).
 - Without weights (Orca unreachable, or the weights failed) all areas are equal. For SSH, WSL, paired-runtime
   or no workspace only the account's plugins are weighed, and the panel says so.
 - A click on a profile opens its card: what it loads and weighs, what it switches off, permissions.
