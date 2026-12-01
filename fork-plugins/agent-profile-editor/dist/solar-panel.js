@@ -657,9 +657,9 @@ var UNIVERSE_DE = {
   legend: {
     title: "So liest du die Karte",
     area: "Fl\xE4che ist Kontextgewicht: erst Rollen, dann Profile, dann Plugins.",
-    shared: "Geteiltes Plugin: von zwei oder mehr Profilen geladen.",
-    synced: "Synchronisiert: deine Organisation erzwingt es in jedem Profil.",
-    mcp: "MCP-Server: ein Pauschalwert, keine Messung.",
+    shared: { term: "Geteiltes Plugin", text: "von zwei oder mehr Profilen geladen." },
+    synced: { term: "Synchronisiert", text: "deine Organisation erzwingt es in jedem Profil." },
+    mcp: { term: "MCP-Server", text: "ein Pauschalwert, keine Messung." },
     pending: "Wird gemessen: als schmale Kachel, bis die Zahl da ist."
   },
   badge: {
@@ -791,9 +791,9 @@ var UNIVERSE_EN = {
   legend: {
     title: "How to read the map",
     area: "Area is context weight: roles, then profiles, then plugins.",
-    shared: "Shared plugin: loaded by two or more profiles.",
-    synced: "Synced: your organization forces it into every profile.",
-    mcp: "MCP servers: a flat estimate, not a measurement.",
+    shared: { term: "Shared plugin", text: "loaded by two or more profiles." },
+    synced: { term: "Synced", text: "your organization forces it into every profile." },
+    mcp: { term: "MCP servers", text: "a flat estimate, not a measurement." },
     pending: "Measuring: shown as a thin tile until the number arrives."
   },
   badge: {

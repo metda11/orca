@@ -138,7 +138,9 @@ Agent-Knopf des schwebenden Terminals, sofern Claude dort als Terminal startet u
   lässt sie sich wieder einschalten.
 
 Kein Picker erscheint bei Chats, anderen Agents, Remote/WSL/Web und Workspaces, die nicht auf diesem
-Rechner liegen. Nach dem Start zeigt die Pane-Kopfzeile den **Profil-Chip**.
+Rechner liegen. Nach dem Start zeigt die Pane-Kopfzeile den **Profil-Chip**. Ein Pane mit Chip
+hält die Kopfzeile frei (wie bei Pane-Titel und Bild-Chips): das Terminal beginnt eine Zeile tiefer,
+der Chip verdeckt keine Ausgabe, auch wenn die Tab-Gruppe nicht fokussiert ist.
 
 ## Das Plugin „Agent Profiles“
 
@@ -214,7 +216,11 @@ Kontextgewicht.**
   fehlgeschlagene als `?`.
 - Die Reihenfolge ist die des Katalogs, nie das Gewicht: Nichts springt unter dem Mauszeiger, wenn
   eine Zahl eintrifft. Flächen sind ganze Prozent; die genauen Zahlen stehen in der Karte und in der
-  Tabelle darunter (auch der Weg per Tastatur und bei schmaler Sidebar).
+  Tabelle darunter (auch der Weg per Tastatur und bei schmaler Sidebar: ein Klick auf eine Zeile
+  öffnet den Steckbrief; per Tastatur Tab auf die Tabelle, Pfeiltasten zur Zeile, Enter oder Leertaste).
+- Die Karte passt in eine 320 px breite Sidebar: Profilnamen und Gewicht kürzen mit „…“, statt die
+  Kachel zu verbreitern; eine Plugin-Kachel, die für eine Textzeile zu dünn ist, bleibt ohne
+  Beschriftung (Steckbrief und Tabelle nennen das Plugin).
 - **Klick auf ein Profil** öffnet den Steckbrief mit **Start in <Workspace>** (gleiche Dateien und
   gleicher Preflight wie bei einer Automation) und **Open in editor** (bei zentralen und
   Vorlagen-Profilen **View in editor**; ungespeicherte Änderungen im Editor werden vorher abgefragt).
