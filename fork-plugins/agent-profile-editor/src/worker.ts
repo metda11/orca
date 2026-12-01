@@ -235,6 +235,7 @@ export default function activate(orca: OrcaWorkerApi): void {
   })
   orca.panels.handle('universe.read', () => universe.read())
   orca.panels.handle('universe.start', (request) => universe.start(request))
+  orca.panels.handle('universe.preflight', (request) => universe.preflight(request))
   orca.panels.handle('universe.openEditor', (request) => universe.openEditor(request))
   orca.panels.handle('editor.takeTarget', () => universe.takeEditorTarget())
 }

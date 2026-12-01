@@ -41,8 +41,14 @@ warning tone and labelled "MCP estimated").
   **Start in <workspace>** opens a Claude terminal with the profile in the focused workspace, with the same
   file writing and preflight as an automation run. Start is closed, with the reason, when no workspace is
   open, the workspace is remote or in WSL, the profile is linked to a Claude account, or the profile changed
-  since the map was drawn (the map then reloads). A failed preflight lists its findings. There is no
-  preflight preview on the card.
+  since the map was drawn (the map then reloads). Opening the card runs the start's preflight in advance
+  (`claudePlugins.profilePreflight`, reads only): Start stays closed while it runs and when it finds an error
+  (the findings are listed, **Check again** asks anew); warnings are listed and Start stays open. When the
+  check cannot run (older Orca, runtime down) the card says so and Start stays open: the start checks again
+  and lists what it finds.
+- Problems reading the central profile folder (`agentProfileCentralDir`: folder unreadable, writable by other
+  users, an invalid file, a repeated profile id) show as a warning above the map and on a central profile's
+  card, with the path or file name; a profile missing from the map is often explained there.
 - **Open in editor** (**View in editor** for central and default profiles) shows the editor panel and selects
   the profile there; unsaved changes in the editor are asked about first.
 

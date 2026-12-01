@@ -364,6 +364,23 @@ describe('loadAgentProfileEditorCatalog', () => {
     // The hidden local "mine" is not a catalog entry, but its id is still taken.
     expect(catalog.entries.filter((entry) => entry.profile.id === 'mine')).toHaveLength(1)
   })
+
+  it('passes the central folder warnings on by file name, not by content', async () => {
+    const dir = await centralDir([{ id: 'team', name: 'Team' }])
+    await writeFile(join(dir, 'broken.json'), '{"secret": "value"')
+    const { store } = makeStore(seeded({ agentProfileCentralDir: dir }))
+    const catalog = await loadAgentProfileEditorCatalog(store, { templates: [TEMPLATE] })
+    expect(catalog.warnings).toEqual([{ code: 'central_profile_invalid', file: 'broken.json' }])
+    expect(JSON.stringify(catalog.warnings)).not.toContain('secret')
+  })
+
+  it('warns, and still lists the local profiles, when the central folder cannot be read', async () => {
+    const missing = join(tmpdir(), 'orca-editor-central-missing-74')
+    const { store } = makeStore(seeded({ agentProfileCentralDir: missing }))
+    const catalog = await loadAgentProfileEditorCatalog(store, { templates: [TEMPLATE] })
+    expect(catalog.warnings).toEqual([{ code: 'central_folder_unreadable', path: missing }])
+    expect(catalog.entries.map((entry) => entry.profile.id)).toContain('mine')
+  })
 })
 
 describe('seed interplay', () => {

@@ -385,6 +385,13 @@ function decideProfileStart(args) {
   return { kind: "start" };
 }
 
+// src/shared/agent-profile/universe/profile-preflight-answer.ts
+function preflightVerdict(findings) {
+  const errors = findings.filter((finding) => finding.severity === "error");
+  const warnings = findings.filter((finding) => finding.severity !== "error");
+  return { blocked: errors.length > 0, errors, warnings };
+}
+
 // fork-plugins/agent-profile-editor/src/universe-messages.ts
 var plural2 = (count, one, many) => count === 1 ? one : many;
 var U = {
@@ -477,6 +484,21 @@ var U = {
       failed: "The start failed."
     }
   },
+  preflight: {
+    checking: "Checking the profile on this computer\u2026",
+    blockedTitle: "Start is blocked",
+    blocked: "Fix these on this computer first, then check again:",
+    recheck: "Check again",
+    warningsTitle: "Starts with warnings",
+    unavailable: "The profile could not be checked in advance. The start checks it."
+  },
+  central: {
+    title: "Central profile folder",
+    unreadable: (path) => `The folder cannot be read: ${path}. Its profiles are missing from the map.`,
+    writable: (path) => `Other users can write to ${path}, so they could change these profiles.`,
+    invalid: (file) => `${file} is not a valid profile and is left out.`,
+    duplicate: (file, id) => `${file} repeats the profile id "${id}" and is left out.`
+  },
   loadFailed: {
     runtime_unavailable: "Orca could not be reached. Is the app running?",
     refused: "Orca refused to read the profiles.",
@@ -485,6 +507,18 @@ var U = {
     failed: "The profiles could not be loaded."
   }
 };
+function centralWarningText(warning) {
+  switch (warning.code) {
+    case "central_folder_unreadable":
+      return U.central.unreadable(warning.path);
+    case "central_folder_writable_by_others":
+      return U.central.writable(warning.path);
+    case "central_profile_invalid":
+      return U.central.invalid(warning.file);
+    case "central_profile_duplicate_id":
+      return U.central.duplicate(warning.file, warning.id);
+  }
+}
 
 // src/shared/agent-profile/editor/editor-failure.ts
 function failureFromPanelRequestError(error) {
@@ -556,6 +590,7 @@ function createStartGuard() {
 var universeLoad = atom("universe.load", { status: "loading" });
 var selectedProfileId = atom("universe.selected", null);
 var universeStart = atom("universe.start", { status: "idle" });
+var universePreflight = atom("universe.preflight", { status: "idle" });
 var editorHint = atom(
   "universe.editorHint",
   null
@@ -563,9 +598,11 @@ var editorHint = atom(
 
 // fork-plugins/agent-profile-editor/src/universe-actions.ts
 var readGate = createLatestGate();
+var preflightGate = createLatestGate();
 var startGuard = createStartGuard();
 var READ_TIMEOUT_MS = 45e3;
 var START_TIMEOUT_MS = 12e4;
+var PREFLIGHT_TIMEOUT_MS = 45e3;
 async function refreshUniverse() {
   const isLatest = readGate.begin();
   let answer;
@@ -596,11 +633,44 @@ function refreshUniverseUnlessBusy() {
     void refreshUniverse();
   }
 }
+async function checkPreflight(profileId) {
+  const state = read(universeLoad);
+  const fingerprint = state.status === "ready" ? state.view.workspace.fingerprint : null;
+  if (fingerprint === null) {
+    set(universePreflight, { status: "idle" });
+    return;
+  }
+  const isLatest = preflightGate.begin();
+  set(universePreflight, { status: "checking", profileId });
+  let answer;
+  try {
+    answer = await plugin.request(
+      "universe.preflight",
+      { profileId, fingerprint },
+      { timeoutMs: PREFLIGHT_TIMEOUT_MS }
+    );
+  } catch (error) {
+    answer = { status: "unavailable", error: failureFromPanelRequestError(error) };
+  }
+  if (!isLatest()) {
+    return;
+  }
+  isLatest.settle();
+  if (read(selectedProfileId) === profileId) {
+    set(universePreflight, { status: "done", profileId, answer });
+  }
+}
 function selectProfile(profileId) {
   set(selectedProfileId, profileId);
   set(editorHint, null);
   if (read(universeStart).status !== "starting") {
     set(universeStart, { status: "idle" });
+  }
+  if (profileId === null) {
+    preflightGate.begin();
+    set(universePreflight, { status: "idle" });
+  } else {
+    void checkPreflight(profileId);
   }
 }
 function resetForWorkspaceChange() {
@@ -661,6 +731,9 @@ async function startProfile(profileId) {
     return;
   }
   set(universeStart, { status: "failed", profileId, answer });
+  if (answer.code === "preflight_failed" && read(selectedProfileId) === profileId) {
+    void checkPreflight(profileId);
+  }
   if (["stale", "unknown", "workspace_changed", "no_workspace"].includes(answer.code)) {
     void refreshUniverse();
   }
@@ -692,6 +765,58 @@ function PluginLine(props) {
     ] })
   ] });
 }
+function FindingLines(props) {
+  return /* @__PURE__ */ jsx(Stack, { gap: "xs", children: props.findings.map((finding) => /* @__PURE__ */ jsx(Text, { size: "xs", children: finding.message }, `${finding.code}:${finding.subject}`)) });
+}
+function PreflightNote(props) {
+  const { preflight } = props;
+  if (preflight.status === "idle" || preflight.profileId !== props.profileId) {
+    return null;
+  }
+  if (preflight.status === "checking") {
+    return /* @__PURE__ */ jsx(Text, { size: "xs", muted: true, children: U.preflight.checking });
+  }
+  const { answer } = preflight;
+  if (answer.status === "unavailable") {
+    return /* @__PURE__ */ jsx(Text, { size: "xs", muted: true, children: U.preflight.unavailable });
+  }
+  if (answer.status !== "checked") {
+    return null;
+  }
+  const verdict = preflightVerdict(answer.findings);
+  return /* @__PURE__ */ jsxs(Stack, { gap: "xs", children: [
+    verdict.blocked ? /* @__PURE__ */ jsx(Callout, { tone: "danger", title: U.preflight.blockedTitle, children: /* @__PURE__ */ jsxs(Stack, { gap: "xs", children: [
+      /* @__PURE__ */ jsx(Text, { size: "sm", children: U.preflight.blocked }),
+      /* @__PURE__ */ jsx(FindingLines, { findings: verdict.errors })
+    ] }) }) : null,
+    verdict.warnings.length > 0 ? /* @__PURE__ */ jsx(Callout, { tone: "warning", title: U.preflight.warningsTitle, children: /* @__PURE__ */ jsx(FindingLines, { findings: verdict.warnings }) }) : null,
+    verdict.blocked ? /* @__PURE__ */ jsx(
+      Button,
+      {
+        variant: "outline",
+        size: "sm",
+        icon: "refresh",
+        onPress: () => void checkPreflight(props.profileId),
+        children: U.preflight.recheck
+      }
+    ) : null
+  ] });
+}
+function preflightClosesStart(preflight, profileId) {
+  if (preflight.status === "idle" || preflight.profileId !== profileId) {
+    return false;
+  }
+  if (preflight.status === "checking") {
+    return true;
+  }
+  return preflight.answer.status === "checked" && preflightVerdict(preflight.answer.findings).blocked;
+}
+function CentralWarnings(props) {
+  if (props.warnings.length === 0) {
+    return null;
+  }
+  return /* @__PURE__ */ jsx(Callout, { tone: "warning", title: U.central.title, children: /* @__PURE__ */ jsx(Stack, { gap: "xs", children: props.warnings.map((warning, index) => /* @__PURE__ */ jsx(Text, { size: "xs", children: centralWarningText(warning) }, `${warning.code}:${index}`)) }) });
+}
 function StartResult(props) {
   const { start } = props;
   if (start.status === "started" && start.profileId === props.profileId) {
@@ -707,7 +832,7 @@ function StartResult(props) {
     /* @__PURE__ */ jsx(Text, { size: "sm", children: text }),
     findings.length > 0 ? /* @__PURE__ */ jsxs(Stack, { gap: "xs", children: [
       /* @__PURE__ */ jsx(Text, { size: "xs", muted: true, children: U.start.findings }),
-      findings.map((finding) => /* @__PURE__ */ jsx(Text, { size: "xs", children: finding.message }, `${finding.code}:${finding.subject}`))
+      /* @__PURE__ */ jsx(FindingLines, { findings })
     ] }) : null
   ] }) });
 }
@@ -718,6 +843,7 @@ function originBadge(profile) {
 function UniverseCard(props) {
   const { view, profile, locale } = props;
   const start = read(universeStart);
+  const preflight = read(universePreflight);
   const hint = read(editorHint);
   const decision = decideProfileStart({
     entry: { accountLinked: profile.accountLinked },
@@ -742,12 +868,12 @@ function UniverseCard(props) {
       /* @__PURE__ */ jsx(
         Button,
         {
-          disabled: decision.kind === "refuse" || start.status === "starting",
+          disabled: decision.kind === "refuse" || start.status === "starting" || preflightClosesStart(preflight, profile.id),
           onPress: () => void startProfile(profile.id),
           children: starting ? U.start.starting : U.start.button(view.workspace.label ?? "\u2026")
         }
       ),
-      decision.kind === "refuse" ? /* @__PURE__ */ jsx(Text, { size: "xs", tone: "warning", children: U.start.refused[decision.code] }) : null,
+      decision.kind === "refuse" ? /* @__PURE__ */ jsx(Text, { size: "xs", tone: "warning", children: U.start.refused[decision.code] }) : /* @__PURE__ */ jsx(PreflightNote, { preflight, profileId: profile.id }),
       /* @__PURE__ */ jsx(StartResult, { start, profileId: profile.id }),
       /* @__PURE__ */ jsx(
         Button,
@@ -761,6 +887,7 @@ function UniverseCard(props) {
       ),
       hint?.profileId === profile.id && !hint.opened ? /* @__PURE__ */ jsx(Text, { size: "xs", muted: true, children: U.editor.hint }) : null
     ] }),
+    profile.origin === "central" ? /* @__PURE__ */ jsx(CentralWarnings, { warnings: view.warnings }) : null,
     /* @__PURE__ */ jsx(Separator, {}),
     /* @__PURE__ */ jsx(
       KeyValue,
@@ -1036,10 +1163,14 @@ function Universe(props) {
     return /* @__PURE__ */ jsx(UniverseCard, { view, profile, locale });
   }
   if (view.universe.roles.length === 0) {
-    return /* @__PURE__ */ jsx(EmptyState, { title: U.empty.title, description: U.empty.description, icon: "layers" });
+    return /* @__PURE__ */ jsxs(Stack, { gap: "md", children: [
+      /* @__PURE__ */ jsx(CentralWarnings, { warnings: view.warnings }),
+      /* @__PURE__ */ jsx(EmptyState, { title: U.empty.title, description: U.empty.description, icon: "layers" })
+    ] });
   }
   return /* @__PURE__ */ jsxs(Stack, { gap: "md", children: [
     /* @__PURE__ */ jsx(Toolbar, {}),
+    /* @__PURE__ */ jsx(CentralWarnings, { warnings: view.warnings }),
     /* @__PURE__ */ jsx(WeightsBanner, { view }),
     /* @__PURE__ */ jsx(
       UniverseMap,

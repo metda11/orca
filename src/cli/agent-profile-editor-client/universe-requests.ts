@@ -2,10 +2,14 @@ import type { AgentProfileEditorCatalog } from '../../shared/agent-profile/edito
 import type { EditorFailure } from '../../shared/agent-profile/editor/editor-failure'
 import type {
   UniverseOpenEditorAnswer,
+  UniversePreflightAnswer,
+  UniversePreflightRequest,
   UniverseReadAnswer,
   UniverseStartAnswer,
   UniverseStartRequest
 } from '../../shared/agent-profile/universe/universe-answers'
+import type { AgentProfilePreflightFinding } from '../../shared/agent-profile/agent-profile-preflight'
+import type { ProfilePreflightAnswer } from '../../shared/agent-profile/universe/profile-preflight-answer'
 import type { ProfileStartAnswer } from '../../shared/agent-profile/universe/profile-start-answer'
 import {
   buildUniverseView,
@@ -13,6 +17,7 @@ import {
 } from '../../shared/agent-profile/universe/universe-view'
 
 const START_TIMEOUT_MS = 90_000
+const PREFLIGHT_TIMEOUT_MS = 30_000
 
 export type UniverseSnapshot =
   | {
@@ -42,6 +47,33 @@ const isStartAnswer = (value: unknown): value is ProfileStartAnswer =>
   value !== null &&
   'ok' in value &&
   (value.ok === true || (value.ok === false && 'code' in value && 'message' in value))
+
+const SKIP_REASONS: readonly string[] = ['no_workspace', 'unknown', 'host_unsupported']
+
+const isFinding = (value: unknown): value is AgentProfilePreflightFinding =>
+  typeof value === 'object' &&
+  value !== null &&
+  'code' in value &&
+  typeof value.code === 'string' &&
+  'severity' in value &&
+  (value.severity === 'error' || value.severity === 'warning') &&
+  'message' in value &&
+  typeof value.message === 'string' &&
+  'subject' in value &&
+  typeof value.subject === 'string'
+
+const isPreflightAnswer = (value: unknown): value is ProfilePreflightAnswer =>
+  typeof value === 'object' &&
+  value !== null &&
+  'status' in value &&
+  ((value.status === 'checked' &&
+    'findings' in value &&
+    Array.isArray(value.findings) &&
+    value.findings.every(isFinding)) ||
+    (value.status === 'skipped' &&
+      'reason' in value &&
+      typeof value.reason === 'string' &&
+      SKIP_REASONS.includes(value.reason)))
 
 /**
  * The map panel's requests. The panel never sees a workspace id: it gets a fingerprint, and a
@@ -118,6 +150,29 @@ export function createUniverseRequests(deps: UniverseRequestDeps) {
         }
       } finally {
         starting.delete(request.profileId)
+      }
+    },
+
+    /** What the start would find wrong, before the press; same workspace check as the start. */
+    async preflight(request: UniversePreflightRequest): Promise<UniversePreflightAnswer> {
+      const workspaceId = await deps.focusedWorkspaceId()
+      if (workspaceId === null) {
+        return { status: 'skipped', reason: 'no_workspace' }
+      }
+      if (deps.fingerprintOf(workspaceId) !== request.fingerprint) {
+        return { status: 'skipped', reason: 'workspace_changed' }
+      }
+      try {
+        const answer = await deps.callRuntime(
+          'claudePlugins.profilePreflight',
+          { workspaceId, profileId: request.profileId },
+          PREFLIGHT_TIMEOUT_MS
+        )
+        return isPreflightAnswer(answer)
+          ? answer
+          : { status: 'unavailable', error: { kind: 'failed' } }
+      } catch (error) {
+        return { status: 'unavailable', error: deps.failureOf(error) }
       }
     },
 

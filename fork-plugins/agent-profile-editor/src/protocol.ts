@@ -13,6 +13,8 @@ import type { EditorFailure } from '../../../src/shared/agent-profile/editor/edi
 
 import type {
   UniverseOpenEditorAnswer,
+  UniversePreflightAnswer,
+  UniversePreflightRequest,
   UniverseReadAnswer,
   UniverseStartAnswer,
   UniverseStartRequest
@@ -54,6 +56,8 @@ declare module 'orca' {
     'editor.takeTarget': { input: Record<string, never>; output: { profileId: string | null } }
     'universe.read': { input: Record<string, never>; output: UniverseReadAnswer }
     'universe.start': { input: UniverseStartRequest; output: UniverseStartAnswer }
+    /** What the start would find wrong in the focused workspace; Start stays closed on an error. */
+    'universe.preflight': { input: UniversePreflightRequest; output: UniversePreflightAnswer }
     'universe.openEditor': { input: { profileId: string }; output: UniverseOpenEditorAnswer }
   }
   // oxlint-disable-next-line typescript/consistent-type-definitions -- declaration merging needs an interface

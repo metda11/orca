@@ -600,13 +600,18 @@ function buildUniverseView(args) {
       label: workspace?.name ?? null,
       fingerprint: workspace ? args.fingerprintOf(workspace.id) : null,
       host: classifyProfileHost(workspace)
-    }
+    },
+    warnings: catalog.warnings ?? []
   };
 }
 
 // src/cli/agent-profile-editor-client/universe-requests.ts
 var START_TIMEOUT_MS = 9e4;
+var PREFLIGHT_TIMEOUT_MS = 3e4;
 var isStartAnswer = (value) => typeof value === "object" && value !== null && "ok" in value && (value.ok === true || value.ok === false && "code" in value && "message" in value);
+var SKIP_REASONS = ["no_workspace", "unknown", "host_unsupported"];
+var isFinding = (value) => typeof value === "object" && value !== null && "code" in value && typeof value.code === "string" && "severity" in value && (value.severity === "error" || value.severity === "warning") && "message" in value && typeof value.message === "string" && "subject" in value && typeof value.subject === "string";
+var isPreflightAnswer = (value) => typeof value === "object" && value !== null && "status" in value && (value.status === "checked" && "findings" in value && Array.isArray(value.findings) && value.findings.every(isFinding) || value.status === "skipped" && "reason" in value && typeof value.reason === "string" && SKIP_REASONS.includes(value.reason));
 function createUniverseRequests(deps) {
   const starting = /* @__PURE__ */ new Set();
   let waitingEditorTarget = null;
@@ -676,6 +681,26 @@ function createUniverseRequests(deps) {
         }
       } finally {
         starting.delete(request.profileId);
+      }
+    },
+    /** What the start would find wrong, before the press; same workspace check as the start. */
+    async preflight(request) {
+      const workspaceId = await deps.focusedWorkspaceId();
+      if (workspaceId === null) {
+        return { status: "skipped", reason: "no_workspace" };
+      }
+      if (deps.fingerprintOf(workspaceId) !== request.fingerprint) {
+        return { status: "skipped", reason: "workspace_changed" };
+      }
+      try {
+        const answer = await deps.callRuntime(
+          "claudePlugins.profilePreflight",
+          { workspaceId, profileId: request.profileId },
+          PREFLIGHT_TIMEOUT_MS
+        );
+        return isPreflightAnswer(answer) ? answer : { status: "unavailable", error: { kind: "failed" } };
+      } catch (error) {
+        return { status: "unavailable", error: deps.failureOf(error) };
       }
     },
     async openEditor(request) {
@@ -865,6 +890,7 @@ function activate(orca) {
   });
   orca.panels.handle("universe.read", () => universe.read());
   orca.panels.handle("universe.start", (request) => universe.start(request));
+  orca.panels.handle("universe.preflight", (request) => universe.preflight(request));
   orca.panels.handle("universe.openEditor", (request) => universe.openEditor(request));
   orca.panels.handle("editor.takeTarget", () => universe.takeEditorTarget());
 }

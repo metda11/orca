@@ -38,6 +38,7 @@ export async function loadAgentProfileEditorCatalog(
       ...(entry.defaultState ? { defaultState: entry.defaultState } : {}),
       ...(entry.shadowsLocal ? { shadowsLocal: true } : {})
     })),
-    takenIds: [...taken]
+    takenIds: [...taken],
+    warnings: catalog.warnings
   }
 }

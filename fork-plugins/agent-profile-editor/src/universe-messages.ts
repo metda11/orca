@@ -1,5 +1,6 @@
 // Every text of the profile universe panel. English only, like the editor's messages.ts: the plugin
 // has no access to Orca's translations.
+import type { AgentProfileCatalogWarning } from '../../../src/shared/agent-profile/agent-profile-catalog'
 import type { ProfileStartFailureCode } from '../../../src/shared/agent-profile/universe/profile-start-answer'
 import type { UniverseStartAnswer } from '../../../src/shared/agent-profile/universe/universe-answers'
 
@@ -105,6 +106,24 @@ export const U = {
       failed: 'The start failed.'
     }
   },
+  preflight: {
+    checking: 'Checking the profile on this computer…',
+    blockedTitle: 'Start is blocked',
+    blocked: 'Fix these on this computer first, then check again:',
+    recheck: 'Check again',
+    warningsTitle: 'Starts with warnings',
+    unavailable: 'The profile could not be checked in advance. The start checks it.'
+  },
+  central: {
+    title: 'Central profile folder',
+    unreadable: (path: string) =>
+      `The folder cannot be read: ${path}. Its profiles are missing from the map.`,
+    writable: (path: string) =>
+      `Other users can write to ${path}, so they could change these profiles.`,
+    invalid: (file: string) => `${file} is not a valid profile and is left out.`,
+    duplicate: (file: string, id: string) =>
+      `${file} repeats the profile id "${id}" and is left out.`
+  },
   loadFailed: {
     runtime_unavailable: 'Orca could not be reached. Is the app running?',
     refused: 'Orca refused to read the profiles.',
@@ -113,6 +132,20 @@ export const U = {
     failed: 'The profiles could not be loaded.'
   }
 } as const
+
+/** One central folder warning, in words; paths and file names only, never file contents. */
+export function centralWarningText(warning: AgentProfileCatalogWarning): string {
+  switch (warning.code) {
+    case 'central_folder_unreadable':
+      return U.central.unreadable(warning.path)
+    case 'central_folder_writable_by_others':
+      return U.central.writable(warning.path)
+    case 'central_profile_invalid':
+      return U.central.invalid(warning.file)
+    case 'central_profile_duplicate_id':
+      return U.central.duplicate(warning.file, warning.id)
+  }
+}
 
 /** Why Start is closed before the press, in words. Only reasons the map can know. */
 export function startBlockedText(code: ProfileStartFailureCode): string | null {
