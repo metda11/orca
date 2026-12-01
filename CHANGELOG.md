@@ -4,6 +4,10 @@ Fork-specific changes on top of stablyai/orca. Format: [Keep a Changelog](https:
 
 ## [Unreleased]
 
+### Security
+
+- `app:preflightAgentProfile` answers only Orca's own UI renderer, like the other agent-profile IPC handlers; any other sender gets `Access denied: unauthorized sender`.
+
 ### Changed
 
 - The id for the "-edited" backup of a reset default profile comes from the shared `freshAgentProfileId` rule (the editor's copies use it too); the ids it produces are unchanged.

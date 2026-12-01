@@ -5,16 +5,32 @@ import { findClaudeAgentProfile } from '../../../shared/agent-profile/claude-pro
 import type { AgentProfilePreflightFinding } from '../../../shared/agent-profile/agent-profile-preflight'
 import { runClaudeProfilePreflight } from './agent-profile-preflight'
 import { buildAgentProfileCatalog } from './agent-profile-catalog-service'
+import { isTrustedUIRenderer } from '../../ipc/ui'
+import type { MainRendererSender } from '../../ipc/renderer-requests/main-renderer-sender-trust'
+
+type PreflightSettings =
+  | Pick<
+      GlobalSettings,
+      'agentProfiles' | 'agentProfileCentralDir' | 'agentProfileDefaultBaselines'
+    >
+  | undefined
+
+/** IPC entry for app:preflightAgentProfile: only Orca's own UI renderer may ask (like the catalog handlers). */
+export function answerAgentProfilePreflightIpc(
+  event: { sender: MainRendererSender },
+  request: unknown,
+  settings: PreflightSettings
+): Promise<AgentProfilePreflightFinding[]> {
+  if (!isTrustedUIRenderer(event.sender)) {
+    return Promise.reject(new Error('Access denied: unauthorized sender'))
+  }
+  return answerAgentProfilePreflight(request, settings)
+}
 
 /** The picker's question: what would stop this profile from starting here? Input comes from the renderer, so it is checked. */
 export async function answerAgentProfilePreflight(
   request: unknown,
-  settings:
-    | Pick<
-        GlobalSettings,
-        'agentProfiles' | 'agentProfileCentralDir' | 'agentProfileDefaultBaselines'
-      >
-    | undefined
+  settings: PreflightSettings
 ): Promise<AgentProfilePreflightFinding[]> {
   if (!request || typeof request !== 'object' || !('profileId' in request)) {
     return []
