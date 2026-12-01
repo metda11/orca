@@ -113,9 +113,26 @@ function labelModeOf(areaShare: number): MapLabelMode {
   return areaShare >= 0.008 ? 'compact' : 'none'
 }
 
+/**
+ * Rough pixel heights of the panel's chrome around the plugin tiles (estimates of the theme's
+ * spacing, not measurements): the role box (border, padding, title line, gap), the gap between
+ * stacked boxes, and a profile tile's own header and padding above its plugin stack.
+ */
+const ROLE_CHROME_PX = 32
+const GAP_PX = 4
+const PROFILE_CHROME_PX = 60
+/** A plugin label needs one line of small text; a thinner tile draws without one, or it spills over its border. */
+export const MIN_LABEL_HEIGHT_PX = 18
+
+/** Area decides how much a label says; the tile's estimated height decides whether it fits at all. */
+function pluginLabelOf(areaShare: number, heightPx: number): MapLabelMode {
+  return heightPx < MIN_LABEL_HEIGHT_PX ? 'none' : labelModeOf(areaShare)
+}
+
 const NODES_PER_ROLE = 3
 const NODES_PER_ROW = 1
-const NODES_PER_PROFILE = 3
+/** The tile box, the list and the list item that names the profile, plus the plugin stack. */
+const NODES_PER_PROFILE = 4
 const NODES_PER_TILE = 2
 
 type TileSource = {
@@ -131,23 +148,34 @@ function chunk<T>(items: readonly T[], perRow: number): T[][] {
   return rows
 }
 
+/** Profiles in balanced rows of at most MAX_PROFILES_PER_ROW. */
+function rowsOf<T>(profiles: readonly T[]): T[][] {
+  const rowCount = Math.max(1, Math.ceil(profiles.length / MAX_PROFILES_PER_ROW))
+  return chunk(profiles, Math.max(1, Math.ceil(profiles.length / rowCount)))
+}
+
 function layoutWithCaps(universe: ProfileUniverse, caps: Caps): UniverseLayout {
   const { weighed } = universe
   let nodeCount = 0
-  const shown = universe.roles.map((role) => ({
-    role,
-    profiles: role.profiles.slice(0, caps.profilesPerRole)
-  }))
+  const shown = universe.roles.map((role) => {
+    const profiles = role.profiles.slice(0, caps.profilesPerRole)
+    return { role, profiles, rows: rowsOf(profiles) }
+  })
   const weightOf = (tokens: number | null): number | null => (weighed ? tokens : null)
   const roleShares = allocateWholePercents(
     shown.map(({ profiles }) =>
       weighed ? profiles.reduce((sum, profile) => sum + (profile.tokens?.total ?? 0), 0) : null
     )
   )
-  const roles = shown.map(({ role, profiles }, roleIndex): MapRole => {
+  const rowTotal = shown.reduce((sum, { rows }) => sum + rows.length, 0)
+  const heightPx = Math.min(960, Math.max(320, 140 + 90 * rowTotal + 40 * shown.length))
+  const rolesPx = heightPx - GAP_PX * Math.max(0, shown.length - 1)
+  const roles = shown.map(({ role, profiles, rows }, roleIndex): MapRole => {
     const roleShare = roleShares[roleIndex] / WHOLE
-    const rowCount = Math.max(1, Math.ceil(profiles.length / MAX_PROFILES_PER_ROW))
-    const rows = chunk(profiles, Math.max(1, Math.ceil(profiles.length / rowCount)))
+    const rowsPx = Math.max(
+      0,
+      rolesPx * roleShare - ROLE_CHROME_PX - GAP_PX * Math.max(0, rows.length - 1)
+    )
     const rowHeights = allocateWholePercents(
       rows.map((row) =>
         weighed ? row.reduce((sum, profile) => sum + (profile.tokens?.total ?? 0), 0) : null
@@ -170,6 +198,7 @@ function layoutWithCaps(universe: ProfileUniverse, caps: Caps): UniverseLayout {
           profiles: row.map((profile, profileIndex): MapProfileTile => {
             const profileShare =
               roleShare * (rowHeights[rowIndex] / WHOLE) * (widths[profileIndex] / WHOLE)
+            const stackPx = Math.max(0, rowsPx * (rowHeights[rowIndex] / WHOLE) - PROFILE_CHROME_PX)
             nodeCount += NODES_PER_PROFILE
             const sources: TileSource[] = []
             if (weighed) {
@@ -214,7 +243,13 @@ function layoutWithCaps(universe: ProfileUniverse, caps: Caps): UniverseLayout {
               label: labelModeOf(profileShare),
               hiddenPlugins: weighed ? Math.max(0, profile.plugins.length - caps.plugins) : 0,
               tiles: sources.map((source, index) =>
-                source.make(heights[index], labelModeOf(profileShare * (heights[index] / WHOLE)))
+                source.make(
+                  heights[index],
+                  pluginLabelOf(
+                    profileShare * (heights[index] / WHOLE),
+                    stackPx * (heights[index] / WHOLE)
+                  )
+                )
               )
             }
           })
@@ -222,9 +257,8 @@ function layoutWithCaps(universe: ProfileUniverse, caps: Caps): UniverseLayout {
       })
     }
   })
-  const rowTotal = roles.reduce((sum, role) => sum + role.rows.length, 0)
   return {
-    heightPx: Math.min(960, Math.max(320, 140 + 90 * rowTotal + 40 * roles.length)),
+    heightPx,
     roles,
     nodeCount
   }

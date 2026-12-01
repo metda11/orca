@@ -106,6 +106,19 @@ describe('layoutUniverse', () => {
     expect(tiles.map((tile) => tile.heightPct)).toEqual([99, 1])
   })
 
+  it('draws a thin plugin tile without a label, so its text never spills over the border', () => {
+    const three = ['p1', 'p2', 'p3'].map((id) => entry(id, ['big@m', 'thin@m'], 'One'))
+    const layout = layoutUniverse(
+      buildProfileUniverse({ entries: three, reading: reading({ 'big@m': 24000, 'thin@m': 700 }) })
+    )
+    for (const profile of layout.roles[0].rows[0].profiles) {
+      const [big, thin] = profile.tiles
+      expect(thin.heightPct).toBe(3)
+      expect(thin.label).toBe('none')
+      expect(big.label).not.toBe('none')
+    }
+  })
+
   it('draws equal areas and no plugin level without a reading', () => {
     const layout = layoutUniverse(buildProfileUniverse({ entries, reading: null }))
     expect(layout.roles.map((role) => role.heightPct)).toEqual([50, 50])

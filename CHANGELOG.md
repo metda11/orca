@@ -8,6 +8,10 @@ Fork-specific changes on top of stablyai/orca. Format: [Keep a Changelog](https:
 
 - `app:preflightAgentProfile` answers only Orca's own UI renderer, like the other agent-profile IPC handlers; any other sender gets `Access denied: unauthorized sender`.
 
+### Fixed
+
+- The profile universe map fits a 320 and 480 px sidebar with three or more profiles in a role (#81): a profile's name and weight are a list item that shortens with an ellipsis (before, a button kept its full text width and pushed the row into a horizontal scrollbar); a plugin tile too thin for a line of text (by its estimated pixel height, `MIN_LABEL_HEIGHT_PX` in `profile-universe-layout.ts`) draws without a label instead of writing over its border; the legend's badges carry only the short term and the explanation wraps beside them. New check scenario `three-per-role`.
+
 ### Changed
 
 - The id for the "-edited" backup of a reset default profile comes from the shared `freshAgentProfileId` rule (the editor's copies use it too); the ids it produces are unchanged.

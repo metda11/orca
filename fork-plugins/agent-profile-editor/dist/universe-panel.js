@@ -13,6 +13,8 @@ import {
   Heading,
   Input,
   KeyValue,
+  List,
+  ListItem,
   on,
   plugin,
   Progress,
@@ -88,9 +90,16 @@ function labelModeOf(areaShare) {
   }
   return areaShare >= 8e-3 ? "compact" : "none";
 }
+var ROLE_CHROME_PX = 32;
+var GAP_PX = 4;
+var PROFILE_CHROME_PX = 60;
+var MIN_LABEL_HEIGHT_PX = 18;
+function pluginLabelOf(areaShare, heightPx) {
+  return heightPx < MIN_LABEL_HEIGHT_PX ? "none" : labelModeOf(areaShare);
+}
 var NODES_PER_ROLE = 3;
 var NODES_PER_ROW = 1;
-var NODES_PER_PROFILE = 3;
+var NODES_PER_PROFILE = 4;
 var NODES_PER_TILE = 2;
 function chunk(items, perRow) {
   const rows = [];
@@ -99,23 +108,32 @@ function chunk(items, perRow) {
   }
   return rows;
 }
+function rowsOf(profiles) {
+  const rowCount = Math.max(1, Math.ceil(profiles.length / MAX_PROFILES_PER_ROW));
+  return chunk(profiles, Math.max(1, Math.ceil(profiles.length / rowCount)));
+}
 function layoutWithCaps(universe, caps) {
   const { weighed } = universe;
   let nodeCount = 0;
-  const shown = universe.roles.map((role) => ({
-    role,
-    profiles: role.profiles.slice(0, caps.profilesPerRole)
-  }));
+  const shown = universe.roles.map((role) => {
+    const profiles = role.profiles.slice(0, caps.profilesPerRole);
+    return { role, profiles, rows: rowsOf(profiles) };
+  });
   const weightOf = (tokens) => weighed ? tokens : null;
   const roleShares = allocateWholePercents(
     shown.map(
       ({ profiles }) => weighed ? profiles.reduce((sum, profile) => sum + (profile.tokens?.total ?? 0), 0) : null
     )
   );
-  const roles = shown.map(({ role, profiles }, roleIndex) => {
+  const rowTotal = shown.reduce((sum, { rows }) => sum + rows.length, 0);
+  const heightPx = Math.min(960, Math.max(320, 140 + 90 * rowTotal + 40 * shown.length));
+  const rolesPx = heightPx - GAP_PX * Math.max(0, shown.length - 1);
+  const roles = shown.map(({ role, profiles, rows }, roleIndex) => {
     const roleShare = roleShares[roleIndex] / WHOLE;
-    const rowCount = Math.max(1, Math.ceil(profiles.length / MAX_PROFILES_PER_ROW));
-    const rows = chunk(profiles, Math.max(1, Math.ceil(profiles.length / rowCount)));
+    const rowsPx = Math.max(
+      0,
+      rolesPx * roleShare - ROLE_CHROME_PX - GAP_PX * Math.max(0, rows.length - 1)
+    );
     const rowHeights = allocateWholePercents(
       rows.map(
         (row) => weighed ? row.reduce((sum, profile) => sum + (profile.tokens?.total ?? 0), 0) : null
@@ -137,6 +155,7 @@ function layoutWithCaps(universe, caps) {
           heightPct: rowHeights[rowIndex],
           profiles: row.map((profile, profileIndex) => {
             const profileShare = roleShare * (rowHeights[rowIndex] / WHOLE) * (widths[profileIndex] / WHOLE);
+            const stackPx = Math.max(0, rowsPx * (rowHeights[rowIndex] / WHOLE) - PROFILE_CHROME_PX);
             nodeCount += NODES_PER_PROFILE;
             const sources = [];
             if (weighed) {
@@ -181,7 +200,13 @@ function layoutWithCaps(universe, caps) {
               label: labelModeOf(profileShare),
               hiddenPlugins: weighed ? Math.max(0, profile.plugins.length - caps.plugins) : 0,
               tiles: sources.map(
-                (source, index) => source.make(heights[index], labelModeOf(profileShare * (heights[index] / WHOLE)))
+                (source, index) => source.make(
+                  heights[index],
+                  pluginLabelOf(
+                    profileShare * (heights[index] / WHOLE),
+                    stackPx * (heights[index] / WHOLE)
+                  )
+                )
               )
             };
           })
@@ -189,9 +214,8 @@ function layoutWithCaps(universe, caps) {
       })
     };
   });
-  const rowTotal = roles.reduce((sum, role) => sum + role.rows.length, 0);
   return {
-    heightPx: Math.min(960, Math.max(320, 140 + 90 * rowTotal + 40 * roles.length)),
+    heightPx,
     roles,
     nodeCount
   };
@@ -592,9 +616,9 @@ var UNIVERSE_DE = {
   legend: {
     title: "So liest du die Karte",
     area: "Fl\xE4che ist Kontextgewicht: erst Rollen, dann Profile, dann Plugins.",
-    shared: "Geteiltes Plugin: von zwei oder mehr Profilen geladen.",
-    synced: "Synchronisiert: deine Organisation erzwingt es in jedem Profil.",
-    mcp: "MCP-Server: ein Pauschalwert, keine Messung.",
+    shared: { term: "Geteiltes Plugin", text: "von zwei oder mehr Profilen geladen." },
+    synced: { term: "Synchronisiert", text: "deine Organisation erzwingt es in jedem Profil." },
+    mcp: { term: "MCP-Server", text: "ein Pauschalwert, keine Messung." },
     pending: "Wird gemessen: als schmale Kachel, bis die Zahl da ist."
   },
   badge: {
@@ -708,9 +732,9 @@ var UNIVERSE_EN = {
   legend: {
     title: "How to read the map",
     area: "Area is context weight: roles, then profiles, then plugins.",
-    shared: "Shared plugin: loaded by two or more profiles.",
-    synced: "Synced: your organization forces it into every profile.",
-    mcp: "MCP servers: a flat estimate, not a measurement.",
+    shared: { term: "Shared plugin", text: "loaded by two or more profiles." },
+    synced: { term: "Synced", text: "your organization forces it into every profile." },
+    mcp: { term: "MCP servers", text: "a flat estimate, not a measurement." },
     pending: "Measuring: shown as a thin tile until the number arrives."
   },
   badge: {
@@ -1309,7 +1333,14 @@ function ProfileTile(props) {
       radius: "md",
       background: "card",
       children: [
-        /* @__PURE__ */ jsx(Button, { variant: "ghost", size: "xs", onPress: () => selectProfile(tile.profileId), children: tile.label === "none" ? "\u2026" : subtitle && tile.label === "full" ? `${tile.name} \xB7 ${subtitle}` : tile.name }),
+        /* @__PURE__ */ jsx(List, { label: tile.name, children: /* @__PURE__ */ jsx(
+          ListItem,
+          {
+            title: tile.name,
+            ...subtitle && tile.label === "full" ? { description: subtitle } : {},
+            onPress: () => selectProfile(tile.profileId)
+          }
+        ) }),
         tile.tiles.length > 0 ? /* @__PURE__ */ jsx(Box, { direction: "column", grow: true, minHeight: 0, gap: "none", padding: "xs", children: tile.tiles.map((plugin2, index) => /* @__PURE__ */ jsx(PluginTile, { tile: plugin2, locale: props.locale }, `${tile.profileId}:${index}`)) }) : null
       ]
     }
@@ -1363,11 +1394,15 @@ function UniverseMap(props) {
 function UniverseLegend() {
   return /* @__PURE__ */ jsxs(Stack, { gap: "xs", children: [
     /* @__PURE__ */ jsx(Text, { size: "xs", muted: true, children: U.legend.area }),
-    /* @__PURE__ */ jsxs(Row, { gap: "xs", wrap: true, children: [
-      /* @__PURE__ */ jsx(Badge, { tone: "accent", children: U.legend.shared }),
-      /* @__PURE__ */ jsx(Badge, { tone: "neutral", children: U.legend.synced }),
-      /* @__PURE__ */ jsx(Badge, { tone: "warning", children: U.legend.mcp })
-    ] }),
+    [
+      ["accent", U.legend.shared],
+      ["neutral", U.legend.synced],
+      ["warning", U.legend.mcp]
+    ].map(([tone, entry]) => /* @__PURE__ */ jsxs(Text, { size: "xs", muted: true, children: [
+      /* @__PURE__ */ jsx(Badge, { tone, children: entry.term }),
+      " ",
+      entry.text
+    ] }, tone)),
     /* @__PURE__ */ jsx(Text, { size: "xs", muted: true, children: U.legend.pending })
   ] });
 }
