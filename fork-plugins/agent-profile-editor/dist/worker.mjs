@@ -684,11 +684,16 @@ function createUniverseRequests(deps) {
       deps.announceEditorTarget(request.profileId);
       return { ok: true, opened };
     },
-    /** The editor asks once when it opens or hears the announcement; a target is handed out once. */
-    takeEditorTarget() {
-      const profileId = waitingEditorTarget;
+    /**
+     * The editor asks once when it opens or hears the announcement; a target is handed out once.
+     * Orca's waiting target (from the start picker) is always taken, so it cannot surface later;
+     * the map's own target wins when both wait.
+     */
+    async takeEditorTarget() {
+      const own = waitingEditorTarget;
       waitingEditorTarget = null;
-      return { profileId };
+      const host = await deps.takeHostEditorTarget().catch(() => null);
+      return { profileId: own ?? host };
     }
   };
 }
@@ -699,6 +704,7 @@ var SAVE_TIMEOUT_MS = 15e3;
 var WEIGHTS_TIMEOUT_MS = 3e4;
 var USAGE_TIMEOUT_MS = 6e4;
 var PLUGIN_LIST_TIMEOUT_MS = 15e3;
+var TAKE_TARGET_TIMEOUT_MS = 5e3;
 async function focusedWorkspace(orca) {
   try {
     const context = await orca.host.call("workspace.readContext");
@@ -861,7 +867,15 @@ function activate(orca) {
     callRuntime,
     failureOf: failureFromRuntimeError,
     openEditorPanel,
-    announceEditorTarget: (profileId) => orca.panels.post("editor.focusProfile", { profileId })
+    announceEditorTarget: (profileId) => orca.panels.post("editor.focusProfile", { profileId }),
+    takeHostEditorTarget: async () => {
+      const taken = await callRuntime(
+        "claudePlugins.profileEditorTakeTarget",
+        {},
+        TAKE_TARGET_TIMEOUT_MS
+      );
+      return typeof taken?.profileId === "string" ? taken.profileId : null;
+    }
   });
   orca.panels.handle("universe.read", () => universe.read());
   orca.panels.handle("universe.start", (request) => universe.start(request));

@@ -9,6 +9,7 @@ import type { PluginService } from '../../plugins/plugin-service'
 import { registerPluginFrameEntryHandlers, rendererPanelOwner } from './plugin-frame-entry-ipc'
 import { registerPluginPanelPushHandlers } from './plugin-panel-push-ipc'
 import { registerPluginStatusBarHandlers } from './plugin-status-bar-ipc'
+import { registerProfileEditorTargetHandler } from './profile-editor-target-ipc'
 import { bindPluginFrameGuests } from '../../plugins/panels/guest-isolation/plugin-frame-guest-sessions'
 import { isQualifiedPluginKey } from '../../../shared/plugins/frames/plugin-tab-key'
 import { pluginConsentRequestSchema } from '../../../shared/plugins/approval/plugin-consent-request'
@@ -115,6 +116,7 @@ export function registerPluginHandlers(
   bindPluginFrameGuests(pluginService)
   registerPluginFrameEntryHandlers(store, pluginService)
   registerPluginPanelPushHandlers(pluginService)
+  registerProfileEditorTargetHandler(pluginService)
   registerPluginStatusBarHandlers(pluginService)
 
   registerLazyIpcHandleGroup(PLUGIN_EDITOR_SAVE_HOOK_IPC_CHANNELS, async (ipc) => {

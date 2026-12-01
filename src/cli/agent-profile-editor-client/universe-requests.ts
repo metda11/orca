@@ -35,6 +35,8 @@ export type UniverseRequestDeps = {
   openEditorPanel: () => Promise<boolean>
   /** Tells an already open editor panel to look at the waiting target. */
   announceEditorTarget: (profileId: string) => void
+  /** The target Orca keeps for the start picker's "Edit profiles", taken once; null when none waits. */
+  takeHostEditorTarget: () => Promise<string | null>
 }
 
 const isStartAnswer = (value: unknown): value is ProfileStartAnswer =>
@@ -128,11 +130,16 @@ export function createUniverseRequests(deps: UniverseRequestDeps) {
       return { ok: true, opened }
     },
 
-    /** The editor asks once when it opens or hears the announcement; a target is handed out once. */
-    takeEditorTarget(): { profileId: string | null } {
-      const profileId = waitingEditorTarget
+    /**
+     * The editor asks once when it opens or hears the announcement; a target is handed out once.
+     * Orca's waiting target (from the start picker) is always taken, so it cannot surface later;
+     * the map's own target wins when both wait.
+     */
+    async takeEditorTarget(): Promise<{ profileId: string | null }> {
+      const own = waitingEditorTarget
       waitingEditorTarget = null
-      return { profileId }
+      const host = await deps.takeHostEditorTarget().catch(() => null)
+      return { profileId: own ?? host }
     }
   }
 }

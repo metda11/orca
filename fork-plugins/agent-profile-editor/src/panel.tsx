@@ -53,7 +53,7 @@ export function setup(ctx: PanelContext): void {
   let seen: string | undefined
   ctx.subscriptions.push(
     { dispose: () => clearInterval(timer) },
-    // The universe panel's "Open in editor" names the profile to show.
+    // The universe panel's "Open in editor" and the start picker's "Edit profiles" name the profile to show.
     plugin.on('editor.focusProfile', () => void applyEditorTarget()),
     // Another workspace means another folder to weigh against. The first event is the current
     // context, which the snapshot above already used; terminal changes do not move the folder.

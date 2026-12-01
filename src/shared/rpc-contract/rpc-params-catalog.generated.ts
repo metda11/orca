@@ -1587,6 +1587,7 @@ export const RPC_PARAMS_BY_METHOD = {
   'claudePlugins.profileEditorCatalog': ProfileEditorCatalogParams,
   'claudePlugins.profileEditorResetDefault': ProfileEditorResetDefaultParams,
   'claudePlugins.profileEditorSave': ProfileEditorSaveParams,
+  'claudePlugins.profileEditorTakeTarget': ProfileEditorCatalogParams,
   'claudePlugins.profileStart': ProfileStartParams,
   'claudePlugins.weights': ClaudePluginInventoryParams,
   'clipboard.abortImageUpload': AbortImageUpload,

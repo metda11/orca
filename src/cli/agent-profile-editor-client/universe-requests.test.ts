@@ -26,6 +26,7 @@ function deps(overrides: Partial<UniverseRequestDeps> = {}): UniverseRequestDeps
     failureOf: () => ({ kind: 'failed' }),
     openEditorPanel: async () => true,
     announceEditorTarget: () => {},
+    takeHostEditorTarget: async () => null,
     ...overrides
   }
 }
@@ -123,14 +124,14 @@ describe('createUniverseRequests', () => {
   it('hands a waiting editor target out once, and announces it to an open editor', async () => {
     const announceEditorTarget = vi.fn()
     const requests = createUniverseRequests(deps({ announceEditorTarget }))
-    expect(requests.takeEditorTarget()).toEqual({ profileId: null })
+    await expect(requests.takeEditorTarget()).resolves.toEqual({ profileId: null })
     await expect(requests.openEditor({ profileId: 'p' })).resolves.toEqual({
       ok: true,
       opened: true
     })
     expect(announceEditorTarget).toHaveBeenCalledWith('p')
-    expect(requests.takeEditorTarget()).toEqual({ profileId: 'p' })
-    expect(requests.takeEditorTarget()).toEqual({ profileId: null })
+    await expect(requests.takeEditorTarget()).resolves.toEqual({ profileId: 'p' })
+    await expect(requests.takeEditorTarget()).resolves.toEqual({ profileId: null })
   })
 
   it('still leaves the target waiting when the editor panel cannot be shown', async () => {
@@ -145,6 +146,32 @@ describe('createUniverseRequests', () => {
       ok: true,
       opened: false
     })
-    expect(requests.takeEditorTarget()).toEqual({ profileId: 'p' })
+    await expect(requests.takeEditorTarget()).resolves.toEqual({ profileId: 'p' })
+  })
+
+  it('hands out the start picker target Orca keeps when the map has none', async () => {
+    const takeHostEditorTarget = vi.fn(async () => 'picked')
+    const requests = createUniverseRequests(deps({ takeHostEditorTarget }))
+    await expect(requests.takeEditorTarget()).resolves.toEqual({ profileId: 'picked' })
+    expect(takeHostEditorTarget).toHaveBeenCalledTimes(1)
+  })
+
+  it('prefers the map target but still drains the host one, so it cannot surface later', async () => {
+    const takeHostEditorTarget = vi.fn(async () => 'picked')
+    const requests = createUniverseRequests(deps({ takeHostEditorTarget }))
+    await requests.openEditor({ profileId: 'from-map' })
+    await expect(requests.takeEditorTarget()).resolves.toEqual({ profileId: 'from-map' })
+    expect(takeHostEditorTarget).toHaveBeenCalledTimes(1)
+  })
+
+  it('answers no target when Orca cannot be asked', async () => {
+    const requests = createUniverseRequests(
+      deps({
+        takeHostEditorTarget: async () => {
+          throw new Error('runtime down')
+        }
+      })
+    )
+    await expect(requests.takeEditorTarget()).resolves.toEqual({ profileId: null })
   })
 })

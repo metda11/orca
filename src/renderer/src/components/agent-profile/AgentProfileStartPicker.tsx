@@ -138,6 +138,10 @@ export function AgentProfileStartPicker({
 
   // Jumping to the editor ends this start; starting from there is a separate step.
   const openEditor = async (): Promise<void> => {
+    if (selectedId) {
+      // Named before the panel opens, so a freshly opened editor finds it on its first look.
+      await window.api.app.offerProfileEditorTarget(selectedId).catch(() => false)
+    }
     if (await openProfileEditorPanel()) {
       closeAgentProfileStartPicker()
     }
