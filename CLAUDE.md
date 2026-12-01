@@ -23,6 +23,8 @@ Soll-Liste und Allowlist der Fixes für `orca vm env doctor`: [docs/workstation-
 
 ## Start-Picker für Agent-Profile
 
+Nutzerdoku zu Profilen, Picker, Editor, Universum, Sonnensystem und Automations: [docs/agent-profiles.md](docs/agent-profiles.md). Wer am Verhalten etwas ändert, zieht sie mit nach.
+
 Der Picker (`src/renderer/src/components/agent-profile/`) hängt an vier Upstream-Stellen: `use-tab-agent-menu-launch.ts` (Wrapper `useProfileStartChoice` und `...pickedProfileLaunchArgs()` in den Launch-Args), `agent-tab-shortcut-launch.ts` und `FloatingTerminalWindowControls.tsx` (Schnellstarts: Launch in `startAgentWithProfileChoice` gewickelt, ebenfalls mit `...pickedProfileLaunchArgs()`) und `main.tsx` (Host). Schnellstarts fragen nur, wenn Claude ohnehin als Terminal startet (keine Chat-Präferenz), und lassen sich im Picker abschalten (`profile-quick-start-opt-out.ts`, localStorage; die Menüstarts fragen immer, dort ist der Schalter zurückzunehmen). Er trägt die Profil-ID über einen synchronen Scope (`profile-start-scope.ts`) in den Start: im Upstream-Sync prüfen, dass `runLaunch` die Args weiter synchron baut, sonst startet Claude ohne Profil (der Scope warnt dann per Toast). Die Texte stehen in `en.json` und `de.json` (Block `agentProfile.*`, deutsche Begriffe nach `config/i18n-german.md`; Prüfung `pnpm run verify:localization-catalog`), Details im CHANGELOG.
 
 ## Profil-Editor (Orca-Plugin)
