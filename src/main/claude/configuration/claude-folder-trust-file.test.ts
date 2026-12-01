@@ -18,7 +18,8 @@ import { grantClaudeFolderTrust, grantClaudeWorkspaceTrust } from './claude-fold
 let root: string
 
 beforeEach(() => {
-  root = realpathSync(mkdtempSync(join(tmpdir(), 'orca-claude-trust-')))
+  // native, like the code under test: it also expands Windows 8.3 short names (D01C6~1.MET).
+  root = realpathSync.native(mkdtempSync(join(tmpdir(), 'orca-claude-trust-')))
 })
 
 afterEach(() => {
