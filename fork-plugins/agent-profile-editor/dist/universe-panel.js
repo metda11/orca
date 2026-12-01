@@ -13,6 +13,8 @@ import {
   Heading,
   Input,
   KeyValue,
+  List,
+  ListItem,
   on,
   plugin,
   Progress,
@@ -88,9 +90,16 @@ function labelModeOf(areaShare) {
   }
   return areaShare >= 8e-3 ? "compact" : "none";
 }
+var ROLE_CHROME_PX = 32;
+var GAP_PX = 4;
+var PROFILE_CHROME_PX = 60;
+var MIN_LABEL_HEIGHT_PX = 18;
+function pluginLabelOf(areaShare, heightPx) {
+  return heightPx < MIN_LABEL_HEIGHT_PX ? "none" : labelModeOf(areaShare);
+}
 var NODES_PER_ROLE = 3;
 var NODES_PER_ROW = 1;
-var NODES_PER_PROFILE = 3;
+var NODES_PER_PROFILE = 4;
 var NODES_PER_TILE = 2;
 function chunk(items, perRow) {
   const rows = [];
@@ -99,23 +108,32 @@ function chunk(items, perRow) {
   }
   return rows;
 }
+function rowsOf(profiles) {
+  const rowCount = Math.max(1, Math.ceil(profiles.length / MAX_PROFILES_PER_ROW));
+  return chunk(profiles, Math.max(1, Math.ceil(profiles.length / rowCount)));
+}
 function layoutWithCaps(universe, caps) {
   const { weighed } = universe;
   let nodeCount = 0;
-  const shown = universe.roles.map((role) => ({
-    role,
-    profiles: role.profiles.slice(0, caps.profilesPerRole)
-  }));
+  const shown = universe.roles.map((role) => {
+    const profiles = role.profiles.slice(0, caps.profilesPerRole);
+    return { role, profiles, rows: rowsOf(profiles) };
+  });
   const weightOf = (tokens) => weighed ? tokens : null;
   const roleShares = allocateWholePercents(
     shown.map(
       ({ profiles }) => weighed ? profiles.reduce((sum, profile) => sum + (profile.tokens?.total ?? 0), 0) : null
     )
   );
-  const roles = shown.map(({ role, profiles }, roleIndex) => {
+  const rowTotal = shown.reduce((sum, { rows }) => sum + rows.length, 0);
+  const heightPx = Math.min(960, Math.max(320, 140 + 90 * rowTotal + 40 * shown.length));
+  const rolesPx = heightPx - GAP_PX * Math.max(0, shown.length - 1);
+  const roles = shown.map(({ role, profiles, rows }, roleIndex) => {
     const roleShare = roleShares[roleIndex] / WHOLE;
-    const rowCount = Math.max(1, Math.ceil(profiles.length / MAX_PROFILES_PER_ROW));
-    const rows = chunk(profiles, Math.max(1, Math.ceil(profiles.length / rowCount)));
+    const rowsPx = Math.max(
+      0,
+      rolesPx * roleShare - ROLE_CHROME_PX - GAP_PX * Math.max(0, rows.length - 1)
+    );
     const rowHeights = allocateWholePercents(
       rows.map(
         (row) => weighed ? row.reduce((sum, profile) => sum + (profile.tokens?.total ?? 0), 0) : null
@@ -137,6 +155,7 @@ function layoutWithCaps(universe, caps) {
           heightPct: rowHeights[rowIndex],
           profiles: row.map((profile, profileIndex) => {
             const profileShare = roleShare * (rowHeights[rowIndex] / WHOLE) * (widths[profileIndex] / WHOLE);
+            const stackPx = Math.max(0, rowsPx * (rowHeights[rowIndex] / WHOLE) - PROFILE_CHROME_PX);
             nodeCount += NODES_PER_PROFILE;
             const sources = [];
             if (weighed) {
@@ -181,7 +200,13 @@ function layoutWithCaps(universe, caps) {
               label: labelModeOf(profileShare),
               hiddenPlugins: weighed ? Math.max(0, profile.plugins.length - caps.plugins) : 0,
               tiles: sources.map(
-                (source, index) => source.make(heights[index], labelModeOf(profileShare * (heights[index] / WHOLE)))
+                (source, index) => source.make(
+                  heights[index],
+                  pluginLabelOf(
+                    profileShare * (heights[index] / WHOLE),
+                    stackPx * (heights[index] / WHOLE)
+                  )
+                )
               )
             };
           })
@@ -189,9 +214,8 @@ function layoutWithCaps(universe, caps) {
       })
     };
   });
-  const rowTotal = roles.reduce((sum, role) => sum + role.rows.length, 0);
   return {
-    heightPx: Math.min(960, Math.max(320, 140 + 90 * rowTotal + 40 * roles.length)),
+    heightPx,
     roles,
     nodeCount
   };
@@ -567,6 +591,29 @@ function preflightVerdict(findings) {
   return { blocked: errors.length > 0, errors, warnings };
 }
 
+// src/shared/agent-profile/agent-profile-preflight-text.ts
+var CODES_NAMING_A_SERVER = /* @__PURE__ */ new Set([
+  "mcp_server_invalid",
+  "mcp_env_unset",
+  "mcp_script_missing",
+  "mcp_tool_server_unknown",
+  "mcp_tool_out_of_scope"
+]);
+function agentProfilePreflightText(finding, texts) {
+  if (!Object.hasOwn(texts, finding.code)) {
+    return finding.message;
+  }
+  const server = finding.params?.server;
+  if (CODES_NAMING_A_SERVER.has(finding.code) && !server) {
+    return finding.message;
+  }
+  const flags = finding.params?.flags;
+  if (finding.code === "sideload_disabled" && !flags?.length) {
+    return finding.message;
+  }
+  return texts[finding.code](finding.subject, server ?? "", (flags ?? []).join(", "));
+}
+
 // fork-plugins/agent-profile-editor/src/universe-messages-de.ts
 var UNIVERSE_DE = {
   title: "Profil-Universum",
@@ -588,13 +635,18 @@ var UNIVERSE_DE = {
   unknownWeight: "Gewicht unbekannt",
   mapLabel: "Profilkarte: Fl\xE4che ist Kontextgewicht",
   tableLabel: "Profile",
-  columns: { profile: "Profil", role: "Rolle", weight: "Gewicht", plugins: "Plugins" },
+  columns: {
+    profile: "Profil",
+    role: "Rolle",
+    weight: "Gewicht",
+    plugins: "Plugins"
+  },
   legend: {
     title: "So liest du die Karte",
     area: "Fl\xE4che ist Kontextgewicht: erst Rollen, dann Profile, dann Plugins.",
-    shared: "Geteiltes Plugin: von zwei oder mehr Profilen geladen.",
-    synced: "Synchronisiert: deine Organisation erzwingt es in jedem Profil.",
-    mcp: "MCP-Server: ein Pauschalwert, keine Messung.",
+    shared: { term: "Geteiltes Plugin", text: "von zwei oder mehr Profilen geladen." },
+    synced: { term: "Synchronisiert", text: "deine Organisation erzwingt es in jedem Profil." },
+    mcp: { term: "MCP-Server", text: "ein Pauschalwert, keine Messung." },
     pending: "Wird gemessen: als schmale Kachel, bis die Zahl da ist."
   },
   badge: {
@@ -644,6 +696,7 @@ var UNIVERSE_DE = {
     started: "Gestartet. Das Claude-Terminal ist im Arbeitsbereich ge\xF6ffnet.",
     failedTitle: "Nicht gestartet",
     findings: "Die Vorabpr\xFCfung hat gefunden:",
+    preflightFailed: "Das Profil hat die Pr\xFCfung auf diesem Computer nicht bestanden.",
     refused: {
       no_workspace: "\xD6ffne einen Arbeitsbereich, um ein Profil darin zu starten.",
       unknown: "Das Profil gibt es nicht mehr.",
@@ -666,6 +719,18 @@ var UNIVERSE_DE = {
     recheck: "Erneut pr\xFCfen",
     warningsTitle: "Startet mit Warnungen",
     unavailable: "Das Profil konnte nicht vorab gepr\xFCft werden. Der Start pr\xFCft es."
+  },
+  finding: {
+    plugin_missing: (subject) => `Plugin ${subject} ist hier nicht installiert.`,
+    plugin_folder_missing: (subject) => `Plugin ${subject} ist installiert, aber sein Ordner fehlt auf der Festplatte.`,
+    plugin_dir_missing: (subject) => `Plugin-Ordner ${subject} existiert nicht.`,
+    mcp_server_invalid: (_subject, server) => `MCP-Server ${server} hat weder einen Befehl noch eine URL.`,
+    mcp_env_unset: (subject, server) => `MCP-Server ${server} liest die Variable ${subject}, die in Orcas Umgebung nicht gesetzt ist.`,
+    mcp_script_missing: (subject, server) => `MCP-Server ${server} startet ${subject}, aber die Datei existiert nicht.`,
+    mcp_tool_server_unknown: (subject, server) => `Tool ${subject} nennt MCP-Server ${server}, der nirgends definiert ist, wo dieser Start nachsieht.`,
+    mcp_tool_out_of_scope: (subject, server) => `Tool ${subject} nennt MCP-Server ${server}, den der strikte MCP-Umfang dieses Profils nicht l\xE4dt.`,
+    agent_unknown: (subject) => `--agent ${subject} nennt keinen Agenten, den dieser Start laden kann.`,
+    sideload_disabled: (_subject, _server, flags) => `Die verwalteten Einstellungen deiner Organisation (disableSideloadFlags) lassen Claude ${flags} verwerfen.`
   },
   central: {
     title: "Zentraler Profilordner",
@@ -704,13 +769,18 @@ var UNIVERSE_EN = {
   unknownWeight: "weight unknown",
   mapLabel: "Profile map: area is context weight",
   tableLabel: "Profiles",
-  columns: { profile: "Profile", role: "Role", weight: "Weight", plugins: "Plugins" },
+  columns: {
+    profile: "Profile",
+    role: "Role",
+    weight: "Weight",
+    plugins: "Plugins"
+  },
   legend: {
     title: "How to read the map",
     area: "Area is context weight: roles, then profiles, then plugins.",
-    shared: "Shared plugin: loaded by two or more profiles.",
-    synced: "Synced: your organization forces it into every profile.",
-    mcp: "MCP servers: a flat estimate, not a measurement.",
+    shared: { term: "Shared plugin", text: "loaded by two or more profiles." },
+    synced: { term: "Synced", text: "your organization forces it into every profile." },
+    mcp: { term: "MCP servers", text: "a flat estimate, not a measurement." },
     pending: "Measuring: shown as a thin tile until the number arrives."
   },
   badge: {
@@ -759,6 +829,7 @@ var UNIVERSE_EN = {
     started: "Started. The Claude terminal opened in the workspace.",
     failedTitle: "Not started",
     findings: "Preflight found:",
+    preflightFailed: "The profile failed its check on this computer.",
     refused: {
       no_workspace: "Open a workspace to start a profile in it.",
       unknown: "The profile no longer exists.",
@@ -781,6 +852,19 @@ var UNIVERSE_EN = {
     recheck: "Check again",
     warningsTitle: "Starts with warnings",
     unavailable: "The profile could not be checked in advance. The start checks it."
+  },
+  // One wording per preflight finding code (agent-profile-preflight-text.ts); names and paths only.
+  finding: {
+    plugin_missing: (subject) => `Plugin ${subject} is not installed here.`,
+    plugin_folder_missing: (subject) => `Plugin ${subject} is installed, but its folder is gone from disk.`,
+    plugin_dir_missing: (subject) => `Plugin folder ${subject} does not exist.`,
+    mcp_server_invalid: (_subject, server) => `MCP server ${server} has neither a command nor a url.`,
+    mcp_env_unset: (subject, server) => `MCP server ${server} reads ${subject}, which is not set in Orca's environment.`,
+    mcp_script_missing: (subject, server) => `MCP server ${server} starts ${subject}, which does not exist.`,
+    mcp_tool_server_unknown: (subject, server) => `Tool ${subject} names MCP server ${server}, which is not defined anywhere this start can see.`,
+    mcp_tool_out_of_scope: (subject, server) => `Tool ${subject} names MCP server ${server}, which this profile's strict MCP scope does not load.`,
+    agent_unknown: (subject) => `--agent ${subject} names no agent this start can load.`,
+    sideload_disabled: (_subject, _server, flags) => `Your organization's managed settings (disableSideloadFlags) make Claude discard ${flags}.`
   },
   central: {
     title: "Central profile folder",
@@ -811,6 +895,9 @@ function centralWarningText(warning) {
     case "central_profile_duplicate_id":
       return U.central.duplicate(warning.file, warning.id);
   }
+}
+function findingText(finding) {
+  return agentProfilePreflightText(finding, U.finding);
 }
 
 // src/shared/agent-profile/editor/editor-failure.ts
@@ -1059,7 +1146,7 @@ function PluginLine(props) {
   ] });
 }
 function FindingLines(props) {
-  return /* @__PURE__ */ jsx(Stack, { gap: "xs", children: props.findings.map((finding) => /* @__PURE__ */ jsx(Text, { size: "xs", children: finding.message }, `${finding.code}:${finding.subject}`)) });
+  return /* @__PURE__ */ jsx(Stack, { gap: "xs", children: props.findings.map((finding) => /* @__PURE__ */ jsx(Text, { size: "xs", children: findingText(finding) }, `${finding.code}:${finding.subject}`)) });
 }
 function PreflightNote(props) {
   const { preflight } = props;
@@ -1119,7 +1206,7 @@ function StartResult(props) {
     return null;
   }
   const { answer } = start;
-  const text = answer.code === "runtime_failed" ? U.start.runtime[answer.error.kind] : answer.message || U.start.runtime.failed;
+  const text = answer.code === "runtime_failed" ? U.start.runtime[answer.error.kind] : answer.code === "preflight_failed" && answer.findings?.length ? U.start.preflightFailed : answer.message || U.start.runtime.failed;
   const findings = "findings" in answer ? answer.findings ?? [] : [];
   return /* @__PURE__ */ jsx(Callout, { tone: "danger", title: U.start.failedTitle, children: /* @__PURE__ */ jsxs(Stack, { gap: "xs", children: [
     /* @__PURE__ */ jsx(Text, { size: "sm", children: text }),
@@ -1195,7 +1282,10 @@ function UniverseCard(props) {
             label: U.card.measured,
             value: `${prefix}${formatTokens(profile.tokens.measured, locale)}`
           },
-          { label: U.card.estimated, value: formatTokens(profile.tokens.estimated, locale) }
+          {
+            label: U.card.estimated,
+            value: formatTokens(profile.tokens.estimated, locale)
+          }
         ]
       }
     ),
@@ -1309,7 +1399,14 @@ function ProfileTile(props) {
       radius: "md",
       background: "card",
       children: [
-        /* @__PURE__ */ jsx(Button, { variant: "ghost", size: "xs", onPress: () => selectProfile(tile.profileId), children: tile.label === "none" ? "\u2026" : subtitle && tile.label === "full" ? `${tile.name} \xB7 ${subtitle}` : tile.name }),
+        /* @__PURE__ */ jsx(List, { label: tile.name, children: /* @__PURE__ */ jsx(
+          ListItem,
+          {
+            title: tile.name,
+            ...subtitle && tile.label === "full" ? { description: subtitle } : {},
+            onPress: () => selectProfile(tile.profileId)
+          }
+        ) }),
         tile.tiles.length > 0 ? /* @__PURE__ */ jsx(Box, { direction: "column", grow: true, minHeight: 0, gap: "none", padding: "xs", children: tile.tiles.map((plugin2, index) => /* @__PURE__ */ jsx(PluginTile, { tile: plugin2, locale: props.locale }, `${tile.profileId}:${index}`)) }) : null
       ]
     }
@@ -1363,11 +1460,15 @@ function UniverseMap(props) {
 function UniverseLegend() {
   return /* @__PURE__ */ jsxs(Stack, { gap: "xs", children: [
     /* @__PURE__ */ jsx(Text, { size: "xs", muted: true, children: U.legend.area }),
-    /* @__PURE__ */ jsxs(Row, { gap: "xs", wrap: true, children: [
-      /* @__PURE__ */ jsx(Badge, { tone: "accent", children: U.legend.shared }),
-      /* @__PURE__ */ jsx(Badge, { tone: "neutral", children: U.legend.synced }),
-      /* @__PURE__ */ jsx(Badge, { tone: "warning", children: U.legend.mcp })
-    ] }),
+    [
+      ["accent", U.legend.shared],
+      ["neutral", U.legend.synced],
+      ["warning", U.legend.mcp]
+    ].map(([tone, entry]) => /* @__PURE__ */ jsxs(Text, { size: "xs", muted: true, children: [
+      /* @__PURE__ */ jsx(Badge, { tone, children: entry.term }),
+      " ",
+      entry.text
+    ] }, tone)),
     /* @__PURE__ */ jsx(Text, { size: "xs", muted: true, children: U.legend.pending })
   ] });
 }
@@ -1394,6 +1495,12 @@ function UniverseTable(props) {
         { key: "plugins", label: U.columns.plugins, align: "end", hideBelow: "md" }
       ],
       rows,
+      selectionMode: "single",
+      onSelectionChange: ({ keys }) => {
+        if (keys[0] !== void 0) {
+          selectProfile(keys[0]);
+        }
+      },
       onRowAction: ({ key }) => selectProfile(key)
     }
   );

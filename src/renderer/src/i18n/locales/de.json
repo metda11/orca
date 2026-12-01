@@ -30720,6 +30720,18 @@
       "permissionsDefault": "Standardberechtigungen von Claude.",
       "permissionsNote": "Laut Profil: {{text}}",
       "unknownPlugins": "Nicht installiert: {{plugins}}"
+    },
+    "preflight": {
+      "pluginMissing": "Plugin {{plugin}} ist hier nicht installiert.",
+      "pluginFolderMissing": "Plugin {{plugin}} ist installiert, aber sein Ordner fehlt auf der Festplatte.",
+      "pluginDirMissing": "Plugin-Ordner {{path}} existiert nicht.",
+      "mcpServerInvalid": "MCP-Server {{server}} hat weder einen Befehl noch eine URL.",
+      "mcpEnvUnset": "MCP-Server {{server}} liest die Variable {{variable}}, die in Orcas Umgebung nicht gesetzt ist.",
+      "mcpScriptMissing": "MCP-Server {{server}} startet {{script}}, aber die Datei existiert nicht.",
+      "mcpToolServerUnknown": "Tool {{tool}} nennt MCP-Server {{server}}, der nirgends definiert ist, wo dieser Start nachsieht.",
+      "mcpToolOutOfScope": "Tool {{tool}} nennt MCP-Server {{server}}, den der strikte MCP-Umfang dieses Profils nicht lädt.",
+      "agentUnknown": "--agent {{agent}} nennt keinen Agenten, den dieser Start laden kann.",
+      "sideloadDisabled": "Die verwalteten Einstellungen deiner Organisation (disableSideloadFlags) lassen Claude {{flags}} verwerfen."
     }
   },
   "remoteHostBrowserControl": {

@@ -12,8 +12,14 @@ Fork-specific changes on top of stablyai/orca. Format: [Keep a Changelog](https:
 
 - `app:preflightAgentProfile` answers only Orca's own UI renderer, like the other agent-profile IPC handlers; any other sender gets `Access denied: unauthorized sender`.
 
+### Fixed
+
+- The profile universe map fits a 320 and 480 px sidebar with three or more profiles in a role (#81): a profile's name and weight are a list item that shortens with an ellipsis (before, a button kept its full text width and pushed the row into a horizontal scrollbar); a plugin tile too thin for a line of text (by its estimated pixel height, `MIN_LABEL_HEIGHT_PX` in `profile-universe-layout.ts`) draws without a label instead of writing over its border; the legend's badges carry only the short term and the explanation wraps beside them. New check scenario `three-per-role`.
+
 ### Changed
 
+- Profile chip in the terminal pane header (#85): it no longer covers the terminal's first row. A pane with a chip reserves the header row like a pane title or image chips do (pane attribute `data-has-profile-chip`, set from the always-mounted `TerminalPaneProfileScope`), so the grid starts one row lower and the row stays reserved and labelled while the tab group is not focused. The chip takes the pane-title colours of the terminal surface (`--orca-pane-title-input-fg`, background `--orca-pane-title-bg`) instead of the app theme's muted text, so it reads on light and dark terminals alike. A profile pane has one terminal row less. Upstream files touched: `src/renderer/src/assets/terminal.css` (+3 / -3: the attribute in the three header-row selectors), `src/renderer/src/runtime/sync-runtime-graph/terminal-group-grid-sizes.ts` (+1 / -1: same attribute), `src/renderer/src/components/terminal-pane/titles/TerminalPaneHeaderOverlay.tsx` (the per-pane scope around the header, a chip-only header branch while header controls are hidden).
+- Preflight findings of a profile start show in Orca's UI language (German for `de`) in the start picker, on the universe map card and in the solar system, including a start the map refused (Refs #87). Each finding now carries the values its wording needs (`params.server` for the `mcp_*` codes, `params.flags` for `sideload_disabled`); the renderer words it from `code` and values (`agentProfile.preflight.*` in `en.json`/`de.json`, upstream files touched: +12 lines each), the plugin from its catalogs (`finding`). `message` stays English and unchanged, so spawn errors and automation run records read as before; a finding without the values (older Orca, unknown code) falls back to it. Shared rule: `src/shared/agent-profile/agent-profile-preflight-text.ts`.
 - The id for the "-edited" backup of a reset default profile comes from the shared `freshAgentProfileId` rule (the editor's copies use it too); the ids it produces are unchanged.
 - Agent profile preflight (`app:preflightAgentProfile`) resolves the profile from the catalog (local profiles plus the central folder), not from `settings.agentProfiles` alone; before, a profile that lives only in the central folder was refused as unknown instead of checked. The renderer's start check carries `checked` and the blocking findings one by one (`errors`): an unreachable check is `checked: false` (the start stays open, main checks again at spawn), never reported as passed.
 - The default templates `orca-plan` and `orca-review` carry the new display fields (`group`, `description`, `permissionsNote`, English). The template digest changes with them, so an untouched copy made earlier is classified `outdated` until it is reset (in the profile editor: **Reset to template**); until then the picker's card takes the missing texts from the template for an `outdated` default copy, never for an edited or local profile.
@@ -25,6 +31,10 @@ Fork-specific changes on top of stablyai/orca. Format: [Keep a Changelog](https:
 - Run now and `orca automations run` run the precheck too (before, only scheduled runs did). Event runs still skip it.
 - A run of an automation on an existing workspace folder waits (stays queued) while another run on the same folder is starting or running, and starts when that run ends.
 - Agent profile runs are matched to their Claude session by session id instead of working folder and 10-minute window: `runs.json` records the pane (`paneKey`) at the start and the pane's first hook event pins the run to the Claude session id (`sessionId`), so a resumed session is matched too. A start that no hook event ever reported stays unmatched; records written before this change keep the old folder and window match.
+
+### Fixed
+
+- Profile universe: a single click on a row of the profile table below the map opens that profile's card, like a tile on the map. Before, Orca's Table (no selection mode) ignored a single click and only Enter on the focused table or a double click opened the card. Keyboard: Tab focuses the table, the arrow keys move the highlighted row, Enter or Space opens it.
 
 ### Added
 

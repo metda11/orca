@@ -27420,6 +27420,18 @@
       "permissionsDefault": "Claude's default permissions.",
       "permissionsNote": "Profile says: {{text}}",
       "unknownPlugins": "Not installed: {{plugins}}"
+    },
+    "preflight": {
+      "pluginMissing": "Plugin {{plugin}} is not installed here.",
+      "pluginFolderMissing": "Plugin {{plugin}} is installed, but its folder is gone from disk.",
+      "pluginDirMissing": "Plugin folder {{path}} does not exist.",
+      "mcpServerInvalid": "MCP server {{server}} has neither a command nor a url.",
+      "mcpEnvUnset": "MCP server {{server}} reads {{variable}}, which is not set in Orca's environment.",
+      "mcpScriptMissing": "MCP server {{server}} starts {{script}}, which does not exist.",
+      "mcpToolServerUnknown": "Tool {{tool}} names MCP server {{server}}, which is not defined anywhere this start can see.",
+      "mcpToolOutOfScope": "Tool {{tool}} names MCP server {{server}}, which this profile's strict MCP scope does not load.",
+      "agentUnknown": "--agent {{agent}} names no agent this start can load.",
+      "sideloadDisabled": "Your organization's managed settings (disableSideloadFlags) make Claude discard {{flags}}."
     }
   },
   "automations": {

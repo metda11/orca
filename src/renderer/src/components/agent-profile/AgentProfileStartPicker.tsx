@@ -19,6 +19,7 @@ import { focusTerminalTabSurface } from '@/components/terminal-pane/input/focus/
 import type { AgentProfileCatalogEntry } from '../../../../shared/agent-profile/agent-profile-catalog'
 import { describeAgentProfile } from '../../../../shared/agent-profile/agent-profile-card'
 import { agentProfileStartState } from '../../../../shared/agent-profile/agent-profile-start-rule'
+import { agentProfilePreflightText } from '../../../../shared/agent-profile/agent-profile-preflight-text'
 import type { ClaudeAgentProfile } from '../../../../shared/agent-profile/agent-profile-types'
 import { useClaudePluginWeights } from '../automations/authoring/use-profile-context-weight'
 import { AgentProfileCard } from './AgentProfileCard'
@@ -29,6 +30,7 @@ import {
   type AgentProfileStartRequest
 } from './profile-start-picker-request'
 import { useAgentProfilePreflight } from './use-agent-profile-preflight'
+import { agentProfilePreflightTexts } from './agent-profile-preflight-texts'
 import { useAskOnQuickStart, writeAskOnQuickStart } from './profile-quick-start-opt-out'
 
 type CatalogState =
@@ -154,6 +156,7 @@ export function AgentProfileStartPicker({
   }
 
   const check = preflight?.check
+  const findingTexts = agentProfilePreflightTexts(t)
   return (
     <Dialog open onOpenChange={(open) => (open ? undefined : closeAgentProfileStartPicker())}>
       <DialogContent
@@ -219,7 +222,7 @@ export function AgentProfileStartPicker({
             ) : null}
             {check?.errors.map((finding) => (
               <DialogError key={`${finding.code}:${finding.subject}`}>
-                {finding.message}
+                {agentProfilePreflightText(finding, findingTexts)}
               </DialogError>
             ))}
             {check?.warnings.length ? (
@@ -229,7 +232,7 @@ export function AgentProfileStartPicker({
                 </p>
                 {check.warnings.map((finding) => (
                   <DialogWarning key={`${finding.code}:${finding.subject}`}>
-                    {finding.message}
+                    {agentProfilePreflightText(finding, findingTexts)}
                   </DialogWarning>
                 ))}
               </div>

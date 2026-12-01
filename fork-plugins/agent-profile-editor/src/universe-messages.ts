@@ -1,6 +1,8 @@
 // Every text of the profile universe panel, in Orca's UI language: German for `de`, English
 // otherwise (universe-messages-en.ts, universe-messages-de.ts), like the editor's messages.ts.
 import type { AgentProfileCatalogWarning } from '../../../src/shared/agent-profile/agent-profile-catalog'
+import type { AgentProfilePreflightFinding } from '../../../src/shared/agent-profile/agent-profile-preflight'
+import { agentProfilePreflightText } from '../../../src/shared/agent-profile/agent-profile-preflight-text'
 import type { ProfileStartFailureCode } from '../../../src/shared/agent-profile/universe/profile-start-answer'
 import type { UniverseStartAnswer } from '../../../src/shared/agent-profile/universe/universe-answers'
 import { localizedCatalog } from './locale'
@@ -26,6 +28,11 @@ export function centralWarningText(warning: AgentProfileCatalogWarning): string 
     case 'central_profile_duplicate_id':
       return U.central.duplicate(warning.file, warning.id)
   }
+}
+
+/** One preflight finding in the UI language; main's English text when it sends no values for it. */
+export function findingText(finding: AgentProfilePreflightFinding): string {
+  return agentProfilePreflightText(finding, U.finding)
 }
 
 /** Why Start is closed before the press, in words. Only reasons the map can know. */
