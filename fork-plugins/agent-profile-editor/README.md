@@ -9,7 +9,9 @@ An Orca plugin panel to create, copy and edit **local** agent profiles. Plugins 
 MCP servers are a switch list; next to each switch stands the weight it adds, a total bar on top moves
 with every switch, and a plugin your recent runs never called gets a tip.
 
-- Central and default profiles are read-only: the panel offers a copy. A profile linked to a Claude
+- Central and default profiles are read-only: the panel offers a copy. A default profile whose copy no longer
+  matches its template (`outdated`, or `edited` by hand) gets **Reset to template**; an edited copy is first kept
+  as the local profile `<id>-edited` (runtime method `claudePlugins.profileEditorResetDefault`). A profile linked to a Claude
   account is never changed (a copy drops the link). Saving only ever replaces the one local profile.
 - Only the profile's name, group, description, permissions note, plugin list and MCP scope are edited.
   Model, permissions, tools and system prompt stay as they are.

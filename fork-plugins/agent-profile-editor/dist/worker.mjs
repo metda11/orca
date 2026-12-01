@@ -834,6 +834,18 @@ function activate(orca) {
       return { ok: false, error: failureFromRuntimeError(error) };
     }
   });
+  orca.panels.handle("editor.resetDefault", async ({ id }) => {
+    try {
+      const result = await callRuntime(
+        "claudePlugins.profileEditorResetDefault",
+        { id },
+        SAVE_TIMEOUT_MS
+      );
+      return { ok: true, result };
+    } catch (error) {
+      return { ok: false, error: failureFromRuntimeError(error) };
+    }
+  });
   const universe = createUniverseRequests({
     loadSnapshot: async () => {
       const loaded = await loadSnapshot(orca);

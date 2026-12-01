@@ -2,6 +2,7 @@
 // bundler), so panel, worker and Orca's main process read one definition.
 import type {
   AgentProfileEditorCatalog,
+  AgentProfileResetDefaultResult,
   AgentProfileSaveRequest,
   AgentProfileSaveResult,
   ProfileLoadoutUsage,
@@ -32,6 +33,7 @@ export type EditorSnapshot = {
 
 export type SnapshotAnswer = { ok: true; snapshot: EditorSnapshot } | EditorFailed
 export type SaveAnswer = { ok: true; result: AgentProfileSaveResult } | EditorFailed
+export type ResetDefaultAnswer = { ok: true; result: AgentProfileResetDefaultResult } | EditorFailed
 
 declare module 'orca' {
   // oxlint-disable-next-line typescript/consistent-type-definitions -- declaration merging needs an interface
@@ -46,6 +48,8 @@ declare module 'orca' {
       input: AgentProfileSaveRequest
       output: SaveAnswer
     }
+    /** Puts an outdated or edited default copy back to its template (an edited one is kept as a backup first). */
+    'editor.resetDefault': { input: { id: string }; output: ResetDefaultAnswer }
     /** The editor picks up the profile the universe panel asked it to show; handed out once. */
     'editor.takeTarget': { input: Record<string, never>; output: { profileId: string | null } }
     'universe.read': { input: Record<string, never>; output: UniverseReadAnswer }

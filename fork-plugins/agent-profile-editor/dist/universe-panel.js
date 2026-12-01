@@ -229,6 +229,22 @@ var M = {
     account: "This profile is linked to a Claude account. Copying it drops the account link."
   },
   readOnlyTitle: "Read-only",
+  reset: {
+    outdatedTitle: "Newer template available",
+    outdated: "This default profile is an older copy of its template. Reset it to get the current one.",
+    editedTitle: "Changed default profile",
+    edited: (backupId) => `This default profile differs from its template. A reset keeps your version as the local profile "${backupId}".`,
+    button: "Reset to template",
+    resetting: "Resetting\u2026",
+    done: "Reset to the current template.",
+    doneWithBackup: (backupId) => `Reset to the current template. Your version is kept as "${backupId}".`,
+    failureTitle: "Not reset",
+    reasons: {
+      unknown_default: "Orca has no template for this profile.",
+      shadowed_by_central: "A central profile with this ID hides the default profile.",
+      unavailable: "This Orca cannot store profiles."
+    }
+  },
   fields: {
     id: "ID",
     idHint: "Letters, digits, dash and underscore, up to 64 characters.",

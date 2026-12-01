@@ -1,4 +1,8 @@
-import type { AgentProfileOrigin, DefaultProfileState } from '../agent-profile-catalog'
+import type {
+  AgentProfileOrigin,
+  DefaultProfileState,
+  ResetDefaultAgentProfileResult
+} from '../agent-profile-catalog'
 import type { ClaudeAgentProfile } from '../agent-profile-types'
 import type { WeighableInventory } from '../profile-context-weight'
 import type { ProfileRunUsageSlice } from './agent-profile-unused-tips'
@@ -95,3 +99,13 @@ export function redactAgentProfile(profile: ClaudeAgentProfile): RedactedAgentPr
   const { mcpServers, ...rest } = structuredClone(profile)
   return mcpServers ? { ...rest, mcpServerNames: Object.keys(mcpServers) } : rest
 }
+
+/** `claudePlugins.profileEditorResetDefault`: main's reset answer, or no writable store on this host. */
+export type AgentProfileResetDefaultResult =
+  | ResetDefaultAgentProfileResult
+  | { ok: false; reason: 'unavailable' }
+
+export type AgentProfileResetDefaultRefusal = Extract<
+  AgentProfileResetDefaultResult,
+  { ok: false }
+>['reason']

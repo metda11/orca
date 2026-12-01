@@ -3,6 +3,7 @@
 import type { OrcaWorkerApi } from 'orca/worker'
 import type {
   AgentProfileEditorCatalog,
+  AgentProfileResetDefaultResult,
   AgentProfileSaveResult,
   ProfileLoadoutUsage,
   ProfileWeightReading
@@ -15,7 +16,13 @@ import {
   isProfileEditorPluginKey,
   PROFILE_EDITOR_PANEL_ID
 } from '../../../src/shared/agent-profile/universe/profile-editor-plugin-key'
-import type { EditorSnapshot, SaveAnswer, SnapshotAnswer, WeightsAnswer } from './protocol'
+import type {
+  EditorSnapshot,
+  ResetDefaultAnswer,
+  SaveAnswer,
+  SnapshotAnswer,
+  WeightsAnswer
+} from './protocol'
 import { callRuntime } from '../../../src/cli/agent-profile-editor-client/runtime-rpc'
 import {
   createUniverseRequests,
@@ -187,6 +194,19 @@ export default function activate(orca: OrcaWorkerApi): void {
       const result = await callRuntime<AgentProfileSaveResult>(
         'claudePlugins.profileEditorSave',
         request,
+        SAVE_TIMEOUT_MS
+      )
+      return { ok: true, result }
+    } catch (error) {
+      return { ok: false, error: failureFromRuntimeError(error) }
+    }
+  })
+
+  orca.panels.handle('editor.resetDefault', async ({ id }): Promise<ResetDefaultAnswer> => {
+    try {
+      const result = await callRuntime<AgentProfileResetDefaultResult>(
+        'claudePlugins.profileEditorResetDefault',
+        { id },
         SAVE_TIMEOUT_MS
       )
       return { ok: true, result }

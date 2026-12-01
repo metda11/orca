@@ -427,6 +427,22 @@ var M = {
     account: "This profile is linked to a Claude account. Copying it drops the account link."
   },
   readOnlyTitle: "Read-only",
+  reset: {
+    outdatedTitle: "Newer template available",
+    outdated: "This default profile is an older copy of its template. Reset it to get the current one.",
+    editedTitle: "Changed default profile",
+    edited: (backupId) => `This default profile differs from its template. A reset keeps your version as the local profile "${backupId}".`,
+    button: "Reset to template",
+    resetting: "Resetting\u2026",
+    done: "Reset to the current template.",
+    doneWithBackup: (backupId) => `Reset to the current template. Your version is kept as "${backupId}".`,
+    failureTitle: "Not reset",
+    reasons: {
+      unknown_default: "Orca has no template for this profile.",
+      shadowed_by_central: "A central profile with this ID hides the default profile.",
+      unavailable: "This Orca cannot store profiles."
+    }
+  },
   fields: {
     id: "ID",
     idHint: "Letters, digits, dash and underscore, up to 64 characters.",
@@ -918,6 +934,69 @@ function toggleMcp(name, on2) {
 // fork-plugins/agent-profile-editor/src/jsx-runtime.ts
 import { Fragment, jsx, jsxs } from "orca/jsx-runtime";
 
+// fork-plugins/agent-profile-editor/src/panel-reset.tsx
+var resetState = atom("reset", { status: "idle" });
+function canResetDefault(entry) {
+  return entry?.origin === "default" && (entry.defaultState === "outdated" || entry.defaultState === "edited");
+}
+async function resetDefault(id) {
+  if (read(resetState).status === "resetting") {
+    return;
+  }
+  set(resetState, { status: "resetting", id });
+  let answer;
+  try {
+    answer = await plugin.request("editor.resetDefault", { id }, { timeoutMs: 3e4 });
+  } catch (error) {
+    set(resetState, { status: "failed", id, error: failureFromPanelRequestError(error) });
+    return;
+  }
+  if (!answer.ok) {
+    set(resetState, { status: "failed", id, error: answer.error });
+    return;
+  }
+  if (!answer.result.ok) {
+    set(resetState, { status: "refused", id, reason: answer.result.reason });
+    return;
+  }
+  set(resetState, {
+    status: "done",
+    id,
+    ...answer.result.backupId ? { backupId: answer.result.backupId } : {}
+  });
+  await refreshSnapshot();
+}
+function ResetDefault(props) {
+  const { entry } = props;
+  const state = read(resetState);
+  const id = entry?.profile.id ?? null;
+  const result = state.status !== "idle" && state.id === id ? state : null;
+  return /* @__PURE__ */ jsxs(Stack, { gap: "sm", children: [
+    entry && canResetDefault(entry) ? /* @__PURE__ */ jsx(
+      Callout,
+      {
+        tone: "warning",
+        title: entry.defaultState === "edited" ? M.reset.editedTitle : M.reset.outdatedTitle,
+        children: /* @__PURE__ */ jsxs(Stack, { gap: "sm", children: [
+          /* @__PURE__ */ jsx(Text, { size: "sm", children: entry.defaultState === "edited" ? M.reset.edited(freshAgentProfileId(entry.profile.id, takenIds(), "edited")) : M.reset.outdated }),
+          /* @__PURE__ */ jsx(Row, { children: /* @__PURE__ */ jsx(
+            Button,
+            {
+              size: "sm",
+              disabled: result?.status === "resetting",
+              onPress: () => void resetDefault(entry.profile.id),
+              children: result?.status === "resetting" ? M.reset.resetting : M.reset.button
+            }
+          ) })
+        ] })
+      }
+    ) : null,
+    result?.status === "done" ? /* @__PURE__ */ jsx(Callout, { tone: "success", children: result.backupId ? M.reset.doneWithBackup(result.backupId) : M.reset.done }) : null,
+    result?.status === "refused" ? /* @__PURE__ */ jsx(Callout, { tone: "danger", title: M.reset.failureTitle, children: M.reset.reasons[result.reason] }) : null,
+    result?.status === "failed" ? /* @__PURE__ */ jsx(Callout, { tone: "danger", title: M.reset.failureTitle, children: M.save.requestFailed[result.error.kind] }) : null
+  ] });
+}
+
 // fork-plugins/agent-profile-editor/src/panel-profile-header.tsx
 var UNSAVED = "__draft__";
 var optionLabel = (entry) => `${entry.profile.name} (${entry.profile.accountId !== void 0 ? M.badges.account : M.badges[entry.origin]})`;
@@ -964,7 +1043,8 @@ function ProfileHeader(props) {
     editability.kind === "copy-only" ? /* @__PURE__ */ jsx(Callout, { tone: "neutral", title: M.readOnlyTitle, children: /* @__PURE__ */ jsxs(Stack, { gap: "sm", children: [
       /* @__PURE__ */ jsx(Text, { size: "sm", children: M.copyOnly[editability.reason] }),
       /* @__PURE__ */ jsx(Row, { children: /* @__PURE__ */ jsx(Button, { size: "sm", onPress: () => requestSwitch({ kind: "copy" }), children: M.copyToEdit }) })
-    ] }) }) : null
+    ] }) }) : null,
+    creating ? null : /* @__PURE__ */ jsx(ResetDefault, { entry: entryOf(entries, stored.baseId) })
   ] });
 }
 function DraftNotices() {
