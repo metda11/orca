@@ -8,6 +8,10 @@ Fork-specific changes on top of stablyai/orca. Format: [Keep a Changelog](https:
 
 - `app:preflightAgentProfile` answers only Orca's own UI renderer, like the other agent-profile IPC handlers; any other sender gets `Access denied: unauthorized sender`.
 
+### Fixed
+
+- The profile universe map fits a 320 and 480 px sidebar with three or more profiles in a role (#81): a profile's name and weight are a list item that shortens with an ellipsis (before, a button kept its full text width and pushed the row into a horizontal scrollbar); a plugin tile too thin for a line of text (by its estimated pixel height, `MIN_LABEL_HEIGHT_PX` in `profile-universe-layout.ts`) draws without a label instead of writing over its border; the legend's badges carry only the short term and the explanation wraps beside them. New check scenario `three-per-role`.
+
 ### Changed
 
 - Profile chip in the terminal pane header (#85): it no longer covers the terminal's first row. A pane with a chip reserves the header row like a pane title or image chips do (pane attribute `data-has-profile-chip`, set from the always-mounted `TerminalPaneProfileScope`), so the grid starts one row lower and the row stays reserved and labelled while the tab group is not focused. The chip takes the pane-title colours of the terminal surface (`--orca-pane-title-input-fg`, background `--orca-pane-title-bg`) instead of the app theme's muted text, so it reads on light and dark terminals alike. A profile pane has one terminal row less. Upstream files touched: `src/renderer/src/assets/terminal.css` (+3 / -3: the attribute in the three header-row selectors), `src/renderer/src/runtime/sync-runtime-graph/terminal-group-grid-sizes.ts` (+1 / -1: same attribute), `src/renderer/src/components/terminal-pane/titles/TerminalPaneHeaderOverlay.tsx` (the per-pane scope around the header, a chip-only header branch while header controls are hidden).

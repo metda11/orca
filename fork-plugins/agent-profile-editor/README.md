@@ -39,6 +39,9 @@ warning tone and labelled "MCP estimated").
   Areas are whole percents and approximate; the exact numbers are in the card and in the table below the map
   (the table is also the keyboard and narrow-sidebar way to a profile: a click on a row opens its card;
   with the keyboard, Tab focuses the table, the arrow keys move the highlighted row, Enter or Space opens it).
+- The map fits a 320 px sidebar: profile names and weights shorten with an ellipsis instead of widening
+  their tile, and a plugin tile too thin for a line of text draws without a label (the card and table name
+  it). The legend's badges carry only the short term; the explanation wraps beside them.
 - Without weights (Orca unreachable, or the weights failed) all areas are equal. For SSH, WSL, paired-runtime
   or no workspace only the account's plugins are weighed, and the panel says so.
 - A click on a profile opens its card: what it loads and weighs, what it switches off, permissions.

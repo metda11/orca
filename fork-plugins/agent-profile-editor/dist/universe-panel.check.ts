@@ -456,8 +456,16 @@ var stubs = (answer) => ({
     "universe.openEditor": () => ({ ok: true, opened: true })
   }
 });
+var THREE_PER_ROLE = [
+  entry("plan", "Plan only", "Orca", ["org@synced", "lean@m"], { mcp: ["db", "wiki", "repo"] }),
+  entry("review", "Review (no edits)", "Orca", ["org@synced", "lean@m"], {
+    mcp: ["db", "wiki", "repo"]
+  }),
+  entry("live", "Live check plan", "Orca", ["org@synced"], { mcp: ["db", "wiki"] })
+];
 var universe_panel_check_default = defineCheck({
   mixed: stubs(read()),
+  "three-per-role": stubs(read({ entries: THREE_PER_ROLE })),
   measuring: stubs(
     read({
       weights: {

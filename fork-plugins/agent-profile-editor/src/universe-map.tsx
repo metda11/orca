@@ -1,4 +1,4 @@
-import { Badge, Box, Button, Row, Stack, Table, Text } from './orca-api'
+import { Badge, Box, List, ListItem, Row, Stack, Table, Text } from './orca-api'
 import type {
   UniverseLayout,
   MapPluginTile,
@@ -107,13 +107,15 @@ function ProfileTile(props: {
       radius="md"
       background="card"
     >
-      <Button variant="ghost" size="xs" onPress={() => selectProfile(tile.profileId)}>
-        {tile.label === 'none'
-          ? '…'
-          : subtitle && tile.label === 'full'
-            ? `${tile.name} · ${subtitle}`
-            : tile.name}
-      </Button>
+      {/* A list item, not a button: its title and weight shorten with an ellipsis, so a narrow
+          sidebar never pushes the name past the tile (a button keeps its full text width). */}
+      <List label={tile.name}>
+        <ListItem
+          title={tile.name}
+          {...(subtitle && tile.label === 'full' ? { description: subtitle } : {})}
+          onPress={() => selectProfile(tile.profileId)}
+        />
+      </List>
       {tile.tiles.length > 0 ? (
         <Box direction="column" grow minHeight={0} gap="none" padding="xs">
           {tile.tiles.map((plugin, index) => (
@@ -190,11 +192,18 @@ export function UniverseLegend() {
       <Text size="xs" muted>
         {U.legend.area}
       </Text>
-      <Row gap="xs" wrap>
-        <Badge tone="accent">{U.legend.shared}</Badge>
-        <Badge tone="neutral">{U.legend.synced}</Badge>
-        <Badge tone="warning">{U.legend.mcp}</Badge>
-      </Row>
+      {/* A badge never wraps, so it carries only the short term; the explanation wraps beside it. */}
+      {(
+        [
+          ['accent', U.legend.shared],
+          ['neutral', U.legend.synced],
+          ['warning', U.legend.mcp]
+        ] as const
+      ).map(([tone, entry]) => (
+        <Text key={tone} size="xs" muted>
+          <Badge tone={tone}>{entry.term}</Badge> {entry.text}
+        </Text>
+      ))}
       <Text size="xs" muted>
         {U.legend.pending}
       </Text>

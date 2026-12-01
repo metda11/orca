@@ -117,8 +117,19 @@ const stubs = (answer: UniverseReadAnswer | (() => UniverseReadAnswer)) => ({
   }
 })
 
+// Three profiles in one role, long names, a big MCP share and a thin plugin (issue #81): the case
+// that overflowed a 320 and 480 px sidebar.
+const THREE_PER_ROLE = [
+  entry('plan', 'Plan only', 'Orca', ['org@synced', 'lean@m'], { mcp: ['db', 'wiki', 'repo'] }),
+  entry('review', 'Review (no edits)', 'Orca', ['org@synced', 'lean@m'], {
+    mcp: ['db', 'wiki', 'repo']
+  }),
+  entry('live', 'Live check plan', 'Orca', ['org@synced'], { mcp: ['db', 'wiki'] })
+]
+
 export default defineCheck({
   mixed: stubs(read()),
+  'three-per-role': stubs(read({ entries: THREE_PER_ROLE })),
   measuring: stubs(
     read({
       weights: {
