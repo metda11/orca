@@ -1,5 +1,6 @@
-// Bundles the panels (src/panel.tsx -> dist/panel.js, src/universe-panel.tsx -> dist/universe-panel.js)
-// and the worker (src/worker.ts -> dist/worker.mjs).
+// Bundles the panels (src/panel.tsx -> dist/panel.js, src/universe-panel.tsx -> dist/universe-panel.js,
+// the HTML panel src/solar-panel.ts -> dist/solar-panel.js with its page src/solar-panel.html copied to
+// dist/) and the worker (src/worker.ts -> dist/worker.mjs).
 // Orca loads the plugin without a build step, so dist/ is committed: `node build.mjs` writes it,
 // `node build.mjs --check` fails when the committed bundle no longer matches the sources.
 import { readFile, writeFile, mkdir } from 'node:fs/promises'
@@ -42,6 +43,19 @@ const targets = [
   panelTarget('panel'),
   panelTarget('universe-panel'),
   {
+    // The solar-system panel is an HTML page (free SVG): plain DOM, no JSX and no `orca` import, it
+    // talks to Orca through `window.orca`.
+    out: 'dist/solar-panel.js',
+    options: {
+      ...shared,
+      entryPoints: ['fork-plugins/agent-profile-editor/src/solar-panel.ts'],
+      outfile: 'fork-plugins/agent-profile-editor/dist/solar-panel.js',
+      target: 'es2022',
+      banner: { js: '// Built from src/solar-panel.ts by build.mjs. Do not edit.' }
+    }
+  },
+  { out: 'dist/solar-panel.html', copy: 'src/solar-panel.html' },
+  {
     // `orca plugin check` refuses imports from outside the plugin folder, and these scenarios build their
     // data with the shared rules, so the scenarios ship bundled (dist/panel.check.ts only has type imports).
     out: 'dist/universe-panel.check.ts',
@@ -72,9 +86,10 @@ const normalize = (text) => text.replace(/\r\n/g, '\n')
 const check = process.argv.includes('--check')
 let stale = false
 
-for (const { out, options } of targets) {
-  const { outputFiles } = await build(options)
-  const built = normalize(outputFiles[0].text)
+for (const { out, options, copy } of targets) {
+  const built = copy
+    ? normalize(await readFile(path.join(root, copy), 'utf8'))
+    : normalize((await build(options)).outputFiles[0].text)
   const file = path.join(root, out)
   if (check) {
     const committed = await readFile(file, 'utf8').then(normalize, () => null)

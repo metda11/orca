@@ -1,7 +1,8 @@
 # Agent Profiles (editor and universe)
 
-One Orca plugin with two panels in the right sidebar: the **editor** (below) and the **universe** map
-([further down](#profile-universe)). Both read the same catalog and weights through the plugin's worker.
+One Orca plugin with three panels in the right sidebar: the **editor** (below), the **universe** map
+([further down](#profile-universe)) and the **solar system** ([after it](#profile-solar-system)). All read
+the same catalog and weights through the plugin's worker.
 
 ## Editor
 
@@ -60,11 +61,36 @@ checks in Orca's main process (known profile, digest, local workspace, no accoun
 the workspace id: the panel holds a fingerprint of it, and the worker starts only in the workspace that still
 matches.
 
+## Profile solar system
+
+The panel `Profile solar system` (icon "globe") draws the map's data as a solar system: the sun is your
+account, each **role** a coloured sector around it, each **profile** a planet in its role's sector and each
+**plugin** it loads a satellite (MCP servers are one amber satellite, a flat estimate). **Area is context
+weight**, for planets and satellites alike; a ringed satellite is a shared plugin, a grey one synced by the
+organization, a dashed one still measuring or not measured.
+
+- Positions follow the catalog's order and the number of profiles, never the weight: a measurement
+  arriving grows or shrinks a body, it never moves one. Without weights all planets are the same size and
+  have no satellites.
+- Up to 8 profiles sit on one ring with their names under them; more go on two rings without names, and
+  the sun shows the name and weight of the planet under the pointer or focus. A planet shows at most 12
+  satellites (the rest as "+N", at most 240 on the whole drawing); the card lists every plugin.
+- Click a planet, or Tab to it and press Enter, to open its card: role, weight, the plugins it loads,
+  **Start in <workspace>** and **Open in editor**, with the same rules and refusals as the map's card. The
+  list of profiles by role below the drawing is the narrow-sidebar and screen-reader way to every planet.
+- It is an **HTML panel**, not a components panel, because only an HTML page can draw free SVG. It talks
+  to the worker through `window.orca.plugin.request` (`universe.read`, `universe.start`,
+  `universe.openEditor`), so it needs no new runtime method. Colours come from Orca's `--orca-*` theme
+  variables; every text goes in as text, never as markup.
+- Geometry: `layoutSolarSystem` in `src/shared/agent-profile/universe/profile-solar-layout.ts` (pure,
+  tested). The page is `src/solar-panel.html` (copied to `dist/` by the build), the script
+  `src/solar-panel.ts`, its own texts `src/solar-messages.ts`.
+
 ## Limits (as a plugin)
 
 - The map lives in the right activity bar: a plugin cannot add an entry to the left sidebar
-  (`contributes.sidebarCards` is reserved), and a components panel cannot draw free graphics (a solar-system
-  view would need another UI kind).
+  (`contributes.sidebarCards` is reserved), and a components panel cannot draw free graphics (so the solar
+  system is an HTML panel).
 - The panels need Orca 1.4.248 or later (the `Box` component), the desktop app (components panels do not run
   in the browser client or on mobile) and the INNONAV fork of Orca (the runtime methods are fork code).
 
@@ -92,7 +118,8 @@ The start picker's "Edit profiles" button opens the editor panel once the plugin
 profile marked in the picker (unsaved changes are asked about first). Orca keeps that choice for one minute
 and hands it to the editor once (`claudePlugins.profileEditorTakeTarget`); an editor that is already open
 is told to look. The universe
-panel is in the same plugin: open it from the right activity bar (icon "layers").
+and solar-system panels are in the same plugin: open them from the right activity bar (icons "layers" and
+"globe").
 
 ## Rebuild
 
