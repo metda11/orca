@@ -1,6 +1,8 @@
 import { defineMethod } from '../../core'
 import { ProfileStartParams } from '../../../../../shared/rpc-contract/claude-plugins/agent-profile-start-params'
+import { ProfilePreflightParams } from '../../../../../shared/rpc-contract/claude-plugins/agent-profile-preflight-params'
 import type { ProfileStartAnswer } from '../../../../../shared/agent-profile/universe/profile-start-answer'
+import type { ProfilePreflightAnswer } from '../../../../../shared/agent-profile/universe/profile-preflight-answer'
 
 // Starts a terminal that runs commands as this user, like `terminal.create`, hence `workspace`.
 export const PROFILE_START_METHOD = defineMethod({
@@ -12,5 +14,17 @@ export const PROFILE_START_METHOD = defineMethod({
     const { startProfileFromMap } =
       await import('../../../../claude/agent-profile/agent-profile-map-start')
     return startProfileFromMap(runtime, params)
+  }
+})
+
+// Reads the workspace folder and the plugin inventory for one profile; writes and starts nothing.
+export const PROFILE_PREFLIGHT_METHOD = defineMethod({
+  name: 'claudePlugins.profilePreflight',
+  permission: 'workspace',
+  params: ProfilePreflightParams,
+  handler: async (params, { runtime }): Promise<ProfilePreflightAnswer> => {
+    const { previewProfileFromMap } =
+      await import('../../../../claude/agent-profile/agent-profile-map-preflight')
+    return previewProfileFromMap(runtime, params)
   }
 })

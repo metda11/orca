@@ -1,5 +1,6 @@
 // Every text of the profile universe panel, in Orca's UI language: German for `de`, English
 // otherwise (universe-messages-en.ts, universe-messages-de.ts), like the editor's messages.ts.
+import type { AgentProfileCatalogWarning } from '../../../src/shared/agent-profile/agent-profile-catalog'
 import type { ProfileStartFailureCode } from '../../../src/shared/agent-profile/universe/profile-start-answer'
 import type { UniverseStartAnswer } from '../../../src/shared/agent-profile/universe/universe-answers'
 import { localizedCatalog } from './locale'
@@ -12,6 +13,20 @@ export { formatTokens } from './messages'
 export type StartFailureCode = Extract<UniverseStartAnswer, { ok: false }>['code']
 
 export const U: UniverseMessages = localizedCatalog({ en: UNIVERSE_EN, de: UNIVERSE_DE }, uiLocale)
+
+/** One central folder warning, in words; paths and file names only, never file contents. */
+export function centralWarningText(warning: AgentProfileCatalogWarning): string {
+  switch (warning.code) {
+    case 'central_folder_unreadable':
+      return U.central.unreadable(warning.path)
+    case 'central_folder_writable_by_others':
+      return U.central.writable(warning.path)
+    case 'central_profile_invalid':
+      return U.central.invalid(warning.file)
+    case 'central_profile_duplicate_id':
+      return U.central.duplicate(warning.file, warning.id)
+  }
+}
 
 /** Why Start is closed before the press, in words. Only reasons the map can know. */
 export function startBlockedText(code: ProfileStartFailureCode): string | null {

@@ -372,7 +372,8 @@ function buildUniverseView(args) {
       label: workspace?.name ?? null,
       fingerprint: workspace ? args.fingerprintOf(workspace.id) : null,
       host: classifyProfileHost(workspace)
-    }
+    },
+    warnings: catalog.warnings ?? []
   };
 }
 
@@ -436,7 +437,11 @@ function read(options = {}) {
   return {
     ok: true,
     view: buildUniverseView({
-      catalog: { entries: options.entries ?? ENTRIES, takenIds: [] },
+      catalog: {
+        entries: options.entries ?? ENTRIES,
+        takenIds: [],
+        ...options.warnings ? { warnings: options.warnings } : {}
+      },
       weights: options.weights ?? { status: "ready", reading: READING, target: LOCAL },
       workspace,
       fingerprintOf: (id) => `fp-${id}`
@@ -447,6 +452,7 @@ var stubs = (answer) => ({
   requests: {
     "universe.read": typeof answer === "function" ? answer : () => answer,
     "universe.start": () => ({ ok: true }),
+    "universe.preflight": () => ({ status: "checked", findings: [] }),
     "universe.openEditor": () => ({ ok: true, opened: true })
   }
 });
@@ -491,6 +497,21 @@ var universe_panel_check_default = defineCheck({
     })
   ),
   empty: stubs(read({ entries: [] })),
+  "central-warnings": stubs(
+    read({
+      warnings: [
+        { code: "central_folder_writable_by_others", path: "/srv/team-profiles" },
+        { code: "central_profile_invalid", file: "broken.json" },
+        { code: "central_profile_duplicate_id", file: "team-copy.json", id: "team" }
+      ]
+    })
+  ),
+  "central-unreadable": stubs(
+    read({
+      entries: [],
+      warnings: [{ code: "central_folder_unreadable", path: "//share/team-profiles" }]
+    })
+  ),
   "runtime-down": stubs({ ok: false, error: { kind: "runtime_unavailable" } }),
   "method-missing": stubs({ ok: false, error: { kind: "refused", detail: "method_not_found" } })
 });

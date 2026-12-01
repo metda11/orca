@@ -47,6 +47,34 @@ function refused(code: ProfileStartRefusal): ProfileStartAnswer {
 }
 
 /**
+ * The workspace the map named, with the host it runs on; null when it is gone or is the floating
+ * workspace (no folder of its own to start a profile in). Shared with the preflight preview.
+ */
+export async function resolveMapWorkspace(
+  runtime: Pick<OrcaRuntimeService, 'resolveManagedTerminalWorkspaceTarget'>,
+  workspaceId: string
+) {
+  const selector = `id:${workspaceId}`
+  const target = await runtime
+    .resolveManagedTerminalWorkspaceTarget(selector, undefined, false)
+    .catch((error: unknown) => {
+      if (error instanceof Error && error.message === 'selector_not_found') {
+        return null
+      }
+      throw error
+    })
+  if (!target?.managedWorktree) {
+    return null
+  }
+  const { scope } = target
+  const hostId =
+    scope.folderWorkspace?.executionHostId ??
+    target.managedWorktree.hostId ??
+    (scope.connectionId ? `ssh:${encodeURIComponent(scope.connectionId)}` : null)
+  return { selector, scope, hostId }
+}
+
+/**
  * Starts Claude with a profile in a workspace the map named, the way an automation run does:
  * the same file materialization and preflight, then a terminal with the resolved profile. Every
  * refusal happens before anything is written, and no path starts Claude without the profile.
@@ -63,24 +91,11 @@ export async function startProfileFromMap(
   const catalog = await loadAgentProfileCatalog(store)
   const entry = catalog.entries.find((item) => item.profile.id === request.profileId) ?? null
 
-  const selector = `id:${request.workspaceId}`
-  const target = await runtime
-    .resolveManagedTerminalWorkspaceTarget(selector, undefined, false)
-    .catch((error: unknown) => {
-      if (error instanceof Error && error.message === 'selector_not_found') {
-        return null
-      }
-      throw error
-    })
-  // The floating workspace has no folder of its own to start a profile in.
-  if (!target?.managedWorktree) {
+  const workspace = await resolveMapWorkspace(runtime, request.workspaceId)
+  if (!workspace) {
     return refused('no_workspace')
   }
-  const { scope } = target
-  const hostId =
-    scope.folderWorkspace?.executionHostId ??
-    target.managedWorktree.hostId ??
-    (scope.connectionId ? `ssh:${encodeURIComponent(scope.connectionId)}` : null)
+  const { selector, scope, hostId } = workspace
   const decision = decideProfileStart({
     entry: entry ? { accountLinked: entry.profile.accountId !== undefined } : null,
     expectedDigest: request.expectedDigest,

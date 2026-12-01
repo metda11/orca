@@ -1,4 +1,5 @@
 import type {
+  AgentProfileCatalogWarning,
   AgentProfileOrigin,
   DefaultProfileState,
   ResetDefaultAgentProfileResult
@@ -33,6 +34,8 @@ export type AgentProfileEditorCatalog = {
   entries: AgentProfileEditorEntry[]
   /** Every id a new profile must avoid: catalog entries (central too) and hidden local ones. */
   takenIds: string[]
+  /** What went wrong reading the central folder (paths and file names, never contents). Absent from an older main. */
+  warnings?: AgentProfileCatalogWarning[]
 }
 
 /** The only fields the editor changes; every other profile field is carried over from the base profile. */

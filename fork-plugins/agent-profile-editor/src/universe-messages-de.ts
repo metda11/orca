@@ -104,6 +104,24 @@ export const UNIVERSE_DE: UniverseMessages = {
       failed: 'Der Start ist fehlgeschlagen.'
     }
   },
+  preflight: {
+    checking: 'Das Profil wird auf diesem Computer geprüft…',
+    blockedTitle: 'Start ist gesperrt',
+    blocked: 'Behebe das zuerst auf diesem Computer und prüfe dann erneut:',
+    recheck: 'Erneut prüfen',
+    warningsTitle: 'Startet mit Warnungen',
+    unavailable: 'Das Profil konnte nicht vorab geprüft werden. Der Start prüft es.'
+  },
+  central: {
+    title: 'Zentraler Profilordner',
+    unreadable: (path: string) =>
+      `Der Ordner kann nicht gelesen werden: ${path}. Seine Profile fehlen in der Karte.`,
+    writable: (path: string) =>
+      `Andere Benutzer können in ${path} schreiben und damit diese Profile ändern.`,
+    invalid: (file: string) => `${file} ist kein gültiges Profil und wird ausgelassen.`,
+    duplicate: (file: string, id: string) =>
+      `${file} wiederholt die Profil-ID "${id}" und wird ausgelassen.`
+  },
   loadFailed: {
     runtime_unavailable: 'Orca war nicht erreichbar. Läuft die App?',
     refused: 'Orca hat das Lesen der Profile abgelehnt.',

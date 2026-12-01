@@ -1,5 +1,5 @@
 import { defineMethod } from '../../core'
-import { PROFILE_START_METHOD } from './agent-profile-start-method'
+import { PROFILE_PREFLIGHT_METHOD, PROFILE_START_METHOD } from './agent-profile-start-method'
 import {
   ProfileEditorCatalogParams,
   ProfileEditorResetDefaultParams,
@@ -73,5 +73,6 @@ export const AGENT_PROFILE_EDITOR_METHODS = [
   PROFILE_EDITOR_SAVE_METHOD,
   PROFILE_EDITOR_RESET_DEFAULT_METHOD,
   PROFILE_EDITOR_TAKE_TARGET_METHOD,
-  PROFILE_START_METHOD
+  PROFILE_START_METHOD,
+  PROFILE_PREFLIGHT_METHOD
 ]
