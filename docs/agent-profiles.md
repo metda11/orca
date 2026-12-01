@@ -1,0 +1,278 @@
+# Agent-Profile in Orca (Fork)
+
+Ein **Agent-Profil** ist ein benanntes Loadout für einen Claude-Code-Start: welche Plugins und
+MCP-Server geladen werden, welches Modell, welche Rechte. Statt bei jedem Start die Settings-Datei
+anzupassen, wählst du beim Start ein Profil, siehst vorher, was es mitbringt und wie viel Kontext es
+kostet, und Orca prüft vor dem Start, ob es auf diesem Rechner überhaupt laufen kann.
+
+Diese Seite erklärt das Ganze aus Nutzersicht und zeigt, wie die Teile zusammenhängen. Details zu
+jeder Änderung stehen im [CHANGELOG](../CHANGELOG.md), Laden und Bauen des Plugins im
+[Plugin-README](../fork-plugins/agent-profile-editor/README.md), Fork-Regeln und Sync-Checkliste in
+der [CLAUDE.md](../CLAUDE.md).
+
+## Die Teile auf einen Blick
+
+| Teil                 | Wo                                                                | Wofür                                                                        |
+| -------------------- | ----------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| **Profil**           | Setting `agentProfiles`, zentraler Ordner, mitgelieferte Vorlagen | Das Loadout selbst                                                           |
+| **Start-Picker**     | Dialog beim Start von Claude im Terminal                          | Profil wählen, Steckbrief und Gewicht sehen, starten                         |
+| **Profil-Editor**    | Plugin-Panel rechts (Plugin „Agent Profiles“)                     | Lokale Profile anlegen, kopieren, bearbeiten                                 |
+| **Profil-Universum** | Zweites Panel desselben Plugins                                   | Flächenkarte: Rolle → Profil → Plugin, Fläche = Gewicht; Start aus der Karte |
+| **Sonnensystem**     | Drittes Panel desselben Plugins                                   | Dieselben Daten als Grafik: Rollen, Profile als Planeten, Plugins als Monde  |
+| **Automations**      | Automation-Editor, Feld „Agent profile“                           | Automatisierte Läufe mit Profil                                              |
+| **Profil-Chip**      | Kopfzeile des Terminal-Panes                                      | Zeigt, mit welchem Profil der Agent läuft                                    |
+| **Stats & Usage**    | Nutzungsstatistik                                                 | Soll (Profil) gegen Ist (tatsächlich genutzt) je Lauf                        |
+
+```mermaid
+flowchart LR
+  subgraph Quellen
+    L[Lokale Profile<br/>Setting agentProfiles]
+    Z[Zentraler Ordner<br/>agentProfileCentralDir, nur lesen]
+    D[Vorlagen<br/>orca-plan, orca-review]
+  end
+  K[Katalog<br/>Herkunft, schreibgeschützt, Zustand]
+  L --> K
+  Z --> K
+  D -->|einmal kopiert| L
+  K --> P[Start-Picker]
+  K --> E[Editor-Panel]
+  K --> U[Universum- und Sonnensystem-Panel]
+  K --> A[Automation]
+  E -->|speichert nur lokal| L
+  P --> PF{Preflight}
+  U --> PF
+  A --> PF
+  PF -->|ok| S[Claude-Start mit Profil-Argumenten<br/>Dateien unter userData/agent-profiles/id]
+  PF -->|Fehler| X[Start abgelehnt mit Befunden]
+  S --> R[runs.json → Profil-Chip, Stats & Usage]
+```
+
+## Was ein Profil enthält
+
+Ein Profil ist JSON. Jedes weggelassene Feld heißt „Claude-Standard beibehalten“.
+
+```json
+{
+  "id": "bc-review",
+  "name": "BC Review",
+  "group": "Review",
+  "description": "Reviewt AL-Code ohne Dateien zu ändern.",
+  "permissionsNote": "Edit und Write gesperrt; Shell-Befehle bleiben möglich.",
+  "enabledPlugins": ["example-plugin@example-marketplace"],
+  "mcpServers": { "docs": { "type": "http", "url": "https://example.invalid/mcp" } },
+  "model": "sonnet",
+  "permissionMode": "default",
+  "disallowedTools": ["Edit", "Write", "NotebookEdit"]
+}
+```
+
+| Feld                                                                               | Wirkung beim Start                                                                                                 |
+| ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `group`, `description`, `permissionsNote`                                          | Nur Anzeige (Rolle, „Wofür“, Rechte-Hinweis). Erreichen nie die Startargumente.                                    |
+| `enabledPlugins`                                                                   | Diese Plugins sind an, **alle anderen installierten aus** (Ausnahme: org-synchronisierte Plugins bleiben geladen). |
+| `pluginDirs`                                                                       | Zusätzliche Plugin-Ordner (`--plugin-dir`).                                                                        |
+| `mcpServers`                                                                       | Strikter MCP-Scope: nur diese Server laden.                                                                        |
+| `model`, `permissionMode`, `allowedTools`, `disallowedTools`, `appendSystemPrompt` | Werden zu den entsprechenden Claude-Flags. Ein im Menü explizit gewähltes Modell oder Rechte gewinnen trotzdem.    |
+| `accountId`                                                                        | Bindet an ein Claude-Konto. Solche Profile werden im Picker angezeigt, aber nicht gestartet, und nie bearbeitet.   |
+
+Die Profil-Dateien (`--settings`, `--mcp-config`) schreibt Orca direkt vor dem Start nach
+`<userData>/agent-profiles/<id>/`.
+
+### Drei Herkünfte
+
+- **Lokal**: in deinen Orca-Settings. Nur diese bearbeitet der Editor.
+- **Zentral**: ein Ordner mit `*.json`-Profilen (Setting `agentProfileCentralDir`), z. B. vom Team
+  geteilt. Orca liest ihn nur. Ein zentrales Profil gewinnt gegen ein lokales mit gleicher ID. Orca
+  warnt, wenn andere in den Ordner schreiben dürfen, und überspringt ungültige oder doppelte Dateien.
+- **Vorlage** (`orca-plan`: nur planen; `orca-review`: Review ohne Edit-Tools): wird einmal in die
+  lokalen Profile kopiert. Ändert sich die Vorlage, gilt eine unveränderte Kopie als `outdated`, eine
+  von Hand geänderte als `edited`. Im Editor setzt **Reset to template** sie zurück; eine geänderte
+  Kopie bleibt vorher als `<id>-edited` erhalten.
+
+## Gewicht: was ein Profil an Kontext kostet
+
+Jedes Plugin lädt ständig Text in den Kontext (Skill- und Agent-Beschreibungen, Befehle). Orca misst
+das im Hintergrund mit `claude plugin details` und zeigt es als **gemessen**. Für MCP-Server gibt die
+CLI keine Zahl her, daher **geschätzt** pauschal 3.000 Tokens je Server, immer getrennt ausgewiesen.
+
+- Die Anzeige wartet nie auf die Messung: Noch nicht gemessene Plugins stehen als „wird gemessen“
+  (`…`), die Oberfläche fragt alle 3 s nach, solange etwas aussteht.
+- Gilt für das Konto des Rechners. Bei SSH-, WSL- oder Paired-Workspaces werden nur die Plugins des
+  Kontos gewogen; die Oberfläche sagt das dazu.
+
+## Preflight: Prüfung vor jedem Start
+
+Vor jedem Profil-Start (Picker, Karte, Sonnensystem, Automation) prüft Orcas Hauptprozess das Profil gegen diesen
+Rechner, ohne Netzwerk:
+
+- Plugin installiert und Ordner vorhanden, `--plugin-dir` existiert
+- MCP-Server-Definition gültig, Startskript vorhanden, Credential-Variablen gesetzt (nur Name, Warnung)
+- Tool-Namen nur für Server im strikten Scope
+- Firmenrichtlinie `disableSideloadFlags` (managed-settings, unter Windows auch Registry)
+
+**Fehler sperren den Start** und werden angezeigt, Warnungen werden nur gelistet. Kein Startweg
+startet Claude stillschweigend ohne Profil: Was nicht geht, wird mit Grund abgelehnt.
+
+Abgelehnt werden immer: andere Agents als Claude, Chats, Remote-/WSL-/Web-Hosts, Prompts, die auf
+den Agent warten, Profile mit `accountId`, unbekannte IDs.
+
+## Start-Picker
+
+Startest du Claude im Terminal über das „+“-Menü der Tab-Leiste, die Zeilen im New-Tab-Menü oder
+das Split-Pane-Landing, kommt zuerst der Picker. Auch die **Schnellstarts** fragen: das Tastenkürzel
+für einen neuen Agent-Tab (auch im schwebenden Workspace und auf dem Split-Pane-Landing) und der
+Agent-Knopf des schwebenden Terminals, sofern Claude dort als Terminal startet und nicht als Chat.
+
+- **Links** eine schmale Liste: „Kein Profil“ (vorausgewählt), dann die Profile nach Rolle, je mit
+  Gewicht.
+- **Rechts** der Steckbrief: Wofür, was es mitbringt, was es ausschaltet, Gewicht (gemessen und
+  geschätzt), Rechte (erst die Fakten, dann „Profil sagt“), nicht installierte Plugins.
+- **Darunter** die Preflight-Befunde des gewählten Profils. Fehler sperren **Starten**.
+- **Enter** startet sofort mit „Kein Profil“, also wie früher.
+- **Edit profiles** öffnet das Editor-Panel mit dem im Picker markierten Profil (wenn das Plugin
+  geladen ist; ungespeicherte Änderungen im Editor werden vorher abgefragt).
+- Die Checkbox **Auch bei Tastenkürzel und schwebendem Knopf fragen** schaltet die Schnellstarts
+  zurück auf Direktstart ohne Profil. Die Wahl gilt je Rechner; die Menü-Starts fragen immer, dort
+  lässt sie sich wieder einschalten.
+
+Kein Picker erscheint bei Chats, anderen Agents, Remote/WSL/Web und Workspaces, die nicht auf diesem
+Rechner liegen. Nach dem Start zeigt die Pane-Kopfzeile den **Profil-Chip**.
+
+## Das Plugin „Agent Profiles“
+
+Editor, Universum und Sonnensystem sind **ein** Orca-Plugin mit drei Panels in der rechten
+Activity-Bar (Symbole für Universum „layers“, Sonnensystem „globe“), Quelle in
+[`fork-plugins/agent-profile-editor/`](../fork-plugins/agent-profile-editor/). Es braucht Orca
+1.4.248 oder neuer, die Desktop-App und diesen Fork (die Runtime-Methoden sind Fork-Code).
+
+### Einrichten
+
+1. Settings → Plugins → Plugins einschalten.
+2. Installieren: `orca plugin install ./fork-plugins/agent-profile-editor` (Schlüssel
+   `local.agent-profile-editor`), danach freigeben. Der Worker läuft mit den Rechten deines Kontos und
+   spricht Orcas lokale Runtime an wie die `orca`-CLI. Nach einem Update erneut installieren.
+3. Entwicklung: Settings → Plugins → Development folders, oder
+   `orca plugin dev load fork-plugins/agent-profile-editor --approve <fingerprint>`, und zwar aus dem
+   Haupt-Checkout auf `main`, nicht aus einem Worktree.
+
+### Wie es intern verbunden ist
+
+```mermaid
+flowchart LR
+  subgraph Plugin
+    UI1[Panel Editor]
+    UI2[Panel Universum]
+    UI3[Panel Sonnensystem]
+    W[Worker]
+  end
+  UI1 <-->|Nachrichten| W
+  UI2 <-->|Nachrichten| W
+  UI3 <-->|Nachrichten| W
+  W -->|orca-runtime.json + NDJSON-Socket| M[Orca Main]
+  M --> C[claudePlugins.profileEditorCatalog]
+  M --> SV[claudePlugins.profileEditorSave]
+  M --> RS[claudePlugins.profileEditorResetDefault]
+  M --> ST[claudePlugins.profileStart]
+  M --> PP[claudePlugins.profilePreflight]
+  M --> TT[claudePlugins.profileEditorTakeTarget]
+  M --> WT[claudePlugins.weights]
+```
+
+- Die Panels sehen von MCP-Configs nur die **Namen**; Configs mit Tokens verlassen den Hauptprozess
+  nie. Der Auth-Token der Runtime bleibt im Worker.
+- Das Panel bekommt nie die rohe Workspace-ID, nur einen Fingerabdruck. Beim Start prüft der Worker
+  neu und startet nur im noch fokussierten Workspace.
+- Ein Entwurf bleibt beim Schließen des Panels im Plugin-Speicher erhalten.
+- Sprung aus dem Picker: Orca merkt sich das markierte Profil eine Minute lang und gibt es dem Editor
+  einmal (`profileEditorTakeTarget`); ein schon offener Editor wird direkt angestoßen.
+
+### Profil-Editor
+
+- **Anlegen, kopieren, bearbeiten** lokaler Profile. Zentrale und Vorlagen-Profile sind
+  schreibgeschützt: Der Editor bietet eine Kopie an. Profile mit Claude-Konto werden nie geändert
+  (eine Kopie verliert die Bindung).
+- Bearbeitbar sind Name, Rolle, Beschreibung, Rechte-Hinweis, Plugin-Liste und MCP-Scope. Modell,
+  Rechte, Tools und System-Prompt bleiben, wie sie sind.
+- **Schalterliste**: Neben jedem Plugin- und MCP-Schalter steht das Gewicht, das er hinzufügt. Die
+  **Gesamtleiste** oben wandert bei jedem Schalter sofort mit (ohne Anfrage an Orca).
+- **Tipp**: „In den letzten N Läufen nie benutzt“ erscheint je Plugin, wenn mindestens 3 Läufe des
+  Profils (oder des Profils, von dem es kopiert ist) vorliegen. Slash-Commands und Hooks hinterlassen
+  keine Spur, daher ist das ein Hinweis, kein Beweis.
+- Gespeichert wird immer nur das eine lokale Profil. Wurde es inzwischen anderswo geändert oder
+  gelöscht, merkt der Editor das (`draftBaseState`) und überschreibt nichts.
+
+### Profil-Universum
+
+Eine Flächenkarte deiner Profile: Rolle, darin Profile, darin die Plugins jedes Profils. **Fläche =
+Kontextgewicht.**
+
+- Ein Plugin, das zwei oder mehr Profile laden, ist eingefärbt und mit `shared ×N` beschriftet;
+  org-synchronisierte Plugins stecken in jedem Profil und heißen `synced`.
+- MCP-Server erscheinen im Warnton als „MCP estimated“; noch messende Plugins als schmale Kachel `…`,
+  fehlgeschlagene als `?`.
+- Die Reihenfolge ist die des Katalogs, nie das Gewicht: Nichts springt unter dem Mauszeiger, wenn
+  eine Zahl eintrifft. Flächen sind ganze Prozent; die genauen Zahlen stehen in der Karte und in der
+  Tabelle darunter (auch der Weg per Tastatur und bei schmaler Sidebar).
+- **Klick auf ein Profil** öffnet den Steckbrief mit **Start in <Workspace>** (gleiche Dateien und
+  gleicher Preflight wie bei einer Automation) und **Open in editor** (bei zentralen und
+  Vorlagen-Profilen **View in editor**; ungespeicherte Änderungen im Editor werden vorher abgefragt).
+- Beim Öffnen des Steckbriefs läuft der **Preflight vorab** (`profilePreflight`, schreibt und startet
+  nichts). Solange er läuft oder einen Fehler findet, ist Start gesperrt; die Befunde stehen da, mit
+  **Check again**. Warnungen lassen Start offen. Kann die Prüfung nicht laufen, bleibt Start offen und
+  der Start prüft selbst.
+- Start ist außerdem gesperrt, mit Grund, wenn kein Workspace offen ist, er remote oder in WSL liegt,
+  das Profil an ein Konto gebunden ist oder sich seit dem Zeichnen der Karte geändert hat (dann lädt
+  die Karte neu).
+- Probleme mit dem **zentralen Ordner** (unlesbar, von anderen schreibbar, ungültige Datei, doppelte
+  ID) stehen als Warnung über der Karte und im Steckbrief eines zentralen Profils.
+
+### Sonnensystem
+
+Dieselben Daten wie die Flächenkarte, als Grafik: die Sonne ist dein Konto, Rollen sind farbige
+Sektoren, Profile Planeten, die Plugins eines Profils seine Monde (MCP-Server als ein bernsteinfarbener
+Mond, geschätzt). **Fläche von Planet und Mond = Kontextgewicht.**
+
+- Geteilte Plugins haben einen Ring, org-synchronisierte sind grau, messende oder ungemessene
+  gestrichelt.
+- Positionen folgen der Katalogreihenfolge und der Profilzahl, nie dem Gewicht: nichts verschiebt
+  sich, wenn eine Messung eintrifft.
+- Bis 8 Profile stehen auf einem Ring mit Namen, mehr auf zwei Ringen; dann nennt die Sonne den
+  Planeten unter Zeiger oder Fokus. Höchstens 12 Monde je Planet (der Steckbrief listet alle Plugins).
+- Ein Planet (Klick, oder Tab und Enter) öffnet denselben Steckbrief wie die Karte, mit Start und
+  **Open in editor**. Eine Liste der Profile nach Rolle darunter ist der Weg für schmale Sidebar und
+  Screenreader.
+- Technisch ein HTML-Panel (isolierter Frame mit freiem SVG) statt eines Components-Panels; nur in
+  der Desktop-App.
+
+## Automations mit Profil
+
+Im Automation-Editor wählt das Feld **Agent profile** (unter dem Agent) ein Profil oder keins; es
+zeigt dasselbe Gewicht wie der Picker. CLI: `orca automations create|edit --agent-profile <id>`
+(`--agent-profile=` entfernt es). Jeder Lauf schreibt die Profil-Dateien und startet mit den
+Profil-Argumenten; kann das Ziel das Profil nicht tragen oder scheitert der Preflight, schlägt der
+Lauf mit Grund fehl, statt ohne Profil zu starten. Angeboten nur für Claude-Terminal-Läufe ohne Bot
+und ohne Session-Wiederverwendung.
+
+## Soll gegen Ist: Stats & Usage
+
+Jeder Profil-Start landet in `<userData>/agent-profiles/runs.json` mit dem, was das Profil laden
+sollte. Der erste Hook-Event des Panes ordnet den Lauf der Claude-Session zu. In **Stats & Usage**
+steht je Lauf Soll gegen Ist: geladene und tatsächlich benutzte Plugins, MCP-Server, Tools, Skills und
+Subagents, und was angeboten, aber nie benutzt wurde. Je Profil: Anzahl Läufe und Median-Tokens.
+Daraus speist sich auch der Nie-benutzt-Tipp im Editor.
+
+## Grenzen (Stand dieser Seite)
+
+- Das Plugin sitzt in der **rechten** Activity-Bar: Ein Plugin kann keinen Eintrag in der linken
+  Sidebar beitragen.
+- Das Sonnensystem ist bisher nur gegen eine nachgebaute Orca-Schnittstelle im Browser geprüft, noch
+  nicht in einer laufenden Orca-App.
+- MCP im Editor: schaltbar sind Plugins, der strikte Scope und die eigenen Server des Profils.
+  Workspace- und Plugin-Server stehen nur als Name da; neue Server-Configs lassen sich nicht anlegen.
+- Texte folgen Orcas UI-Sprache (Deutsch für `de`, sonst Englisch). Englisch bleiben die Panel-Titel
+  in der Activity-Bar, die Preflight-Befunde, das Suffix „ (copy)“ und die eigenen Texte des
+  Sonnensystems.
+- Der Start aus der Karte läuft über einen anderen Weg als der Picker; die Vereinheitlichung ist
+  offen.
+
+Offene Weiterentwicklung steht in den Issues von metda11/orca, nicht hier.
