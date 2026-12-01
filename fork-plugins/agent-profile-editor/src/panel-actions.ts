@@ -165,7 +165,7 @@ export function weightsArePending(): boolean {
 }
 
 /**
- * Shows the profile the universe panel asked for, handed out once by the worker. Unsaved changes
+ * Shows the profile the universe panel or Orca's start picker asked for, handed out once by the worker. Unsaved changes
  * are asked about first, like any switch; a profile the catalog does not know after a reload is dropped.
  */
 export async function applyEditorTarget(): Promise<void> {
