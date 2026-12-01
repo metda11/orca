@@ -1,0 +1,1 @@
+Belege zu #82. Host-Renderer (PluginDeclarativeView) per pnpm fixtures:shot, Breite 320 und 480 px, hell/dunkel. Oben der alte Baum (KeyValue), unten der neue (WeightLine). Baeume von Hand nachgebaut in Issue82Weight.fixture.tsx, nicht aus dem Plugin-Bundle gerendert; orca plugin shot --scenario lief nicht, weil das Orca-Fenster sichtbar war.
