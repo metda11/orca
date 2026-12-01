@@ -6,6 +6,8 @@ import { getAgentCatalog } from '@/lib/agent-catalog/agent-catalog'
 import { AgentIcon } from '@/components/agent/icons/AgentIcon'
 import { focusTerminalTabSurface } from '@/components/terminal-pane/input/focus/focus-terminal-tab-surface'
 import { launchAgentInNewTabWithOutcome } from '@/lib/agent-session/launch/new-tab/launch-agent-in-new-tab'
+import { startAgentWithProfileChoice } from '@/components/agent-profile/profile-quick-start'
+import { pickedProfileLaunchArgs } from '@/components/agent-profile/profile-start-scope'
 
 import { createNonSecureContextUuid } from '../../../../shared/identifiers/non-secure-context-uuid'
 import { useAppStore } from '@/store/index'
@@ -63,24 +65,33 @@ export function FloatingTerminalWindowControls({
     if (!defaultAgent) {
       return
     }
-    const result = launchAgentInNewTabWithOutcome({
-      requestId: createNonSecureContextUuid(),
+    startAgentWithProfileChoice({
       agent: defaultAgent,
       worktreeId: FLOATING_TERMINAL_WORKTREE_ID,
-      launchSource: 'shortcut',
-      // Do not change global activeTabId or dismiss the main editor; select within the floating group below.
-      activate: false
+      focusesItself: true,
+      launch: () => {
+        const result = launchAgentInNewTabWithOutcome({
+          requestId: createNonSecureContextUuid(),
+          agent: defaultAgent,
+          worktreeId: FLOATING_TERMINAL_WORKTREE_ID,
+          launchSource: 'shortcut',
+          // Do not change global activeTabId or dismiss the main editor; select within the floating group below.
+          activate: false,
+          ...pickedProfileLaunchArgs()
+        })
+        if (!result || 'refused' in result) {
+          return false
+        }
+        if (result.surface.kind !== 'local-terminal') {
+          return true
+        }
+        // Update both selection models; the unified group drives the visible tab, while the other call updates the legacy map.
+        setActiveTabForWorktree(FLOATING_TERMINAL_WORKTREE_ID, result.surface.tabId)
+        activateTab(result.surface.tabId)
+        focusTerminalTabSurface(result.surface.tabId)
+        return true
+      }
     })
-    if (!result || 'refused' in result) {
-      return
-    }
-    if (result.surface.kind !== 'local-terminal') {
-      return
-    }
-    // Update both selection models; the unified group drives the visible tab, while the other call updates the legacy map.
-    setActiveTabForWorktree(FLOATING_TERMINAL_WORKTREE_ID, result.surface.tabId)
-    activateTab(result.surface.tabId)
-    focusTerminalTabSurface(result.surface.tabId)
   }, [activateTab, defaultAgent, setActiveTabForWorktree])
 
   return (

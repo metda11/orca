@@ -1,5 +1,10 @@
 import { toast } from 'sonner'
 import { launchAgentInNewTabWithOutcome } from '@/lib/agent-session/launch/new-tab/launch-agent-in-new-tab'
+import {
+  agentLaunchStarted,
+  startAgentWithProfileChoice
+} from '@/components/agent-profile/profile-quick-start'
+import { pickedProfileLaunchArgs } from '@/components/agent-profile/profile-start-scope'
 
 import { createNonSecureContextUuid } from '../../../../../shared/identifiers/non-secure-context-uuid'
 import { translate } from '@/i18n/i18n'
@@ -18,13 +23,21 @@ function launchAgentTab(
   agent: TuiAgent,
   { groupId, focusIntent }: AgentTabLaunchContext
 ): void {
-  launchAgentInNewTabWithOutcome({
-    requestId: createNonSecureContextUuid(),
-    focusIntent,
+  startAgentWithProfileChoice({
     agent,
     worktreeId,
-    groupId,
-    launchSource: 'shortcut'
+    launch: () =>
+      agentLaunchStarted(
+        launchAgentInNewTabWithOutcome({
+          requestId: createNonSecureContextUuid(),
+          focusIntent,
+          agent,
+          worktreeId,
+          groupId,
+          launchSource: 'shortcut',
+          ...pickedProfileLaunchArgs()
+        })
+      )
   })
 }
 

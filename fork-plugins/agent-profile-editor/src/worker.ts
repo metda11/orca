@@ -34,6 +34,7 @@ const SAVE_TIMEOUT_MS = 15_000
 const WEIGHTS_TIMEOUT_MS = 30_000
 const USAGE_TIMEOUT_MS = 60_000
 const PLUGIN_LIST_TIMEOUT_MS = 15_000
+const TAKE_TARGET_TIMEOUT_MS = 5_000
 
 type WorkspaceRow = { id: string; name: string; path: string; hostId: string | null }
 
@@ -231,7 +232,15 @@ export default function activate(orca: OrcaWorkerApi): void {
     callRuntime,
     failureOf: failureFromRuntimeError,
     openEditorPanel,
-    announceEditorTarget: (profileId) => orca.panels.post('editor.focusProfile', { profileId })
+    announceEditorTarget: (profileId) => orca.panels.post('editor.focusProfile', { profileId }),
+    takeHostEditorTarget: async () => {
+      const taken = await callRuntime<{ profileId?: unknown }>(
+        'claudePlugins.profileEditorTakeTarget',
+        {},
+        TAKE_TARGET_TIMEOUT_MS
+      )
+      return typeof taken?.profileId === 'string' ? taken.profileId : null
+    }
   })
   orca.panels.handle('universe.read', () => universe.read())
   orca.panels.handle('universe.start', (request) => universe.start(request))

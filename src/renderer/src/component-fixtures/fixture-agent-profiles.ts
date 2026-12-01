@@ -88,6 +88,7 @@ export function stubAgentProfileApis(apis: FixtureProfileApis = {}): void {
   Reflect.set(window.api, 'app', {
     ...(typeof app === 'object' ? app : {}),
     getAgentProfileRoot: async () => '/userdata',
+    offerProfileEditorTarget: async () => true,
     getAgentProfileCatalog: () =>
       apis.catalog === 'fail'
         ? Promise.reject(new Error('catalog'))

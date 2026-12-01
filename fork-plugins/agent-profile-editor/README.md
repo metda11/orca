@@ -88,7 +88,10 @@ matches.
 3. For users: `orca plugin install ./fork-plugins/agent-profile-editor` (key `local.agent-profile-editor`).
    Install again after an update.
 
-The start picker's "Edit profiles" button opens the editor panel once the plugin is loaded. The universe
+The start picker's "Edit profiles" button opens the editor panel once the plugin is loaded and selects the
+profile marked in the picker (unsaved changes are asked about first). Orca keeps that choice for one minute
+and hands it to the editor once (`claudePlugins.profileEditorTakeTarget`); an editor that is already open
+is told to look. The universe
 panel is in the same plugin: open it from the right activity bar (icon "layers").
 
 ## Rebuild

@@ -14,6 +14,7 @@ import { saveLocalAgentProfile } from '../../../../claude/agent-profile/agent-pr
 import { resetDefaultAgentProfile } from '../../../../claude/agent-profile/agent-profile-catalog-service'
 import type { AgentProfileResetDefaultResult } from '../../../../../shared/agent-profile/editor/agent-profile-editor-types'
 import { agentProfileSettingsStoreOf } from '../../../../claude/agent-profile/agent-profile-runtime-store'
+import { profileEditorTarget } from '../../../../claude/agent-profile/profile-editor-target'
 
 export const PROFILE_EDITOR_CATALOG_METHOD = defineMethod({
   name: 'claudePlugins.profileEditorCatalog',
@@ -58,11 +59,20 @@ export const PROFILE_EDITOR_RESET_DEFAULT_METHOD = defineMethod({
   }
 })
 
+/** The profile the start picker asked the editor to show, handed out once (null when none waits). */
+export const PROFILE_EDITOR_TAKE_TARGET_METHOD = defineMethod({
+  name: 'claudePlugins.profileEditorTakeTarget',
+  permission: 'workspace',
+  params: ProfileEditorCatalogParams,
+  handler: async (): Promise<{ profileId: string | null }> => profileEditorTarget.take()
+})
+
 // The `claudePlugins.` prefix is already a registered lazy group, which keeps these off upstream registries.
 export const AGENT_PROFILE_EDITOR_METHODS = [
   PROFILE_EDITOR_CATALOG_METHOD,
   PROFILE_EDITOR_SAVE_METHOD,
   PROFILE_EDITOR_RESET_DEFAULT_METHOD,
+  PROFILE_EDITOR_TAKE_TARGET_METHOD,
   PROFILE_START_METHOD,
   PROFILE_PREFLIGHT_METHOD
 ]
