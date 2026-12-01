@@ -136,7 +136,9 @@ Agent-Knopf des schwebenden Terminals, sofern Claude dort als Terminal startet u
   lässt sie sich wieder einschalten.
 
 Kein Picker erscheint bei Chats, anderen Agents, Remote/WSL/Web und Workspaces, die nicht auf diesem
-Rechner liegen. Nach dem Start zeigt die Pane-Kopfzeile den **Profil-Chip**.
+Rechner liegen. Nach dem Start zeigt die Pane-Kopfzeile den **Profil-Chip**. Ein Pane mit Chip
+hält die Kopfzeile frei (wie bei Pane-Titel und Bild-Chips): das Terminal beginnt eine Zeile tiefer,
+der Chip verdeckt keine Ausgabe, auch wenn die Tab-Gruppe nicht fokussiert ist.
 
 ## Das Plugin „Agent Profiles“
 
