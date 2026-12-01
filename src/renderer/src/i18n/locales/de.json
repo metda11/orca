@@ -30693,7 +30693,8 @@
       "originCentral": "Zentral",
       "originDefault": "Standard",
       "originLocal": "Lokal",
-      "notApplied": "Claude wurde ohne das gewählte Profil gestartet."
+      "notApplied": "Claude wurde ohne das gewählte Profil gestartet.",
+      "askOnQuickStart": "Auch bei Starts per Tastenkürzel und schwebendem Knopf fragen"
     },
     "card": {
       "purpose": "Wofür es gedacht ist",

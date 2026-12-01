@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest'
 import {
   agentProfileStartState,
   PREFLIGHT_WAIT_MS,
-  shouldOfferAgentProfilePicker
+  shouldOfferAgentProfilePicker,
+  shouldOfferQuickStartProfilePicker
 } from './agent-profile-start-rule'
 
 type Offer = Parameters<typeof shouldOfferAgentProfilePicker>[0]
@@ -36,6 +37,32 @@ describe('shouldOfferAgentProfilePicker', () => {
   ]
   it.each(refused)('starts as before for %s', (_name, patch) => {
     expect(shouldOfferAgentProfilePicker({ ...ok, ...patch })).toBe(false)
+  })
+})
+
+describe('shouldOfferQuickStartProfilePicker', () => {
+  type Quick = Parameters<typeof shouldOfferQuickStartProfilePicker>[0]
+  const quick: Quick = {
+    agent: 'claude',
+    prefersChat: false,
+    askOnQuickStart: true,
+    hostIsLocal: true,
+    profileRootSet: true
+  }
+
+  it('asks on a local Claude quick start that opens a terminal', () => {
+    expect(shouldOfferQuickStartProfilePicker(quick)).toBe(true)
+  })
+
+  const plain: [string, Partial<Quick>][] = [
+    ['another agent', { agent: 'codex' }],
+    ['a chat preference', { prefersChat: true }],
+    ['the opt-out', { askOnQuickStart: false }],
+    ['a remote, WSL or web host', { hostIsLocal: false }],
+    ['an unknown profile folder', { profileRootSet: false }]
+  ]
+  it.each(plain)('starts directly for %s', (_name, patch) => {
+    expect(shouldOfferQuickStartProfilePicker({ ...quick, ...patch })).toBe(false)
   })
 })
 
