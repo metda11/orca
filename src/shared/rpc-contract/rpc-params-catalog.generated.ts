@@ -352,6 +352,7 @@ import {
 import { BrowserOpenUrlParams, BrowserTabCreateParams } from './browser/browser-tab-create-params'
 import {
   ProfileEditorCatalogParams,
+  ProfileEditorResetDefaultParams,
   ProfileEditorSaveParams
 } from './claude-plugins/agent-profile-editor-params'
 import { ProfileStartParams } from './claude-plugins/agent-profile-start-params'
@@ -1584,6 +1585,7 @@ export const RPC_PARAMS_BY_METHOD = {
   'browser.zoom': PageZoom,
   'claudePlugins.inventory': ClaudePluginInventoryParams,
   'claudePlugins.profileEditorCatalog': ProfileEditorCatalogParams,
+  'claudePlugins.profileEditorResetDefault': ProfileEditorResetDefaultParams,
   'claudePlugins.profileEditorSave': ProfileEditorSaveParams,
   'claudePlugins.profileStart': ProfileStartParams,
   'claudePlugins.weights': ClaudePluginInventoryParams,

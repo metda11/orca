@@ -2,8 +2,10 @@ import { describe, expect, it } from 'vitest'
 import type { ClaudeAgentProfile } from '../../../../../shared/agent-profile/agent-profile-types'
 import {
   PROFILE_EDITOR_CATALOG_METHOD as catalogMethod,
+  PROFILE_EDITOR_RESET_DEFAULT_METHOD as resetMethod,
   PROFILE_EDITOR_SAVE_METHOD as saveMethod
 } from './agent-profile-editor-methods'
+import { DEFAULT_AGENT_PROFILES } from '../../../../../shared/agent-profile/default-agent-profiles'
 
 const SECRET: ClaudeAgentProfile = {
   id: 'secret',
@@ -79,5 +81,33 @@ describe('profile editor RPC methods', () => {
       )
     ).toEqual({ ok: false, reason: 'unavailable' })
     await expect(catalogMethod.handler(catalogMethod.params.parse({}), ctx)).rejects.toThrow()
+  })
+
+  it('resets an edited default copy and keeps the edited version as <id>-edited', async () => {
+    const template = DEFAULT_AGENT_PROFILES[0]
+    const { ctx, settings } = fakeContext([{ ...template, name: 'Mine' }])
+    expect([resetMethod.name, resetMethod.permission]).toEqual([
+      'claudePlugins.profileEditorResetDefault',
+      'settings-write'
+    ])
+    expect(resetMethod.params.safeParse({ id: template.id, extra: 1 }).success).toBe(false)
+
+    const answer = await resetMethod.handler(resetMethod.params.parse({ id: template.id }), ctx)
+    expect(answer).toEqual({ ok: true, backupId: `${template.id}-edited` })
+    const ids = settings().agentProfiles.map((profile) => profile.id)
+    expect(ids).toEqual([template.id, `${template.id}-edited`])
+    expect(settings().agentProfiles[0].name).toBe(template.name)
+  })
+
+  it('refuses a reset for an id without a template, and without a writable store', async () => {
+    const { ctx } = fakeContext([])
+    expect(await resetMethod.handler(resetMethod.params.parse({ id: 'mine' }), ctx)).toEqual({
+      ok: false,
+      reason: 'unknown_default'
+    })
+    const readOnly = fakeContext(null)
+    expect(
+      await resetMethod.handler(resetMethod.params.parse({ id: 'orca-plan' }), readOnly.ctx)
+    ).toEqual({ ok: false, reason: 'unavailable' })
   })
 })

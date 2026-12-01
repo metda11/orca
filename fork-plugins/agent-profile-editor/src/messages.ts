@@ -2,6 +2,7 @@
 // picker, the texts are English only; a locale catalog can replace this file later.
 import type {
   AgentProfileCopyOnlyReason,
+  AgentProfileResetDefaultRefusal,
   AgentProfileSaveRefusal
 } from '../../../src/shared/agent-profile/editor/agent-profile-editor-types'
 import type { EditorFailure } from '../../../src/shared/agent-profile/editor/editor-failure'
@@ -30,6 +31,25 @@ export const M = {
     account: 'This profile is linked to a Claude account. Copying it drops the account link.'
   } satisfies Record<AgentProfileCopyOnlyReason, string>,
   readOnlyTitle: 'Read-only',
+  reset: {
+    outdatedTitle: 'Newer template available',
+    outdated:
+      'This default profile is an older copy of its template. Reset it to get the current one.',
+    editedTitle: 'Changed default profile',
+    edited: (backupId: string) =>
+      `This default profile differs from its template. A reset keeps your version as the local profile "${backupId}".`,
+    button: 'Reset to template',
+    resetting: 'Resetting…',
+    done: 'Reset to the current template.',
+    doneWithBackup: (backupId: string) =>
+      `Reset to the current template. Your version is kept as "${backupId}".`,
+    failureTitle: 'Not reset',
+    reasons: {
+      unknown_default: 'Orca has no template for this profile.',
+      shadowed_by_central: 'A central profile with this ID hides the default profile.',
+      unavailable: 'This Orca cannot store profiles.'
+    } satisfies Record<AgentProfileResetDefaultRefusal, string>
+  },
   fields: {
     id: 'ID',
     idHint: 'Letters, digits, dash and underscore, up to 64 characters.',

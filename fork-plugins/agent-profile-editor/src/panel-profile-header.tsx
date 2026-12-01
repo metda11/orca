@@ -25,7 +25,8 @@ import {
   saveAsCopy
 } from './panel-actions'
 import { backToClaudeDefault, setId, setName, setText } from './panel-draft-edits'
-import { draftNotice, loadState, pendingSwitch, type StoredDraft } from './panel-state'
+import { draftNotice, entryOf, loadState, pendingSwitch, type StoredDraft } from './panel-state'
+import { ResetDefault } from './panel-reset'
 
 const UNSAVED = '__draft__'
 
@@ -82,6 +83,7 @@ export function ProfileHeader(props: {
           </Stack>
         </Callout>
       ) : null}
+      {creating ? null : <ResetDefault entry={entryOf(entries, stored.baseId)} />}
     </Stack>
   )
 }

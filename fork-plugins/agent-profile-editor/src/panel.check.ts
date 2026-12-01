@@ -64,6 +64,20 @@ const ENTRIES: Record<string, AgentProfileEditorEntry> = {
     plugins: [],
     profile: { id: 'review', name: 'Review (no edits)' }
   }),
+  'review-old': entry('review-old', {
+    origin: 'default',
+    editability: { kind: 'copy-only', reason: 'default' },
+    defaultState: 'outdated',
+    plugins: [],
+    profile: { id: 'review-old', name: 'Review (older template)' }
+  }),
+  'review-mine': entry('review-mine', {
+    origin: 'default',
+    editability: { kind: 'copy-only', reason: 'default' },
+    defaultState: 'edited',
+    plugins: [],
+    profile: { id: 'review-mine', name: 'Review (changed)' }
+  }),
   team: entry('team', {
     origin: 'central',
     editability: { kind: 'copy-only', reason: 'central' },
@@ -170,6 +184,8 @@ export default defineCheck({
   }),
   central: stubs('team'),
   default: stubs('review'),
+  'default-outdated': stubs('review-old'),
+  'default-edited': stubs('review-mine'),
   account: stubs('linked'),
   conflict: { ...stubs('lean-dev'), persisted: { plugin: { draft: staleDraft() } } },
   'no-runs': stubs('lean-dev', { usage: usage([]) }),

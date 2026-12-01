@@ -3,6 +3,11 @@ import { lazyZodSchema } from '../../schema/lazy-zod-schema'
 
 export const ProfileEditorCatalogParams = lazyZodSchema(() => z.object({}).strict())
 
+// Only the id: the template and the backup rule live in main (resetDefaultAgentProfile).
+export const ProfileEditorResetDefaultParams = lazyZodSchema(() =>
+  z.object({ id: z.string().min(1).max(64) }).strict()
+)
+
 // The editor owns only these fields; anything else is refused, so it cannot reach other profile settings.
 export const ProfileEditorSaveParams = lazyZodSchema(() =>
   z
