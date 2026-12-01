@@ -61,6 +61,7 @@ export function createWebAppApi(): Partial<PreloadApi> {
       getAgentProfilePaneBindings: () => Promise.resolve({}),
       getAgentProfileCatalog: () => Promise.resolve({ entries: [], warnings: [] }),
       resetDefaultAgentProfile: () => Promise.resolve({ ok: false, reason: 'unknown_default' }),
+      offerProfileEditorTarget: () => Promise.resolve(false),
       getFloatingMarkdownDirectory: () => Promise.resolve(''),
       pickFloatingMarkdownDocument: () => Promise.resolve(null),
       pickFloatingWorkspaceDirectory: () => Promise.resolve(null),

@@ -98,6 +98,24 @@ export const UNIVERSE_EN = {
       failed: 'The start failed.'
     }
   },
+  preflight: {
+    checking: 'Checking the profile on this computer…',
+    blockedTitle: 'Start is blocked',
+    blocked: 'Fix these on this computer first, then check again:',
+    recheck: 'Check again',
+    warningsTitle: 'Starts with warnings',
+    unavailable: 'The profile could not be checked in advance. The start checks it.'
+  },
+  central: {
+    title: 'Central profile folder',
+    unreadable: (path: string) =>
+      `The folder cannot be read: ${path}. Its profiles are missing from the map.`,
+    writable: (path: string) =>
+      `Other users can write to ${path}, so they could change these profiles.`,
+    invalid: (file: string) => `${file} is not a valid profile and is left out.`,
+    duplicate: (file: string, id: string) =>
+      `${file} repeats the profile id "${id}" and is left out.`
+  },
   loadFailed: {
     runtime_unavailable: 'Orca could not be reached. Is the app running?',
     refused: 'Orca refused to read the profiles.',

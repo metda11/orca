@@ -16,9 +16,18 @@ import type {
 } from '../../../src/shared/agent-profile/universe/profile-universe'
 import { decideProfileStart } from '../../../src/shared/agent-profile/universe/profile-start-decision'
 import type { UniverseView } from '../../../src/shared/agent-profile/universe/universe-view'
-import { formatTokens, U } from './universe-messages'
-import { openInEditor, selectProfile, startProfile } from './universe-actions'
-import { editorHint, universeStart, type UniverseStart } from './universe-state'
+import type { AgentProfileCatalogWarning } from '../../../src/shared/agent-profile/agent-profile-catalog'
+import type { AgentProfilePreflightFinding } from '../../../src/shared/agent-profile/agent-profile-preflight'
+import { preflightVerdict } from '../../../src/shared/agent-profile/universe/profile-preflight-answer'
+import { centralWarningText, formatTokens, U } from './universe-messages'
+import { checkPreflight, openInEditor, selectProfile, startProfile } from './universe-actions'
+import {
+  editorHint,
+  universePreflight,
+  universeStart,
+  type UniversePreflight,
+  type UniverseStart
+} from './universe-state'
 
 function PluginLine(props: { plugin: UniversePlugin; locale: string }) {
   const { plugin } = props
@@ -50,6 +59,103 @@ function PluginLine(props: { plugin: UniversePlugin; locale: string }) {
   )
 }
 
+function FindingLines(props: { findings: readonly AgentProfilePreflightFinding[] }) {
+  return (
+    <Stack gap="xs">
+      {props.findings.map((finding) => (
+        <Text key={`${finding.code}:${finding.subject}`} size="xs">
+          {finding.message}
+        </Text>
+      ))}
+    </Stack>
+  )
+}
+
+/** The preflight before the press: errors close Start, warnings are shown and the start may go ahead. */
+function PreflightNote(props: { preflight: UniversePreflight; profileId: string }) {
+  const { preflight } = props
+  if (preflight.status === 'idle' || preflight.profileId !== props.profileId) {
+    return null
+  }
+  if (preflight.status === 'checking') {
+    return (
+      <Text size="xs" muted>
+        {U.preflight.checking}
+      </Text>
+    )
+  }
+  const { answer } = preflight
+  if (answer.status === 'unavailable') {
+    return (
+      <Text size="xs" muted>
+        {U.preflight.unavailable}
+      </Text>
+    )
+  }
+  if (answer.status !== 'checked') {
+    return null
+  }
+  const verdict = preflightVerdict(answer.findings)
+  return (
+    <Stack gap="xs">
+      {verdict.blocked ? (
+        <Callout tone="danger" title={U.preflight.blockedTitle}>
+          <Stack gap="xs">
+            <Text size="sm">{U.preflight.blocked}</Text>
+            <FindingLines findings={verdict.errors} />
+          </Stack>
+        </Callout>
+      ) : null}
+      {verdict.warnings.length > 0 ? (
+        <Callout tone="warning" title={U.preflight.warningsTitle}>
+          <FindingLines findings={verdict.warnings} />
+        </Callout>
+      ) : null}
+      {verdict.blocked ? (
+        <Button
+          variant="outline"
+          size="sm"
+          icon="refresh"
+          onPress={() => void checkPreflight(props.profileId)}
+        >
+          {U.preflight.recheck}
+        </Button>
+      ) : null}
+    </Stack>
+  )
+}
+
+/** Start stays closed while the check runs and when it found an error. */
+function preflightClosesStart(preflight: UniversePreflight, profileId: string): boolean {
+  if (preflight.status === 'idle' || preflight.profileId !== profileId) {
+    return false
+  }
+  if (preflight.status === 'checking') {
+    return true
+  }
+  return (
+    preflight.answer.status === 'checked' && preflightVerdict(preflight.answer.findings).blocked
+  )
+}
+
+/** Problems reading the central profile folder; shown on the map and on a central profile's card. */
+export function CentralWarnings(props: { warnings: readonly AgentProfileCatalogWarning[] }) {
+  if (props.warnings.length === 0) {
+    return null
+  }
+  return (
+    <Callout tone="warning" title={U.central.title}>
+      <Stack gap="xs">
+        {props.warnings.map((warning, index) => (
+          <Text key={`${warning.code}:${index}`} size="xs">
+            {centralWarningText(warning)}
+          </Text>
+        ))}
+      </Stack>
+    </Callout>
+  )
+}
+
 function StartResult(props: { start: UniverseStart; profileId: string }) {
   const { start } = props
   if (start.status === 'started' && start.profileId === props.profileId) {
@@ -73,11 +179,7 @@ function StartResult(props: { start: UniverseStart; profileId: string }) {
             <Text size="xs" muted>
               {U.start.findings}
             </Text>
-            {findings.map((finding) => (
-              <Text key={`${finding.code}:${finding.subject}`} size="xs">
-                {finding.message}
-              </Text>
-            ))}
+            <FindingLines findings={findings} />
           </Stack>
         ) : null}
       </Stack>
@@ -97,6 +199,7 @@ export function UniverseCard(props: {
 }) {
   const { view, profile, locale } = props
   const start = read(universeStart)
+  const preflight = read(universePreflight)
   const hint = read(editorHint)
   const decision = decideProfileStart({
     entry: { accountLinked: profile.accountLinked },
@@ -127,7 +230,11 @@ export function UniverseCard(props: {
 
       <Stack gap="xs">
         <Button
-          disabled={decision.kind === 'refuse' || start.status === 'starting'}
+          disabled={
+            decision.kind === 'refuse' ||
+            start.status === 'starting' ||
+            preflightClosesStart(preflight, profile.id)
+          }
           onPress={() => void startProfile(profile.id)}
         >
           {starting ? U.start.starting : U.start.button(view.workspace.label ?? '…')}
@@ -136,7 +243,9 @@ export function UniverseCard(props: {
           <Text size="xs" tone="warning">
             {U.start.refused[decision.code]}
           </Text>
-        ) : null}
+        ) : (
+          <PreflightNote preflight={preflight} profileId={profile.id} />
+        )}
         <StartResult start={start} profileId={profile.id} />
         <Button
           variant="outline"
@@ -152,6 +261,7 @@ export function UniverseCard(props: {
           </Text>
         ) : null}
       </Stack>
+      {profile.origin === 'central' ? <CentralWarnings warnings={view.warnings} /> : null}
       <Separator />
 
       <KeyValue

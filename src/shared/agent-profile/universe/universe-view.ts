@@ -1,3 +1,4 @@
+import type { AgentProfileCatalogWarning } from '../agent-profile-catalog'
 import type {
   AgentProfileEditorCatalog,
   ProfileWeightReading
@@ -30,6 +31,8 @@ export type UniverseView = {
   universe: ProfileUniverse
   weights: UniverseWeightsNote
   workspace: UniverseWorkspace
+  /** Problems reading the central profile folder; a profile missing from the map may be the reason. */
+  warnings: AgentProfileCatalogWarning[]
 }
 
 function weightsNote(weights: UniverseWeightsInput): UniverseWeightsNote {
@@ -59,6 +62,7 @@ export function buildUniverseView(args: {
       label: workspace?.name ?? null,
       fingerprint: workspace ? args.fingerprintOf(workspace.id) : null,
       host: classifyProfileHost(workspace)
-    }
+    },
+    warnings: catalog.warnings ?? []
   }
 }

@@ -2,10 +2,14 @@ import type { AgentProfileEditorCatalog } from '../../shared/agent-profile/edito
 import type { EditorFailure } from '../../shared/agent-profile/editor/editor-failure'
 import type {
   UniverseOpenEditorAnswer,
+  UniversePreflightAnswer,
+  UniversePreflightRequest,
   UniverseReadAnswer,
   UniverseStartAnswer,
   UniverseStartRequest
 } from '../../shared/agent-profile/universe/universe-answers'
+import type { AgentProfilePreflightFinding } from '../../shared/agent-profile/agent-profile-preflight'
+import type { ProfilePreflightAnswer } from '../../shared/agent-profile/universe/profile-preflight-answer'
 import type { ProfileStartAnswer } from '../../shared/agent-profile/universe/profile-start-answer'
 import {
   buildUniverseView,
@@ -13,6 +17,7 @@ import {
 } from '../../shared/agent-profile/universe/universe-view'
 
 const START_TIMEOUT_MS = 90_000
+const PREFLIGHT_TIMEOUT_MS = 30_000
 
 export type UniverseSnapshot =
   | {
@@ -35,6 +40,8 @@ export type UniverseRequestDeps = {
   openEditorPanel: () => Promise<boolean>
   /** Tells an already open editor panel to look at the waiting target. */
   announceEditorTarget: (profileId: string) => void
+  /** The target Orca keeps for the start picker's "Edit profiles", taken once; null when none waits. */
+  takeHostEditorTarget: () => Promise<string | null>
 }
 
 const isStartAnswer = (value: unknown): value is ProfileStartAnswer =>
@@ -42,6 +49,33 @@ const isStartAnswer = (value: unknown): value is ProfileStartAnswer =>
   value !== null &&
   'ok' in value &&
   (value.ok === true || (value.ok === false && 'code' in value && 'message' in value))
+
+const SKIP_REASONS: readonly string[] = ['no_workspace', 'unknown', 'host_unsupported']
+
+const isFinding = (value: unknown): value is AgentProfilePreflightFinding =>
+  typeof value === 'object' &&
+  value !== null &&
+  'code' in value &&
+  typeof value.code === 'string' &&
+  'severity' in value &&
+  (value.severity === 'error' || value.severity === 'warning') &&
+  'message' in value &&
+  typeof value.message === 'string' &&
+  'subject' in value &&
+  typeof value.subject === 'string'
+
+const isPreflightAnswer = (value: unknown): value is ProfilePreflightAnswer =>
+  typeof value === 'object' &&
+  value !== null &&
+  'status' in value &&
+  ((value.status === 'checked' &&
+    'findings' in value &&
+    Array.isArray(value.findings) &&
+    value.findings.every(isFinding)) ||
+    (value.status === 'skipped' &&
+      'reason' in value &&
+      typeof value.reason === 'string' &&
+      SKIP_REASONS.includes(value.reason)))
 
 /**
  * The map panel's requests. The panel never sees a workspace id: it gets a fingerprint, and a
@@ -121,6 +155,29 @@ export function createUniverseRequests(deps: UniverseRequestDeps) {
       }
     },
 
+    /** What the start would find wrong, before the press; same workspace check as the start. */
+    async preflight(request: UniversePreflightRequest): Promise<UniversePreflightAnswer> {
+      const workspaceId = await deps.focusedWorkspaceId()
+      if (workspaceId === null) {
+        return { status: 'skipped', reason: 'no_workspace' }
+      }
+      if (deps.fingerprintOf(workspaceId) !== request.fingerprint) {
+        return { status: 'skipped', reason: 'workspace_changed' }
+      }
+      try {
+        const answer = await deps.callRuntime(
+          'claudePlugins.profilePreflight',
+          { workspaceId, profileId: request.profileId },
+          PREFLIGHT_TIMEOUT_MS
+        )
+        return isPreflightAnswer(answer)
+          ? answer
+          : { status: 'unavailable', error: { kind: 'failed' } }
+      } catch (error) {
+        return { status: 'unavailable', error: deps.failureOf(error) }
+      }
+    },
+
     async openEditor(request: { profileId: string }): Promise<UniverseOpenEditorAnswer> {
       waitingEditorTarget = request.profileId
       const opened = await deps.openEditorPanel().catch(() => false)
@@ -128,11 +185,16 @@ export function createUniverseRequests(deps: UniverseRequestDeps) {
       return { ok: true, opened }
     },
 
-    /** The editor asks once when it opens or hears the announcement; a target is handed out once. */
-    takeEditorTarget(): { profileId: string | null } {
-      const profileId = waitingEditorTarget
+    /**
+     * The editor asks once when it opens or hears the announcement; a target is handed out once.
+     * Orca's waiting target (from the start picker) is always taken, so it cannot surface later;
+     * the map's own target wins when both wait.
+     */
+    async takeEditorTarget(): Promise<{ profileId: string | null }> {
+      const own = waitingEditorTarget
       waitingEditorTarget = null
-      return { profileId }
+      const host = await deps.takeHostEditorTarget().catch(() => null)
+      return { profileId: own ?? host }
     }
   }
 }

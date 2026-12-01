@@ -4,6 +4,8 @@ export type AgentProfileStartRequest = {
   worktreeId: string
   /** The workspace's folder, for the preflight and the plugin read; null when it has none. */
   cwd: string | null
+  /** The launch focuses its own terminal (the floating workspace's), so the picker leaves focus alone. */
+  focusesItself?: true
   /** Starts the agent with the chosen profile (null: none). False means the start did not happen. */
   start: (profileId: string | null) => boolean | Promise<boolean>
 }

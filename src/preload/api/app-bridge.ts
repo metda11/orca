@@ -121,6 +121,8 @@ export const appApi = {
     ipcRenderer.invoke('app:getAgentProfilePaneBindings'),
   resetDefaultAgentProfile: (id: string): Promise<ResetDefaultAgentProfileResult> =>
     ipcRenderer.invoke('app:resetDefaultAgentProfile', id),
+  offerProfileEditorTarget: (profileId: string): Promise<boolean> =>
+    ipcRenderer.invoke('app:offerProfileEditorTarget', profileId),
   getFloatingMarkdownDirectory: (): Promise<string> =>
     ipcRenderer.invoke('app:getFloatingMarkdownDirectory'),
   pickFloatingMarkdownDocument: (): Promise<MarkdownDocument | null> =>

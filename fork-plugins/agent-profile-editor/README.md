@@ -44,8 +44,14 @@ warning tone and labelled "MCP estimated").
   **Start in <workspace>** opens a Claude terminal with the profile in the focused workspace, with the same
   file writing and preflight as an automation run. Start is closed, with the reason, when no workspace is
   open, the workspace is remote or in WSL, the profile is linked to a Claude account, or the profile changed
-  since the map was drawn (the map then reloads). A failed preflight lists its findings. There is no
-  preflight preview on the card.
+  since the map was drawn (the map then reloads). Opening the card runs the start's preflight in advance
+  (`claudePlugins.profilePreflight`, reads only): Start stays closed while it runs and when it finds an error
+  (the findings are listed, **Check again** asks anew); warnings are listed and Start stays open. When the
+  check cannot run (older Orca, runtime down) the card says so and Start stays open: the start checks again
+  and lists what it finds.
+- Problems reading the central profile folder (`agentProfileCentralDir`: folder unreadable, writable by other
+  users, an invalid file, a repeated profile id) show as a warning above the map and on a central profile's
+  card, with the path or file name; a profile missing from the map is often explained there.
 - **Open in editor** (**View in editor** for central and default profiles) shows the editor panel and selects
   the profile there; unsaved changes in the editor are asked about first.
 
@@ -108,7 +114,10 @@ organization, a dashed one still measuring or not measured.
 3. For users: `orca plugin install ./fork-plugins/agent-profile-editor` (key `local.agent-profile-editor`).
    Install again after an update.
 
-The start picker's "Edit profiles" button opens the editor panel once the plugin is loaded. The universe
+The start picker's "Edit profiles" button opens the editor panel once the plugin is loaded and selects the
+profile marked in the picker (unsaved changes are asked about first). Orca keeps that choice for one minute
+and hands it to the editor once (`claudePlugins.profileEditorTakeTarget`); an editor that is already open
+is told to look. The universe
 and solar-system panels are in the same plugin: open them from the right activity bar (icons "layers" and
 "globe").
 

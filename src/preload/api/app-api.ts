@@ -92,6 +92,8 @@ export type AppApi = {
   getAgentProfilePaneBindings: () => Promise<Record<string, ProfilePaneBinding>>
   /** Back to the bundled template; an edited copy is kept as a separate local profile. */
   resetDefaultAgentProfile: (id: string) => Promise<ResetDefaultAgentProfileResult>
+  /** Names the profile the Agent Profile Editor plugin shows next; false for an unsafe id. */
+  offerProfileEditorTarget: (profileId: string) => Promise<boolean>
   /** App-owned directory for auto-created Floating Workspace notes. */
   getFloatingMarkdownDirectory: () => Promise<string>
   /** Picks a Floating Workspace document and authorizes editor reads/writes. */

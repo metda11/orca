@@ -19,7 +19,7 @@ import {
 import { layoutUniverse } from '../../../src/shared/agent-profile/universe/profile-universe-layout'
 import type { UniverseView } from '../../../src/shared/agent-profile/universe/universe-view'
 import { M } from './messages'
-import { UniverseCard } from './universe-card'
+import { CentralWarnings, UniverseCard } from './universe-card'
 import { UniverseLegend, UniverseMap, UniverseTable } from './universe-map'
 import { U } from './universe-messages'
 import {
@@ -101,11 +101,17 @@ function Universe(props: { view: UniverseView }) {
     return <UniverseCard view={view} profile={profile} locale={locale} />
   }
   if (view.universe.roles.length === 0) {
-    return <EmptyState title={U.empty.title} description={U.empty.description} icon="layers" />
+    return (
+      <Stack gap="md">
+        <CentralWarnings warnings={view.warnings} />
+        <EmptyState title={U.empty.title} description={U.empty.description} icon="layers" />
+      </Stack>
+    )
   }
   return (
     <Stack gap="md">
       <Toolbar />
+      <CentralWarnings warnings={view.warnings} />
       <WeightsBanner view={view} />
       <UniverseMap
         layout={layoutUniverse(view.universe)}

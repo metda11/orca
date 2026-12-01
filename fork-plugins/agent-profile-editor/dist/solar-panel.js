@@ -696,6 +696,21 @@ var UNIVERSE_DE = {
       failed: "Der Start ist fehlgeschlagen."
     }
   },
+  preflight: {
+    checking: "Das Profil wird auf diesem Computer gepr\xFCft\u2026",
+    blockedTitle: "Start ist gesperrt",
+    blocked: "Behebe das zuerst auf diesem Computer und pr\xFCfe dann erneut:",
+    recheck: "Erneut pr\xFCfen",
+    warningsTitle: "Startet mit Warnungen",
+    unavailable: "Das Profil konnte nicht vorab gepr\xFCft werden. Der Start pr\xFCft es."
+  },
+  central: {
+    title: "Zentraler Profilordner",
+    unreadable: (path) => `Der Ordner kann nicht gelesen werden: ${path}. Seine Profile fehlen in der Karte.`,
+    writable: (path) => `Andere Benutzer k\xF6nnen in ${path} schreiben und damit diese Profile \xE4ndern.`,
+    invalid: (file) => `${file} ist kein g\xFCltiges Profil und wird ausgelassen.`,
+    duplicate: (file, id) => `${file} wiederholt die Profil-ID "${id}" und wird ausgelassen.`
+  },
   loadFailed: {
     runtime_unavailable: "Orca war nicht erreichbar. L\xE4uft die App?",
     refused: "Orca hat das Lesen der Profile abgelehnt.",
@@ -796,6 +811,21 @@ var UNIVERSE_EN = {
       failed: "The start failed."
     }
   },
+  preflight: {
+    checking: "Checking the profile on this computer\u2026",
+    blockedTitle: "Start is blocked",
+    blocked: "Fix these on this computer first, then check again:",
+    recheck: "Check again",
+    warningsTitle: "Starts with warnings",
+    unavailable: "The profile could not be checked in advance. The start checks it."
+  },
+  central: {
+    title: "Central profile folder",
+    unreadable: (path) => `The folder cannot be read: ${path}. Its profiles are missing from the map.`,
+    writable: (path) => `Other users can write to ${path}, so they could change these profiles.`,
+    invalid: (file) => `${file} is not a valid profile and is left out.`,
+    duplicate: (file, id) => `${file} repeats the profile id "${id}" and is left out.`
+  },
   loadFailed: {
     runtime_unavailable: "Orca could not be reached. Is the app running?",
     refused: "Orca refused to read the profiles.",
@@ -809,7 +839,10 @@ var UNIVERSE_EN = {
 var frameLocale = () => globalThis.orca?.locale ?? globalThis.navigator?.language;
 var formatTokens = (tokens, locale2) => new Intl.NumberFormat(locale2).format(Math.round(tokens));
 var M = localizedCatalog({ en: MESSAGES_EN, de: MESSAGES_DE }, frameLocale);
-var U = localizedCatalog({ en: UNIVERSE_EN, de: UNIVERSE_DE }, frameLocale);
+var U = localizedCatalog(
+  { en: UNIVERSE_EN, de: UNIVERSE_DE },
+  frameLocale
+);
 
 // fork-plugins/agent-profile-editor/src/solar-store.ts
 var READ_TIMEOUT_MS = 45e3;

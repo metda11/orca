@@ -15,6 +15,38 @@ import { translate } from '@/i18n/i18n'
 import { openAgentProfileStartPicker } from './profile-start-picker-request'
 import { withPickedAgentProfile } from './profile-start-scope'
 
+/**
+ * Opens the picker for a launch that builds its arguments synchronously and reads the choice with
+ * `pickedProfileLaunchArgs()`. "No profile" runs the launch unchanged; a picked profile that the launch
+ * did not take is reported, since Claude then started without it.
+ */
+export function askForProfileThenStart(
+  launch: () => boolean | Promise<boolean>,
+  target: { worktreeId: string; focusesItself?: true }
+): void {
+  const { worktreeId } = target
+  openAgentProfileStartPicker({
+    worktreeId,
+    cwd: useAppStore.getState().getKnownWorktreeById?.(worktreeId)?.path ?? null,
+    ...(target.focusesItself ? { focusesItself: true as const } : {}),
+    start: (profileId) => {
+      if (profileId === null) {
+        return launch()
+      }
+      const { result, consumed } = withPickedAgentProfile(profileId, launch)
+      if (result !== false && !consumed) {
+        toast.warning(
+          translate(
+            'agentProfile.startPicker.notApplied',
+            'Claude started without the chosen profile.'
+          )
+        )
+      }
+      return result
+    }
+  })
+}
+
 type MenuLaunch = (
   row: NewTabAgentMenuRow,
   draft?: AgentPickerDraft,
@@ -51,27 +83,7 @@ export function useProfileStartChoice(
       if (!offer) {
         return runLaunch(row, draft, pickerEntry)
       }
-      openAgentProfileStartPicker({
-        worktreeId,
-        cwd: store.getKnownWorktreeById?.(worktreeId)?.path ?? null,
-        start: (profileId) => {
-          if (profileId === null) {
-            return runLaunch(row, draft, pickerEntry)
-          }
-          const { result, consumed } = withPickedAgentProfile(profileId, () =>
-            runLaunch(row, draft, pickerEntry)
-          )
-          if (result !== false && !consumed) {
-            toast.warning(
-              translate(
-                'agentProfile.startPicker.notApplied',
-                'Claude started without the chosen profile.'
-              )
-            )
-          }
-          return result
-        }
-      })
+      askForProfileThenStart(() => runLaunch(row, draft, pickerEntry), { worktreeId })
       return true
     },
     [runLaunch, worktreeId, prompt, disabled]

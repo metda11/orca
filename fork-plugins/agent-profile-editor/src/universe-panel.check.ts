@@ -1,6 +1,7 @@
 // Scenarios for `orca plugin check` and `orca plugin shot --scenario`: the states the map has to
 // draw. Every request is stubbed, so nothing reaches a real runtime.
 import { defineCheck } from 'orca/testing'
+import type { AgentProfileCatalogWarning } from '../../../src/shared/agent-profile/agent-profile-catalog'
 import type {
   AgentProfileEditorEntry,
   ProfileWeightReading
@@ -85,6 +86,7 @@ function read(
     entries?: AgentProfileEditorEntry[]
     weights?: UniverseWeightsInput
     workspace?: { id: string; name: string; path: string; hostId: string | null } | null
+    warnings?: AgentProfileCatalogWarning[]
   } = {}
 ): UniverseReadAnswer {
   const workspace =
@@ -94,7 +96,11 @@ function read(
   return {
     ok: true,
     view: buildUniverseView({
-      catalog: { entries: options.entries ?? ENTRIES, takenIds: [] },
+      catalog: {
+        entries: options.entries ?? ENTRIES,
+        takenIds: [],
+        ...(options.warnings ? { warnings: options.warnings } : {})
+      },
       weights: options.weights ?? { status: 'ready', reading: READING, target: LOCAL },
       workspace,
       fingerprintOf: (id) => `fp-${id}`
@@ -106,6 +112,7 @@ const stubs = (answer: UniverseReadAnswer | (() => UniverseReadAnswer)) => ({
   requests: {
     'universe.read': typeof answer === 'function' ? answer : () => answer,
     'universe.start': () => ({ ok: true as const }),
+    'universe.preflight': () => ({ status: 'checked' as const, findings: [] }),
     'universe.openEditor': () => ({ ok: true as const, opened: true })
   }
 })
@@ -151,6 +158,21 @@ export default defineCheck({
     })
   ),
   empty: stubs(read({ entries: [] })),
+  'central-warnings': stubs(
+    read({
+      warnings: [
+        { code: 'central_folder_writable_by_others', path: '/srv/team-profiles' },
+        { code: 'central_profile_invalid', file: 'broken.json' },
+        { code: 'central_profile_duplicate_id', file: 'team-copy.json', id: 'team' }
+      ]
+    })
+  ),
+  'central-unreadable': stubs(
+    read({
+      entries: [],
+      warnings: [{ code: 'central_folder_unreadable', path: '//share/team-profiles' }]
+    })
+  ),
   'runtime-down': stubs({ ok: false, error: { kind: 'runtime_unavailable' } }),
   'method-missing': stubs({ ok: false, error: { kind: 'refused', detail: 'method_not_found' } })
 })

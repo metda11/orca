@@ -1,14 +1,25 @@
 import { plugin, read, set } from './orca-api'
 import { failureFromPanelRequestError } from '../../../src/shared/agent-profile/editor/editor-failure'
 import { createLatestGate } from '../../../src/shared/agent-profile/editor/latest-gate'
-import type { UniverseReadAnswer } from '../../../src/shared/agent-profile/universe/universe-answers'
+import type {
+  UniversePreflightAnswer,
+  UniverseReadAnswer
+} from '../../../src/shared/agent-profile/universe/universe-answers'
 import { createStartGuard } from '../../../src/shared/agent-profile/universe/start-guard'
-import { editorHint, selectedProfileId, universeLoad, universeStart } from './universe-state'
+import {
+  editorHint,
+  selectedProfileId,
+  universeLoad,
+  universePreflight,
+  universeStart
+} from './universe-state'
 
 const readGate = createLatestGate()
+const preflightGate = createLatestGate()
 const startGuard = createStartGuard()
 const READ_TIMEOUT_MS = 45_000
 const START_TIMEOUT_MS = 120_000
+const PREFLIGHT_TIMEOUT_MS = 45_000
 
 /** Reads the map. A reload that fails keeps the map on screen; only the first load shows the failure. */
 export async function refreshUniverse(): Promise<void> {
@@ -44,12 +55,50 @@ export function refreshUniverseUnlessBusy(): void {
   }
 }
 
+/**
+ * Asks main what a start of this profile would find wrong in the map's workspace. Only the newest
+ * answer counts, and only while the card still shows that profile.
+ */
+export async function checkPreflight(profileId: string): Promise<void> {
+  const state = read(universeLoad)
+  const fingerprint = state.status === 'ready' ? state.view.workspace.fingerprint : null
+  if (fingerprint === null) {
+    set(universePreflight, { status: 'idle' })
+    return
+  }
+  const isLatest = preflightGate.begin()
+  set(universePreflight, { status: 'checking', profileId })
+  let answer: UniversePreflightAnswer
+  try {
+    answer = await plugin.request(
+      'universe.preflight',
+      { profileId, fingerprint },
+      { timeoutMs: PREFLIGHT_TIMEOUT_MS }
+    )
+  } catch (error) {
+    answer = { status: 'unavailable', error: failureFromPanelRequestError(error) }
+  }
+  if (!isLatest()) {
+    return
+  }
+  isLatest.settle()
+  if (read(selectedProfileId) === profileId) {
+    set(universePreflight, { status: 'done', profileId, answer })
+  }
+}
+
 export function selectProfile(profileId: string | null): void {
   set(selectedProfileId, profileId)
   set(editorHint, null)
   // A start that is still running keeps its state, so the Start button stays disabled until it ends.
   if (read(universeStart).status !== 'starting') {
     set(universeStart, { status: 'idle' })
+  }
+  if (profileId === null) {
+    preflightGate.begin()
+    set(universePreflight, { status: 'idle' })
+  } else {
+    void checkPreflight(profileId)
   }
 }
 
@@ -116,6 +165,10 @@ export async function startProfile(profileId: string): Promise<void> {
     return
   }
   set(universeStart, { status: 'failed', profileId, answer })
+  // The machine changed since the card asked: ask again so Start closes until it is fixed.
+  if (answer.code === 'preflight_failed' && read(selectedProfileId) === profileId) {
+    void checkPreflight(profileId)
+  }
   // The map no longer matches what Orca has: draw it again from the truth.
   if (['stale', 'unknown', 'workspace_changed', 'no_workspace'].includes(answer.code)) {
     void refreshUniverse()

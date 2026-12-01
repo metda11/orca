@@ -26,6 +26,7 @@ function deps(overrides: Partial<UniverseRequestDeps> = {}): UniverseRequestDeps
     failureOf: () => ({ kind: 'failed' }),
     openEditorPanel: async () => true,
     announceEditorTarget: () => {},
+    takeHostEditorTarget: async () => null,
     ...overrides
   }
 }
@@ -123,14 +124,14 @@ describe('createUniverseRequests', () => {
   it('hands a waiting editor target out once, and announces it to an open editor', async () => {
     const announceEditorTarget = vi.fn()
     const requests = createUniverseRequests(deps({ announceEditorTarget }))
-    expect(requests.takeEditorTarget()).toEqual({ profileId: null })
+    await expect(requests.takeEditorTarget()).resolves.toEqual({ profileId: null })
     await expect(requests.openEditor({ profileId: 'p' })).resolves.toEqual({
       ok: true,
       opened: true
     })
     expect(announceEditorTarget).toHaveBeenCalledWith('p')
-    expect(requests.takeEditorTarget()).toEqual({ profileId: 'p' })
-    expect(requests.takeEditorTarget()).toEqual({ profileId: null })
+    await expect(requests.takeEditorTarget()).resolves.toEqual({ profileId: 'p' })
+    await expect(requests.takeEditorTarget()).resolves.toEqual({ profileId: null })
   })
 
   it('still leaves the target waiting when the editor panel cannot be shown', async () => {
@@ -145,6 +146,121 @@ describe('createUniverseRequests', () => {
       ok: true,
       opened: false
     })
-    expect(requests.takeEditorTarget()).toEqual({ profileId: 'p' })
+    await expect(requests.takeEditorTarget()).resolves.toEqual({ profileId: 'p' })
+  })
+
+  it('hands out the start picker target Orca keeps when the map has none', async () => {
+    const takeHostEditorTarget = vi.fn(async () => 'picked')
+    const requests = createUniverseRequests(deps({ takeHostEditorTarget }))
+    await expect(requests.takeEditorTarget()).resolves.toEqual({ profileId: 'picked' })
+    expect(takeHostEditorTarget).toHaveBeenCalledTimes(1)
+  })
+
+  it('prefers the map target but still drains the host one, so it cannot surface later', async () => {
+    const takeHostEditorTarget = vi.fn(async () => 'picked')
+    const requests = createUniverseRequests(deps({ takeHostEditorTarget }))
+    await requests.openEditor({ profileId: 'from-map' })
+    await expect(requests.takeEditorTarget()).resolves.toEqual({ profileId: 'from-map' })
+    expect(takeHostEditorTarget).toHaveBeenCalledTimes(1)
+  })
+
+  it('answers no target when Orca cannot be asked', async () => {
+    const requests = createUniverseRequests(
+      deps({
+        takeHostEditorTarget: async () => {
+          throw new Error('runtime down')
+        }
+      })
+    )
+    await expect(requests.takeEditorTarget()).resolves.toEqual({ profileId: null })
+  })
+
+  it('passes the central folder warnings on to the map', async () => {
+    const warnings = [{ code: 'central_profile_invalid' as const, file: 'bad.json' }]
+    const requests = createUniverseRequests(
+      deps({
+        loadSnapshot: async () => {
+          const base = await deps().loadSnapshot()
+          return base.ok ? { ...base, catalog: { ...base.catalog, warnings } } : base
+        }
+      })
+    )
+    const answer = await requests.read()
+    expect(answer.ok && answer.view.warnings).toEqual(warnings)
+  })
+
+  it('shows no warnings when an older main sends none', async () => {
+    const answer = await createUniverseRequests(deps()).read()
+    expect(answer.ok && answer.view.warnings).toEqual([])
+  })
+})
+
+describe('createUniverseRequests preflight', () => {
+  const finding = {
+    code: 'plugin_missing',
+    severity: 'error',
+    message: 'Plugin a@m is not installed.',
+    subject: 'a@m'
+  }
+  const preflightRequest = (d: UniverseRequestDeps) => ({
+    profileId: 'p',
+    fingerprint: d.fingerprintOf(WORKSPACE_ID)
+  })
+
+  it('asks main with the focused workspace and passes the findings on', async () => {
+    const callRuntime = vi.fn().mockResolvedValue({ status: 'checked', findings: [finding] })
+    const d = deps({ callRuntime })
+    await expect(createUniverseRequests(d).preflight(preflightRequest(d))).resolves.toEqual({
+      status: 'checked',
+      findings: [finding]
+    })
+    expect(callRuntime).toHaveBeenCalledWith(
+      'claudePlugins.profilePreflight',
+      { workspaceId: WORKSPACE_ID, profileId: 'p' },
+      expect.any(Number)
+    )
+  })
+
+  it('does not ask main for another workspace than the map was drawn for', async () => {
+    const callRuntime = vi.fn()
+    const d = deps({ callRuntime })
+    const answer = await createUniverseRequests(d).preflight({ profileId: 'p', fingerprint: 'old' })
+    expect(answer).toEqual({ status: 'skipped', reason: 'workspace_changed' })
+    expect(callRuntime).not.toHaveBeenCalled()
+  })
+
+  it('skips without a focused workspace', async () => {
+    const d = deps({ focusedWorkspaceId: async () => null })
+    await expect(createUniverseRequests(d).preflight(preflightRequest(d))).resolves.toEqual({
+      status: 'skipped',
+      reason: 'no_workspace'
+    })
+  })
+
+  it('answers unavailable, never checked, when main fails or sends rubbish', async () => {
+    const failing = deps({
+      callRuntime: async () => {
+        throw new Error('method_not_found')
+      },
+      failureOf: () => ({ kind: 'refused', detail: 'method_not_found' })
+    })
+    await expect(
+      createUniverseRequests(failing).preflight(preflightRequest(failing))
+    ).resolves.toEqual({
+      status: 'unavailable',
+      error: { kind: 'refused', detail: 'method_not_found' }
+    })
+    for (const rubbish of [
+      { ok: true },
+      { status: 'checked' },
+      { status: 'checked', findings: [{ code: 'x' }] },
+      { status: 'skipped', reason: 'whatever' }
+    ]) {
+      const d = deps({ callRuntime: async () => rubbish })
+      await expect(createUniverseRequests(d).preflight(preflightRequest(d))).resolves.toEqual({
+        status: 'unavailable',
+        error: { kind: 'failed' }
+      })
+    }
   })
 })
