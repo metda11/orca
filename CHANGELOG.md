@@ -4,6 +4,10 @@ Fork-specific changes on top of stablyai/orca. Format: [Keep a Changelog](https:
 
 ## [Unreleased]
 
+### Fixed
+
+- Profile editor panel: the context-weight numbers (total, measured, estimated) stay on one line in a narrow sidebar. Before, at 320 px the KeyValue value column left them a few pixels, so `24,000` stood one digit per line; now the label wraps and the number keeps its width (`panel-weight.tsx`, `WeightLine`).
+
 ### Security
 
 - `app:preflightAgentProfile` answers only Orca's own UI renderer, like the other agent-profile IPC handlers; any other sender gets `Access denied: unauthorized sender`.

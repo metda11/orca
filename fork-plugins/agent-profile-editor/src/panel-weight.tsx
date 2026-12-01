@@ -1,4 +1,4 @@
-import { Callout, Heading, KeyValue, Progress, Row, Stack, Text } from './orca-api'
+import { Box, Callout, Heading, Progress, Stack, Text } from './orca-api'
 import type { ProfileWeightBar } from '../../../src/shared/agent-profile/editor/agent-profile-weight-bar'
 import { formatTokens, M } from './messages'
 import type { WeightsAnswer } from './protocol'
@@ -31,19 +31,12 @@ export function WeightSection(props: {
     <Stack gap="sm">
       <Heading level={2}>{M.weight.title}</Heading>
       <Progress label={M.weight.total} value={bar.percent} />
-      <Row justify="between" align="center">
-        <Text weight="semibold">{M.weight.total}</Text>
-        <Text weight="semibold">
-          {prefix}
-          {formatTokens(total, locale)}
-        </Text>
-      </Row>
-      <KeyValue
-        items={[
-          { label: M.weight.measured, value: `${prefix}${formatTokens(bar.measured, locale)}` },
-          { label: M.weight.estimated, value: formatTokens(bar.estimated, locale) }
-        ]}
+      <WeightLine label={M.weight.total} value={`${prefix}${formatTokens(total, locale)}`} strong />
+      <WeightLine
+        label={M.weight.measured}
+        value={`${prefix}${formatTokens(bar.measured, locale)}`}
       />
+      <WeightLine label={M.weight.estimated} value={formatTokens(bar.estimated, locale)} />
       {bar.atLeast ? (
         <Text size="xs" muted>
           {M.weight.measuring(measuring)}
@@ -70,5 +63,24 @@ export function WeightSection(props: {
         </Text>
       ) : null}
     </Stack>
+  )
+}
+
+// One weight line: the label wraps, the number never does. KeyValue's value column gave the
+// number almost no width in a 320 px sidebar, so it broke one digit per line (#82). The value
+// box does not shrink, so it keeps the width of the whole number.
+function WeightLine(props: { label: string; value: string; strong?: boolean }) {
+  const weight = props.strong ? 'semibold' : 'regular'
+  return (
+    <Box direction="row" justify="between" align="start" gap="sm">
+      <Box grow shrink>
+        <Text weight={weight} muted={!props.strong}>
+          {props.label}
+        </Text>
+      </Box>
+      <Box shrink={false}>
+        <Text weight={weight}>{props.value}</Text>
+      </Box>
+    </Box>
   )
 }
