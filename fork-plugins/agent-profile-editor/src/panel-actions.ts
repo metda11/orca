@@ -30,6 +30,7 @@ import {
   type StoredDraft
 } from './panel-state'
 import type { SnapshotAnswer } from './protocol'
+import { M } from './messages'
 
 const snapshotGate = createLatestGate()
 const weightsGate = createLatestGate()
@@ -66,7 +67,7 @@ function seedCopy(entry: AgentProfileEditorEntry): StoredDraft {
 }
 
 function seedNew(): StoredDraft {
-  const draft = newAgentProfileDraft('New profile', takenIds())
+  const draft = newAgentProfileDraft(M.newProfileName, takenIds())
   return {
     draft,
     initial: draft,
