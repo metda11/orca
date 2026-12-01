@@ -25,7 +25,12 @@ export const UNIVERSE_DE: UniverseMessages = {
   unknownWeight: 'Gewicht unbekannt',
   mapLabel: 'Profilkarte: Fläche ist Kontextgewicht',
   tableLabel: 'Profile',
-  columns: { profile: 'Profil', role: 'Rolle', weight: 'Gewicht', plugins: 'Plugins' },
+  columns: {
+    profile: 'Profil',
+    role: 'Rolle',
+    weight: 'Gewicht',
+    plugins: 'Plugins'
+  },
   legend: {
     title: 'So liest du die Karte',
     area: 'Fläche ist Kontextgewicht: erst Rollen, dann Profile, dann Plugins.',
@@ -87,6 +92,7 @@ export const UNIVERSE_DE: UniverseMessages = {
     started: 'Gestartet. Das Claude-Terminal ist im Arbeitsbereich geöffnet.',
     failedTitle: 'Nicht gestartet',
     findings: 'Die Vorabprüfung hat gefunden:',
+    preflightFailed: 'Das Profil hat die Prüfung auf diesem Computer nicht bestanden.',
     refused: {
       no_workspace: 'Öffne einen Arbeitsbereich, um ein Profil darin zu starten.',
       unknown: 'Das Profil gibt es nicht mehr.',
@@ -111,6 +117,26 @@ export const UNIVERSE_DE: UniverseMessages = {
     recheck: 'Erneut prüfen',
     warningsTitle: 'Startet mit Warnungen',
     unavailable: 'Das Profil konnte nicht vorab geprüft werden. Der Start prüft es.'
+  },
+  finding: {
+    plugin_missing: (subject: string) => `Plugin ${subject} ist hier nicht installiert.`,
+    plugin_folder_missing: (subject: string) =>
+      `Plugin ${subject} ist installiert, aber sein Ordner fehlt auf der Festplatte.`,
+    plugin_dir_missing: (subject: string) => `Plugin-Ordner ${subject} existiert nicht.`,
+    mcp_server_invalid: (_subject: string, server: string) =>
+      `MCP-Server ${server} hat weder einen Befehl noch eine URL.`,
+    mcp_env_unset: (subject: string, server: string) =>
+      `MCP-Server ${server} liest die Variable ${subject}, die in Orcas Umgebung nicht gesetzt ist.`,
+    mcp_script_missing: (subject: string, server: string) =>
+      `MCP-Server ${server} startet ${subject}, aber die Datei existiert nicht.`,
+    mcp_tool_server_unknown: (subject: string, server: string) =>
+      `Tool ${subject} nennt MCP-Server ${server}, der nirgends definiert ist, wo dieser Start nachsieht.`,
+    mcp_tool_out_of_scope: (subject: string, server: string) =>
+      `Tool ${subject} nennt MCP-Server ${server}, den der strikte MCP-Umfang dieses Profils nicht lädt.`,
+    agent_unknown: (subject: string) =>
+      `--agent ${subject} nennt keinen Agenten, den dieser Start laden kann.`,
+    sideload_disabled: (_subject: string, _server: string, flags: string) =>
+      `Die verwalteten Einstellungen deiner Organisation (disableSideloadFlags) lassen Claude ${flags} verwerfen.`
   },
   central: {
     title: 'Zentraler Profilordner',
