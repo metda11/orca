@@ -1,5 +1,5 @@
 import { TerminalPaneRecentImages } from './TerminalRecentImages'
-import { TerminalPaneProfileChip } from './TerminalPaneProfileChip'
+import { TerminalPaneProfileScope } from './TerminalPaneProfileChip'
 import { useAppStore } from '@/store'
 import type { PaneTitleOverlayRect } from './pane-title-overlay-rects'
 import { ImeInput } from '@/lib/text-input/ime/ime-text-field'
@@ -113,12 +113,25 @@ export default function TerminalPaneHeaderOverlay({
 
   const renderPaneHeader = (
     pane: ManagedPane,
-    chips: React.JSX.Element | null
+    chips: React.JSX.Element | null,
+    profileChip: React.JSX.Element | null
   ): React.JSX.Element | null => {
     const title = paneTitles[pane.id]
     const isEditing = renamingPaneId === pane.id
     const overlayRect = paneTitleOverlayRects[pane.id]
     const isActivePane = activePaneId === pane.id
+    // Fork: the profile chip keeps its reserved row labelled while the header controls are hidden.
+    if (overlayRect && profileChip && !showAlwaysOnHeaders && !title && !isEditing) {
+      return (
+        <div
+          className="pane-title-bar"
+          data-chromeless=""
+          style={{ left: overlayRect.left, top: overlayRect.top, width: overlayRect.width }}
+        >
+          {profileChip}
+        </div>
+      )
+    }
     const isChromeless = showAlwaysOnHeaders && !title && !isEditing
     const showHeader = overlayRect && (showAlwaysOnHeaders || Boolean(title) || isEditing)
     const closeLabel = terminalPaneCloseLabel(paneCount, t)
@@ -206,7 +219,7 @@ export default function TerminalPaneHeaderOverlay({
                   }}
                 />
               )}
-              <TerminalPaneProfileChip paneKey={makePaneKey(tabId, pane.leafId)} />
+              {profileChip}
               {showAlwaysOnHeaders && !(isActivePane && canShowTerminal) && chips}
             </div>
             <div className="pane-title-actions flex shrink-0 items-center">
@@ -353,15 +366,22 @@ export default function TerminalPaneHeaderOverlay({
       }}
     >
       {panes.map((pane) => (
-        <TerminalPaneRecentImages
+        <TerminalPaneProfileScope
           key={makePaneKey(tabId, pane.leafId)}
-          pane={pane}
-          worktreeId={worktreeId}
-          worktreePath={cwd}
-          sourceTabId={tabId}
-          enabled={recentImagesEnabled && terminalContentVisible}
-          renderHeader={(chips) => renderPaneHeader(pane, chips)}
-        />
+          paneKey={makePaneKey(tabId, pane.leafId)}
+          container={pane.container}
+        >
+          {(profileChip) => (
+            <TerminalPaneRecentImages
+              pane={pane}
+              worktreeId={worktreeId}
+              worktreePath={cwd}
+              sourceTabId={tabId}
+              enabled={recentImagesEnabled && terminalContentVisible}
+              renderHeader={(chips) => renderPaneHeader(pane, chips, profileChip)}
+            />
+          )}
+        </TerminalPaneProfileScope>
       ))}
     </div>
   )

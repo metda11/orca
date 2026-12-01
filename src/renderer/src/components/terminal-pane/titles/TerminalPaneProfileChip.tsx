@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useLayoutEffect, useState } from 'react'
 import { UserCog } from 'lucide-react'
 import { useAppStore } from '@/store'
 import { useTranslate } from '@/i18n/use-translate'
@@ -8,6 +8,9 @@ import {
 } from '../../../../../shared/agent-profile/loadout/profile-pane-binding'
 
 const PRE_HOOK_RETRY_MS = [1500, 6000]
+
+/** Pane attribute that reserves the header row (terminal.css), so the chip never covers terminal row one. */
+export const PROFILE_CHIP_PANE_ATTRIBUTE = 'data-has-profile-chip'
 
 /** Profile each pane's agent was started with; main binds it at spawn, the pane only reads it. */
 function useProfilePaneBinding(paneKey: string, liveSessionId: string | undefined) {
@@ -40,30 +43,61 @@ function useProfilePaneBinding(paneKey: string, liveSessionId: string | undefine
   return binding
 }
 
+/** The chip itself; colours follow the terminal surface (pane-title tokens), not the app theme. */
 export function TerminalPaneProfileChip({
-  paneKey
+  profileId,
+  profileName
 }: {
-  paneKey: string
-}): React.JSX.Element | null {
+  profileId: string
+  profileName: string
+}): React.JSX.Element {
   const t = useTranslate()
-  const status = useAppStore((state) => state.agentStatusByPaneKey.get(paneKey))
-  const liveSessionId = status?.providerSession?.id
-  const binding = useProfilePaneBinding(paneKey, liveSessionId)
-  if (!shouldShowProfileChip(binding, liveSessionId)) {
-    return null
-  }
   const label = t('terminalPane.profileChip.label', 'Agent profile: {{value0}}', {
-    value0: binding.profileName
+    value0: profileName
   })
   return (
     <span
-      className="pointer-events-auto ml-1 flex min-w-0 shrink items-center gap-1 self-center truncate rounded-md border border-border/60 px-1.5 text-[11px] leading-4 text-muted-foreground"
+      className="pointer-events-auto ml-1 flex min-w-0 shrink items-center gap-1 self-center truncate rounded-md border bg-(--orca-pane-title-bg) px-1.5 text-[11px] leading-4 font-medium text-(--orca-pane-title-input-fg)"
+      style={{
+        borderColor: 'color-mix(in srgb, var(--orca-pane-title-input-fg) 40%, transparent)'
+      }}
       title={label}
       aria-label={label}
-      data-pane-profile-id={binding.profileId}
+      data-pane-profile-id={profileId}
     >
       <UserCog className="size-3 shrink-0" />
-      <span className="truncate">{binding.profileName}</span>
+      <span className="truncate">{profileName}</span>
     </span>
+  )
+}
+
+/**
+ * Resolves the pane's profile and hands its chip to the header. Mounted for every pane (not only
+ * while the header shows), so the reserved header row stays when the tab group loses focus.
+ */
+export function TerminalPaneProfileScope({
+  paneKey,
+  container,
+  children
+}: {
+  paneKey: string
+  container: HTMLElement
+  children: (profileChip: React.JSX.Element | null) => React.ReactNode
+}): React.ReactNode {
+  const status = useAppStore((state) => state.agentStatusByPaneKey.get(paneKey))
+  const liveSessionId = status?.providerSession?.id
+  const binding = useProfilePaneBinding(paneKey, liveSessionId)
+  const show = shouldShowProfileChip(binding, liveSessionId)
+  useLayoutEffect(() => {
+    if (!show) {
+      return
+    }
+    container.setAttribute(PROFILE_CHIP_PANE_ATTRIBUTE, '')
+    return () => container.removeAttribute(PROFILE_CHIP_PANE_ATTRIBUTE)
+  }, [container, show])
+  return children(
+    show ? (
+      <TerminalPaneProfileChip profileId={binding.profileId} profileName={binding.profileName} />
+    ) : null
   )
 }
