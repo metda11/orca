@@ -16,7 +16,7 @@ import {
   resetForWorkspaceChange,
   state
 } from './solar-store'
-import { U } from './universe-messages'
+import { U } from './solar-catalogs'
 
 const POLL_MS = 3000
 const root = document.getElementById('root') ?? document.body

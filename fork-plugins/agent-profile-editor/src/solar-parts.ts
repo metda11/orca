@@ -5,7 +5,6 @@ import type {
   UniverseRole
 } from '../../../src/shared/agent-profile/universe/profile-universe'
 import type { UniverseView } from '../../../src/shared/agent-profile/universe/universe-view'
-import { M } from './messages'
 import { S } from './solar-messages'
 import { button, el, roleClass } from './solar-dom'
 import { satelliteTitle } from './solar-draw'
@@ -18,7 +17,7 @@ import {
   state,
   weightText
 } from './solar-store'
-import { formatTokens, U } from './universe-messages'
+import { formatTokens, M, U } from './solar-catalogs'
 
 export function weightsNote(view: UniverseView): HTMLElement | null {
   const { weights } = view

@@ -10,7 +10,7 @@ import type { UniverseView } from '../../../src/shared/agent-profile/universe/un
 import { S } from './solar-messages'
 import { roleClass, shorten, svg } from './solar-dom'
 import { locale, profiles, render, select, state, weightText } from './solar-store'
-import { formatTokens, U } from './universe-messages'
+import { formatTokens, U } from './solar-catalogs'
 
 const LABEL_CHARS = 14
 

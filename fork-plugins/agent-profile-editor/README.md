@@ -21,7 +21,9 @@ with every switch, and a plugin your recent runs never called gets a tip.
 - The tip ("No skill, agent or MCP call detected in the last N runs") needs at least 3 recent runs of
   the profile (or the profile it was copied from) and usage tracking. Slash commands and hooks leave no
   trace, so it is a hint, not proof.
-- Panel texts are English only, like the start picker.
+- Panel texts follow Orca's UI language: German for `de` (`de-DE`, `de-AT`, `de-CH`), English otherwise
+  (`src/messages-en.ts`/`-de.ts`, `src/universe-messages-en.ts`/`-de.ts`). The panel titles in the right
+  activity bar come from the manifest and stay English.
 
 ## Profile universe
 

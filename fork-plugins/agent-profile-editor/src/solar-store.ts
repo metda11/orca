@@ -11,7 +11,7 @@ import type {
 import type { UniverseReadAnswer } from '../../../src/shared/agent-profile/universe/universe-answers'
 import { createStartGuard } from '../../../src/shared/agent-profile/universe/start-guard'
 import type { UniverseView } from '../../../src/shared/agent-profile/universe/universe-view'
-import { formatTokens, U } from './universe-messages'
+import { formatTokens, U } from './solar-catalogs'
 import type { UniverseLoad, UniverseStart } from './universe-state'
 
 const READ_TIMEOUT_MS = 45_000
