@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Profile solar system</title>
+    <style>
+      :root {
+        --fg: var(--orca-foreground, #1f2328);
+        --bg: var(--orca-sidebar, var(--orca-background, #ffffff));
+        --muted: var(--orca-muted-foreground, #6b7280);
+        --border: var(--orca-border, #d0d7de);
+        --primary: var(--orca-primary, #1f2328);
+        --primary-fg: var(--orca-primary-foreground, #ffffff);
+        --accent: var(--orca-accent, #eef0f3);
+        --ring: var(--orca-ring, #2563eb);
+        --warning: #b45309;
+        --danger: #b91c1c;
+        --success: #15803d;
+        --role-0: var(--orca-chart-1, #2563eb);
+        --role-1: var(--orca-chart-2, #0d9488);
+        --role-2: var(--orca-chart-3, #9333ea);
+        --role-3: var(--orca-chart-4, #db2777);
+        --role-4: var(--orca-chart-5, #65a30d);
+        color-scheme: light;
+      }
+      :root.dark {
+        --warning: #f59e0b;
+        --danger: #f87171;
+        --success: #4ade80;
+        color-scheme: dark;
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        padding: 12px;
+        background: var(--bg);
+        color: var(--fg);
+        font: 13px/1.4 system-ui, -apple-system, 'Segoe UI', sans-serif;
+      }
+      h1 { font-size: 14px; margin: 0; font-weight: 600; }
+      h2 { font-size: 14px; margin: 0; flex: 1; min-width: 0; overflow-wrap: anywhere; }
+      h3 { font-size: 12px; margin: 10px 0 4px; }
+      p { margin: 4px 0; }
+      .muted { color: var(--muted); }
+      .small { font-size: 12px; }
+      .warning-text { color: var(--warning); }
+      .toolbar, .card-head { display: flex; align-items: center; gap: 8px; justify-content: space-between; }
+      .note { border: 1px solid var(--border); border-radius: 6px; padding: 6px 8px; margin: 8px 0; }
+      .note.warning { border-color: var(--warning); }
+      .note.danger { border-color: var(--danger); }
+      .note.success { border-color: var(--success); }
+      button {
+        font: inherit;
+        color: var(--fg);
+        background: transparent;
+        border: 1px solid var(--border);
+        border-radius: 6px;
+        padding: 4px 10px;
+        cursor: pointer;
+      }
+      button.ghost { border-color: transparent; }
+      button.primary { background: var(--primary); color: var(--primary-fg); border-color: var(--primary); width: 100%; margin-top: 8px; }
+      button.outline { width: 100%; margin-top: 6px; }
+      button:disabled { opacity: 0.5; cursor: default; }
+      button:focus-visible, .planet:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+      .badge { font-size: 11px; border: 1px solid var(--border); border-radius: 999px; padding: 0 6px; color: var(--muted); }
+
+      .system { display: block; width: 100%; max-width: 560px; height: auto; margin: 8px auto; }
+      .orbit { fill: none; stroke: var(--border); stroke-width: 2; stroke-dasharray: 4 8; }
+      .divider { stroke: var(--border); stroke-width: 2; }
+      .role-arc { fill: none; stroke-width: 10; stroke-linecap: round; }
+      .sun { fill: var(--accent); stroke: var(--border); stroke-width: 2; }
+      .sun-name { font-size: 30px; font-weight: 600; fill: var(--fg); pointer-events: none; }
+      .sun-weight { font-size: 24px; fill: var(--muted); pointer-events: none; }
+      .planet { cursor: pointer; outline: none; }
+      .planet .body { stroke: var(--bg); stroke-width: 3; }
+      .planet.selected .body, .planet:hover .body, .planet:focus-visible .body { stroke: var(--fg); stroke-width: 5; }
+      .tether { stroke: var(--border); stroke-width: 1.5; }
+      .label { font-size: 28px; fill: var(--fg); pointer-events: none; }
+      .sat { fill: var(--muted); stroke: none; }
+      .sat-shared { fill: var(--primary); stroke: var(--ring); stroke-width: 3; }
+      .sat-synced { fill: var(--border); }
+      .sat-mcp { fill: var(--warning); }
+      .sat-pending { fill: none; stroke: var(--muted); stroke-width: 2; stroke-dasharray: 3 3; }
+      .sat-failed { fill: none; stroke: var(--warning); stroke-width: 2; stroke-dasharray: 3 3; }
+      .sat-more { fill: none; stroke: var(--muted); stroke-width: 2; }
+
+      .role-0 { --role: var(--role-0); }
+      .role-1 { --role: var(--role-1); }
+      .role-2 { --role: var(--role-2); }
+      .role-3 { --role: var(--role-3); }
+      .role-4 { --role: var(--role-4); }
+      .planet .body { fill: var(--role); }
+      .role-arc { stroke: var(--role); }
+
+      .card { border: 1px solid var(--border); border-left: 4px solid var(--role); border-radius: 6px; padding: 8px 10px; margin: 8px 0; }
+      .plugins { margin: 0; padding-left: 18px; }
+      .plugins li { overflow-wrap: anywhere; }
+      .legend { margin: 8px 0; color: var(--muted); }
+      .legend ul { margin: 4px 0; padding-left: 18px; }
+      .list { display: flex; flex-direction: column; gap: 2px; margin-top: 8px; }
+      .list-role { font-size: 12px; font-weight: 600; margin-top: 6px; padding-left: 6px; border-left: 4px solid var(--role); }
+      .list-row { display: flex; justify-content: space-between; gap: 8px; border: none; text-align: left; padding: 3px 6px; }
+      .list-row.selected, .list-row:hover { background: var(--accent); }
+      .list-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    </style>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="solar-panel.js"></script>
+  </body>
+</html>

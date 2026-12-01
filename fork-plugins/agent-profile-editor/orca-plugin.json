@@ -4,7 +4,7 @@
   "id": "agent-profile-editor",
   "name": "Agent Profiles",
   "version": "1.0.0",
-  "description": "Agent profiles in the right sidebar: an area map by role and profile (area is context weight, shared plugins marked, start from the map) and an editor with the weight each switch adds, a live total bar and a tip for plugins your recent runs never called.",
+  "description": "Agent profiles in the right sidebar: an area map and a solar-system view by role and profile (area is context weight, shared plugins marked, start from either) and an editor with the weight each switch adds, a live total bar and a tip for plugins your recent runs never called.",
   "engines": { "orca": ">=1.4.248" },
   "pluginApi": 1,
   "main": "dist/worker.mjs",
@@ -23,6 +23,13 @@
         "icon": "layers",
         "entry": "dist/universe-panel.js",
         "ui": "components"
+      },
+      {
+        "id": "solar",
+        "title": "Profile solar system",
+        "icon": "globe",
+        "entry": "dist/solar-panel.html",
+        "ui": "html"
       }
     ]
   },

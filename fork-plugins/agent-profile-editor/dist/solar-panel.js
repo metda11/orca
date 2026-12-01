@@ -1,0 +1,1100 @@
+// Built from src/solar-panel.ts by build.mjs. Do not edit.
+
+// fork-plugins/agent-profile-editor/src/solar-messages.ts
+var plural = (count, one, many) => count === 1 ? one : many;
+var S = {
+  title: "Profile solar system",
+  svgLabel: "Profile solar system: roles as sectors, profiles as planets, plugins as satellites",
+  sun: {
+    profiles: (n) => `${n} ${plural(n, "profile", "profiles")}`,
+    hint: "Pick a planet"
+  },
+  planetLabel: (name, role, weight) => `${name}, ${role}, ${weight}`,
+  satellites: {
+    more: (n) => `+${n} more`
+  },
+  legend: {
+    title: "How to read it",
+    area: "Planet and satellite area is context weight.",
+    roles: "Each role is a coloured sector around the sun.",
+    shared: "Ringed satellite: a plugin shared by two or more profiles.",
+    synced: "Grey satellite: synced by your organization into every profile.",
+    mcp: "Amber satellite: MCP servers, a flat estimate.",
+    pending: "Dashed satellite: still measuring or not measured."
+  },
+  list: "Profiles",
+  card: {
+    close: "Close",
+    role: "Role"
+  },
+  noFrame: "This panel needs the Orca desktop app."
+};
+
+// fork-plugins/agent-profile-editor/src/solar-dom.ts
+var SVG_NS = "http://www.w3.org/2000/svg";
+var ROLE_COLOURS = 5;
+function el(tag, attrs = {}, ...children) {
+  const node = document.createElement(tag);
+  for (const [name, value] of Object.entries(attrs)) {
+    node.setAttribute(name, value);
+  }
+  for (const child of children) {
+    if (child !== null && child !== void 0 && child !== false) {
+      node.append(child);
+    }
+  }
+  return node;
+}
+function svg(tag, attrs = {}) {
+  const node = document.createElementNS(SVG_NS, tag);
+  for (const [name, value] of Object.entries(attrs)) {
+    node.setAttribute(name, String(value));
+  }
+  return node;
+}
+function button(label, onClick, className = "", disabled = false) {
+  const node = el("button", { type: "button", class: className }, label);
+  node.disabled = disabled;
+  node.addEventListener("click", onClick);
+  return node;
+}
+var shorten = (text, max) => text.length > max ? `${text.slice(0, max - 1)}\u2026` : text;
+var roleClass = (index) => `role-${index % ROLE_COLOURS}`;
+
+// src/shared/agent-profile/universe/profile-solar-layout.ts
+var SOLAR_VIEW_SIZE = 1e3;
+var CENTER = SOLAR_VIEW_SIZE / 2;
+var SUN_RADIUS = 48;
+var SINGLE_RING = [290];
+var TWO_RINGS = [235, 375];
+var SINGLE_RING_MAX_PROFILES = 8;
+var ROLE_ARC_RADIUS = 488;
+var PLANET_MIN = 10;
+var PLANET_MAX = 52;
+var PLANET_EQUAL = 26;
+var SATELLITE_MIN = 3;
+var SATELLITE_MAX = 10;
+var SATELLITE_EQUAL = 5;
+var SATELLITE_GAP = 5;
+var LABEL_GAP = 10;
+var SATELLITES_PER_PLANET = 12;
+var SATELLITE_BUDGET = 240;
+var ROLE_GAP_SLOTS = 0.5;
+var round = (value) => Math.round(value * 10) / 10;
+var polar = (radius, angle) => ({
+  x: round(CENTER + radius * Math.cos(angle)),
+  y: round(CENTER + radius * Math.sin(angle))
+});
+function areaRadius(value, max, min, top) {
+  if (value === null || value <= 0 || max <= 0) {
+    return min;
+  }
+  return round(Math.max(min, top * Math.sqrt(value / max)));
+}
+function arcPath(radius, start, end) {
+  const from = polar(radius, start);
+  const to = polar(radius, end);
+  const large = end - start > Math.PI ? 1 : 0;
+  return `M ${from.x} ${from.y} A ${radius} ${radius} 0 ${large} 1 ${to.x} ${to.y}`;
+}
+function satelliteDrafts(profile) {
+  const drafts = profile.plugins.map((plugin) => ({
+    kind: "plugin",
+    plugin,
+    weight: plugin.tokens
+  }));
+  if (profile.mcp && profile.mcp.count > 0) {
+    drafts.push({
+      kind: "mcp",
+      count: profile.mcp.count,
+      tokens: profile.mcp.tokens,
+      weight: profile.mcp.tokens
+    });
+  }
+  return drafts;
+}
+function layoutSolarSystem(universe) {
+  const profiles2 = universe.roles.flatMap((role) => role.profiles);
+  const count = profiles2.length;
+  const orbits = count <= SINGLE_RING_MAX_PROFILES ? SINGLE_RING : TWO_RINGS;
+  const gaps = universe.roles.length > 1 ? universe.roles.length * ROLE_GAP_SLOTS : 0;
+  const slot = count > 0 ? 2 * Math.PI / (count + gaps) : 0;
+  const chord = count > 1 ? 2 * orbits[0] * Math.sin(Math.min(Math.PI, slot * orbits.length) / 2) : Infinity;
+  const room = Math.max(PLANET_MIN + 2, chord / 2 - 2);
+  const satelliteTop = Math.max(SATELLITE_MIN, Math.min(SATELLITE_MAX, room / 5));
+  const planetTop = Math.max(
+    PLANET_MIN,
+    Math.min(PLANET_MAX, room - 2 * satelliteTop - SATELLITE_GAP)
+  );
+  const planetEqual = Math.min(PLANET_EQUAL, planetTop);
+  const maxProfile = Math.max(0, ...profiles2.map((profile) => profile.tokens?.total ?? 0));
+  const maxSatellite = Math.max(
+    0,
+    ...profiles2.flatMap((profile) => satelliteDrafts(profile).map((draft) => draft.weight ?? 0))
+  );
+  let budget = SATELLITE_BUDGET;
+  let cursor = -Math.PI / 2;
+  let position = 0;
+  const roles = universe.roles.map((role, index) => {
+    const startAngle = cursor;
+    if (universe.roles.length > 1) {
+      cursor += slot * ROLE_GAP_SLOTS;
+    }
+    const planets = role.profiles.map((profile) => {
+      const angle = cursor + slot / 2;
+      cursor += slot;
+      const orbit = orbits[position % orbits.length];
+      position += 1;
+      const r = universe.weighed ? areaRadius(profile.tokens?.total ?? null, maxProfile, PLANET_MIN, planetTop) : planetEqual;
+      const center = polar(orbit, angle);
+      const drafts = universe.weighed ? satelliteDrafts(profile) : [];
+      const allowed = Math.max(0, Math.min(SATELLITES_PER_PLANET, budget));
+      const shown = drafts.length > allowed ? drafts.slice(0, Math.max(0, allowed - 1)) : drafts;
+      const hidden = drafts.length - shown.length;
+      const more = hidden > 0 && allowed > 0;
+      budget -= shown.length + (more ? 1 : 0);
+      const distance = r + SATELLITE_GAP + satelliteTop;
+      const total = shown.length + (more ? 1 : 0);
+      const place = (slotIndex) => {
+        const around = angle + 2 * Math.PI * slotIndex / Math.max(1, total);
+        return {
+          x: round(center.x + distance * Math.cos(around)),
+          y: round(center.y + distance * Math.sin(around))
+        };
+      };
+      const satellites = shown.map((draft, slotIndex) => {
+        const radius = areaRadius(draft.weight, maxSatellite, SATELLITE_MIN, satelliteTop);
+        const point = place(slotIndex);
+        return draft.kind === "plugin" ? { kind: "plugin", plugin: draft.plugin, r: radius, ...point } : { kind: "mcp", count: draft.count, tokens: draft.tokens, r: radius, ...point };
+      });
+      if (more) {
+        satellites.push({
+          kind: "more",
+          count: hidden,
+          r: Math.min(SATELLITE_EQUAL, satelliteTop),
+          ...place(shown.length)
+        });
+      }
+      const reach = r + (satellites.length > 0 ? SATELLITE_GAP + 2 * satelliteTop : 0) + LABEL_GAP;
+      return {
+        profileId: profile.id,
+        name: profile.name,
+        r,
+        orbit,
+        angle: round(angle * 1e3) / 1e3,
+        ...center,
+        label: { x: center.x, y: round(center.y + reach) },
+        satellites,
+        hiddenPlugins: hidden
+      };
+    });
+    const endAngle = cursor;
+    return {
+      key: role.key,
+      label: role.label,
+      index,
+      startAngle,
+      endAngle,
+      arc: arcPath(
+        ROLE_ARC_RADIUS,
+        startAngle + 0.01,
+        Math.max(startAngle + 0.02, endAngle - 0.01)
+      ),
+      planets
+    };
+  });
+  return {
+    size: SOLAR_VIEW_SIZE,
+    center: { x: CENTER, y: CENTER },
+    sunRadius: SUN_RADIUS,
+    orbits: [...orbits],
+    showLabels: orbits === SINGLE_RING,
+    roles,
+    dividers: roles.length > 1 ? roles.map((role) => ({
+      from: polar(SUN_RADIUS + 8, role.startAngle),
+      to: polar(ROLE_ARC_RADIUS, role.startAngle)
+    })) : []
+  };
+}
+
+// src/shared/agent-profile/editor/editor-failure.ts
+function failureFromPanelRequestError(error) {
+  const code = typeof error === "object" && error !== null && "code" in error ? error.code : void 0;
+  switch (code) {
+    case "timeout":
+      return { kind: "timeout" };
+    case "too_large":
+      return { kind: "too_large" };
+    case "capability_denied":
+    case "consent_required":
+    case "not_permitted":
+      return { kind: "refused", detail: code };
+    case "unavailable":
+      return { kind: "failed", detail: "The plugin worker did not start." };
+    default:
+      return { kind: "failed" };
+  }
+}
+
+// src/shared/agent-profile/editor/latest-gate.ts
+function createLatestGate() {
+  let latest = 0;
+  let settled = true;
+  return {
+    begin() {
+      latest += 1;
+      settled = false;
+      const number = latest;
+      const ticket = (() => number === latest);
+      ticket.settle = () => {
+        if (number === latest) {
+          settled = true;
+        }
+      };
+      return ticket;
+    },
+    busy: () => !settled
+  };
+}
+
+// src/shared/agent-profile/universe/start-guard.ts
+function createStartGuard() {
+  let epoch = 0;
+  let runningEpoch = null;
+  return {
+    begin() {
+      if (runningEpoch === epoch) {
+        return null;
+      }
+      const mine = epoch;
+      runningEpoch = mine;
+      return {
+        isCurrent: () => mine === epoch,
+        finish() {
+          if (runningEpoch === mine) {
+            runningEpoch = null;
+          }
+        }
+      };
+    },
+    reset() {
+      epoch += 1;
+    }
+  };
+}
+
+// fork-plugins/agent-profile-editor/src/messages.ts
+var formatTokens = (tokens, locale2) => new Intl.NumberFormat(locale2).format(Math.round(tokens));
+var plural2 = (count, one, many) => count === 1 ? one : many;
+var M = {
+  title: "Agent profiles",
+  loading: "Loading profiles\u2026",
+  retry: "Try again",
+  noProfiles: "No profiles yet",
+  noProfilesHint: "Create one to choose what Claude loads at the start.",
+  profileLabel: "Profile",
+  newProfile: "New",
+  copyProfile: "Copy",
+  copyToEdit: "Copy to edit",
+  newProfileName: "New profile",
+  groups: { local: "Local", default: "Default", central: "Central" },
+  badges: { local: "Local", default: "Default", central: "Central", account: "Account" },
+  copyOnly: {
+    central: "A central profile is shared by your team and cannot be changed here.",
+    default: "A default profile stays as shipped. Copy it to change it.",
+    account: "This profile is linked to a Claude account. Copying it drops the account link."
+  },
+  readOnlyTitle: "Read-only",
+  reset: {
+    outdatedTitle: "Newer template available",
+    outdated: "This default profile is an older copy of its template. Reset it to get the current one.",
+    editedTitle: "Changed default profile",
+    edited: (backupId) => `This default profile differs from its template. A reset keeps your version as the local profile "${backupId}".`,
+    button: "Reset to template",
+    resetting: "Resetting\u2026",
+    done: "Reset to the current template.",
+    doneWithBackup: (backupId) => `Reset to the current template. Your version is kept as "${backupId}".`,
+    failureTitle: "Not reset",
+    reasons: {
+      unknown_default: "Orca has no template for this profile.",
+      shadowed_by_central: "A central profile with this ID hides the default profile.",
+      unavailable: "This Orca cannot store profiles."
+    }
+  },
+  fields: {
+    id: "ID",
+    idHint: "Letters, digits, dash and underscore, up to 64 characters.",
+    idInvalid: "Use letters, digits, dash and underscore only (1 to 64 characters).",
+    idTaken: "This ID is already used by another profile.",
+    name: "Name",
+    nameRequired: "A name is required.",
+    group: "Group",
+    description: "Description",
+    permissionsNote: "Permissions note"
+  },
+  unchangedNote: "Model, permissions and system prompt stay unchanged.",
+  weight: {
+    title: "Context weight",
+    total: "Total weight",
+    measured: "Measured (plugins)",
+    estimated: "Estimated (MCP, about 3,000 per server)",
+    atLeast: "at least",
+    measuring: (n) => `${n} ${plural2(n, "plugin is", "plugins are")} being measured`,
+    failed: (n) => `${n} ${plural2(n, "measurement", "measurements")} failed and not counted`,
+    unknown: (n) => `${n} ${plural2(n, "plugin is", "plugins are")} not installed and not counted`,
+    dirs: (n) => `${n} plugin ${plural2(n, "folder", "folders")} cannot be measured and not counted`,
+    unavailableTitle: "Weights unavailable",
+    unavailable: {
+      runtime_unavailable: "Orca could not be reached, so no weights are shown.",
+      refused: "Orca refused to read the weights.",
+      timeout: "Reading the weights took too long.",
+      too_large: "The weights answer was too large.",
+      failed: "The weights could not be read."
+    },
+    accountOnly: {
+      ssh: "This workspace runs on an SSH host: only your account\u2019s plugins are weighed.",
+      runtime: "This workspace runs on another host: only your account\u2019s plugins are weighed.",
+      wsl: "This workspace is in WSL: only your account\u2019s plugins are weighed.",
+      "no-workspace": "No workspace is open: only your account\u2019s plugins are weighed."
+    },
+    mcpJsonNote: "The workspace .mcp.json is not considered."
+  },
+  plugins: {
+    title: "Plugins",
+    mode: { default: "Claude default", custom: "Custom selection" },
+    backToDefault: "Back to Claude default",
+    firstSwitchNote: "Switching one plugin turns the Claude default into a fixed list: plugins you install later stay off for this profile.",
+    organization: "Organization \u2013 always loads",
+    notInstalled: "Not installed",
+    empty: "No plugins are installed.",
+    switchLabel: (name) => `Plugin ${name}`
+  },
+  delta: {
+    measured: (formatted) => `+${formatted} measured`,
+    estimated: (formatted) => `+~${formatted} MCP estimated`,
+    measuring: "measuring\u2026",
+    failed: "measurement failed",
+    none: "\u2013"
+  },
+  mcp: {
+    title: "MCP servers",
+    strictLabel: "Load only profile servers",
+    strictHint: "Off: Claude loads the servers of your plugins and the workspace. On: only the servers listed here.",
+    strictSaves: (formatted) => `Saves ~${formatted} estimated`,
+    strictCosts: (formatted) => `Adds ~${formatted} estimated`,
+    noProfileServers: "This profile has no MCP servers of its own. Creating new server configs is not part of this editor.",
+    fromPlugin: "from a plugin",
+    fromWorkspace: "from the workspace",
+    notLoaded: "not loaded",
+    readOnlyNote: "Servers of plugins and the workspace follow the plugin switches and cannot be switched one by one.",
+    switchLabel: (name) => `MCP server ${name}`
+  },
+  tip: {
+    badge: (runs) => `No use detected in ${runs} runs`,
+    text: (runs) => `No skill, agent or MCP call detected in the last ${runs} runs`
+  },
+  save: {
+    save: "Save",
+    create: "Create profile",
+    saving: "Saving\u2026",
+    discard: "Discard changes",
+    saved: "Saved. Selectable in the start picker.",
+    confirmDiscardTitle: "Discard unsaved changes?",
+    confirmDiscard: "Discard",
+    keepEditing: "Keep editing",
+    restored: "Unsaved draft restored.",
+    changedTitle: "Changed meanwhile",
+    changed: "This profile was changed after you started editing.",
+    reload: "Reload",
+    saveAsCopy: "Save as copy",
+    gone: "The profile you were editing no longer exists. The draft was discarded.",
+    failureTitle: "Not saved",
+    reasons: {
+      invalid_profile: "The profile is not valid. Check the name and ID.",
+      account_profile: "A profile linked to a Claude account cannot be changed here. Copy it instead.",
+      default_read_only: "A default profile cannot be changed. Copy it instead.",
+      reserved_default_id: "This ID belongs to a default profile.",
+      central_id: "A central profile already uses this ID.",
+      id_taken: "This ID is already used by another profile.",
+      not_found: "The profile does not exist any more.",
+      conflict: "The profile was changed after you started editing.",
+      unknown_mcp_server: "An MCP server of this profile could not be found.",
+      unavailable: "This Orca cannot store profiles."
+    },
+    requestFailed: {
+      runtime_unavailable: "Orca could not be reached.",
+      refused: "Orca refused the request.",
+      timeout: "Orca took too long to answer.",
+      too_large: "The request was too large.",
+      failed: "The request failed."
+    }
+  },
+  loadFailed: {
+    runtime_unavailable: "Orca could not be reached. Is the app running?",
+    refused: "Orca refused to list the profiles.",
+    timeout: "Orca took too long to answer.",
+    too_large: "The profile list was too large.",
+    failed: "The profiles could not be loaded."
+  },
+  tipsBasis: "Tips come from your recent runs. Skills, subagents and MCP calls are detected; slash commands and hooks are not.",
+  usageUnavailable: "Usage tips are not available: usage tracking is off or has no runs yet."
+};
+
+// fork-plugins/agent-profile-editor/src/universe-messages.ts
+var plural3 = (count, one, many) => count === 1 ? one : many;
+var U = {
+  title: "Profile universe",
+  loading: "Loading the profile map\u2026",
+  refresh: "Refresh",
+  retry: "Try again",
+  methodMissing: "This Orca has no profile map support. It needs the INNONAV fork of Orca (the start and the weights come from it).",
+  empty: {
+    title: "No profiles yet",
+    description: "Create a profile in the editor, then it shows up here."
+  },
+  unnamedRole: "No group",
+  tokens: (formatted) => `${formatted} tokens`,
+  atLeast: "at least",
+  more: {
+    profiles: (n) => `+${n} more ${plural3(n, "profile", "profiles")} in the table`,
+    plugins: (n) => `+${n}`
+  },
+  unknownWeight: "weight unknown",
+  mapLabel: "Profile map: area is context weight",
+  tableLabel: "Profiles",
+  columns: { profile: "Profile", role: "Role", weight: "Weight", plugins: "Plugins" },
+  legend: {
+    title: "How to read the map",
+    area: "Area is context weight: roles, then profiles, then plugins.",
+    shared: "Shared plugin: loaded by two or more profiles.",
+    synced: "Synced: your organization forces it into every profile.",
+    mcp: "MCP servers: a flat estimate, not a measurement.",
+    pending: "Measuring: shown as a thin tile until the number arrives."
+  },
+  badge: {
+    shared: (count) => `shared \xD7${count}`,
+    synced: "synced",
+    mcp: "MCP estimated",
+    measuring: "measuring",
+    failed: "not measured",
+    central: "Central",
+    default: "Default",
+    local: "Local",
+    account: "Account"
+  },
+  weights: {
+    workspaceMissing: "No workspace is open: only your account\u2019s plugins are weighed.",
+    unavailable: "No weights are shown, so all areas are equal."
+  },
+  card: {
+    back: "Back to the map",
+    brings: "Plugins it loads",
+    noPlugins: "No plugins load.",
+    implicitPlugins: "Loads whatever your account has enabled. Open the editor to see the list.",
+    switchesOff: "Switches off",
+    nothingOff: "Nothing",
+    mcpEstimated: (count, formatted) => `${count} MCP ${plural3(count, "server", "servers")}, about ${formatted} tokens (estimated)`,
+    weight: "Weight",
+    measured: "Measured (plugins)",
+    estimated: "Estimated (MCP)",
+    model: "Model",
+    permissions: "Permissions",
+    toolsAllowed: (n) => `${n} allowed`,
+    toolsDenied: (n) => `${n} denied`,
+    unmeasured: (n) => `${n} ${plural3(n, "plugin is", "plugins are")} not measured and not counted`,
+    unknown: (n) => `${n} ${plural3(n, "plugin is", "plugins are")} not installed and not counted`,
+    dirs: (n) => `${n} plugin ${plural3(n, "folder", "folders")} cannot be measured and not counted`,
+    sharedWith: (n) => `also in ${n} other ${plural3(n, "profile", "profiles")}`
+  },
+  editor: {
+    open: "Open in editor",
+    view: "View in editor",
+    hint: "Open the Agent profiles panel in the right sidebar to edit this profile."
+  },
+  start: {
+    button: (workspace) => `Start in ${workspace}`,
+    starting: "Starting\u2026",
+    started: "Started. The Claude terminal opened in the workspace.",
+    failedTitle: "Not started",
+    findings: "Preflight found:",
+    refused: {
+      no_workspace: "Open a workspace to start a profile in it.",
+      unknown: "The profile no longer exists.",
+      stale: "The profile changed since the map was drawn. The map is refreshed.",
+      host_unsupported: "Profiles only start on this computer, not on a remote host, WSL or the web client.",
+      account_unsupported: "A profile linked to a Claude account cannot start yet."
+    },
+    runtime: {
+      runtime_unavailable: "Orca could not be reached.",
+      refused: "Orca refused the start.",
+      timeout: "Orca took too long to start the profile.",
+      too_large: "The answer was too large.",
+      failed: "The start failed."
+    }
+  },
+  loadFailed: {
+    runtime_unavailable: "Orca could not be reached. Is the app running?",
+    refused: "Orca refused to read the profiles.",
+    timeout: "Orca took too long to answer.",
+    too_large: "The profile list was too large.",
+    failed: "The profiles could not be loaded."
+  }
+};
+
+// fork-plugins/agent-profile-editor/src/solar-store.ts
+var READ_TIMEOUT_MS = 45e3;
+var START_TIMEOUT_MS = 12e4;
+var host = globalThis.orca;
+var state = {
+  load: { status: "loading" },
+  selected: null,
+  hovered: null,
+  start: { status: "idle" },
+  editorHint: null
+};
+var readGate = createLatestGate();
+var startGuard = createStartGuard();
+var locale = () => host?.locale ?? navigator.language;
+var redraw = () => {
+};
+function onStateChange(render2) {
+  redraw = render2;
+}
+var render = () => redraw();
+function profiles(view) {
+  return view.universe.roles.flatMap((role) => role.profiles.map((profile) => ({ profile, role })));
+}
+function weightText(profile) {
+  if (profile.tokens === null) {
+    return U.unknownWeight;
+  }
+  const prefix = profile.lowerBound ? `${U.atLeast} ` : "";
+  return U.tokens(`${prefix}${formatTokens(profile.tokens.total, locale())}`);
+}
+async function refresh() {
+  if (!host) {
+    return;
+  }
+  const isLatest = readGate.begin();
+  let answer;
+  try {
+    answer = await host.plugin.request("universe.read", {}, { timeoutMs: READ_TIMEOUT_MS });
+  } catch (error) {
+    answer = { ok: false, error: failureFromPanelRequestError(error) };
+  }
+  if (!isLatest()) {
+    return;
+  }
+  isLatest.settle();
+  if (answer.ok) {
+    state.load = { status: "ready", view: answer.view };
+    const ids = new Set(profiles(answer.view).map(({ profile }) => profile.id));
+    if (state.selected !== null && !ids.has(state.selected)) {
+      select(null);
+    }
+  } else if (state.load.status !== "ready") {
+    state.load = { status: "failed", error: answer.error };
+  }
+  render();
+}
+function select(profileId) {
+  state.selected = profileId;
+  state.editorHint = null;
+  if (state.start.status !== "starting") {
+    state.start = { status: "idle" };
+  }
+}
+async function startProfile(profile) {
+  const { load } = state;
+  if (!host || load.status !== "ready" || state.start.status === "starting") {
+    return;
+  }
+  const { fingerprint } = load.view.workspace;
+  if (fingerprint === null) {
+    return;
+  }
+  const ticket = startGuard.begin();
+  if (!ticket) {
+    return;
+  }
+  state.start = { status: "starting", profileId: profile.id };
+  render();
+  let answer;
+  try {
+    answer = await host.plugin.request(
+      "universe.start",
+      { profileId: profile.id, expectedDigest: profile.digest, fingerprint },
+      { timeoutMs: START_TIMEOUT_MS }
+    );
+  } catch (error) {
+    answer = {
+      ok: false,
+      code: "runtime_failed",
+      message: "",
+      error: failureFromPanelRequestError(error)
+    };
+  }
+  ticket.finish();
+  if (!ticket.isCurrent()) {
+    return;
+  }
+  state.start = answer.ok ? { status: "started", profileId: profile.id } : { status: "failed", profileId: profile.id, answer };
+  render();
+  if (!answer.ok && ["stale", "unknown", "workspace_changed", "no_workspace"].includes(answer.code)) {
+    void refresh();
+  }
+}
+async function openInEditor(profileId) {
+  if (!host) {
+    return;
+  }
+  try {
+    const answer = await host.plugin.request(
+      "universe.openEditor",
+      { profileId },
+      { timeoutMs: 2e4 }
+    );
+    state.editorHint = { profileId, opened: answer.opened };
+  } catch {
+    state.editorHint = { profileId, opened: false };
+  }
+  render();
+}
+function resetForWorkspaceChange() {
+  startGuard.reset();
+  select(null);
+  state.start = { status: "idle" };
+  state.load = { status: "loading" };
+  render();
+  void refresh();
+}
+
+// fork-plugins/agent-profile-editor/src/solar-draw.ts
+var LABEL_CHARS = 14;
+function satelliteClass(satellite) {
+  if (satellite.kind === "mcp") {
+    return "sat sat-mcp";
+  }
+  if (satellite.kind === "more") {
+    return "sat sat-more";
+  }
+  const { plugin } = satellite;
+  if (plugin.state === "pending") {
+    return "sat sat-pending";
+  }
+  if (plugin.state === "failed" || plugin.state === "unmeasurable") {
+    return "sat sat-failed";
+  }
+  if (plugin.synced) {
+    return "sat sat-synced";
+  }
+  return plugin.shared ? "sat sat-shared" : "sat";
+}
+function satelliteTitle(satellite) {
+  if (satellite.kind === "more") {
+    return S.satellites.more(satellite.count);
+  }
+  if (satellite.kind === "mcp") {
+    return U.card.mcpEstimated(satellite.count, formatTokens(satellite.tokens, locale()));
+  }
+  const { plugin } = satellite;
+  const parts = [plugin.name];
+  if (plugin.tokens !== null) {
+    parts.push(U.tokens(formatTokens(plugin.tokens, locale())));
+  } else if (plugin.state === "pending") {
+    parts.push(U.badge.measuring);
+  } else if (plugin.state !== "unknown") {
+    parts.push(U.badge.failed);
+  }
+  if (plugin.synced) {
+    parts.push(U.badge.synced);
+  } else if (plugin.shared) {
+    parts.push(U.badge.shared(plugin.sharedCount));
+  }
+  return parts.join(" \xB7 ");
+}
+function drawPlanet(planet, roleIndex, profile, roleName, layout) {
+  const group = svg("g", {
+    class: `planet ${roleClass(roleIndex)}${state.selected === planet.profileId ? " selected" : ""}`,
+    tabindex: 0,
+    role: "button",
+    "aria-label": S.planetLabel(planet.name, roleName, weightText(profile))
+  });
+  for (const satellite of planet.satellites) {
+    group.append(
+      svg("line", {
+        class: "tether",
+        x1: planet.x,
+        y1: planet.y,
+        x2: satellite.x,
+        y2: satellite.y
+      })
+    );
+  }
+  const body = svg("circle", { class: "body", cx: planet.x, cy: planet.y, r: planet.r });
+  const title = svg("title");
+  title.textContent = `${planet.name} \xB7 ${weightText(profile)}`;
+  body.append(title);
+  group.append(body);
+  for (const satellite of planet.satellites) {
+    const dot = svg("circle", {
+      class: satelliteClass(satellite),
+      cx: satellite.x,
+      cy: satellite.y,
+      r: satellite.r
+    });
+    const tip = svg("title");
+    tip.textContent = satelliteTitle(satellite);
+    dot.append(tip);
+    group.append(dot);
+  }
+  if (layout.showLabels) {
+    const label = svg("text", {
+      class: "label",
+      x: planet.label.x,
+      y: planet.label.y,
+      "text-anchor": "middle",
+      "dominant-baseline": "hanging"
+    });
+    label.textContent = shorten(planet.name, LABEL_CHARS);
+    group.append(label);
+  }
+  const choose = () => {
+    select(state.selected === planet.profileId ? null : planet.profileId);
+    render();
+  };
+  group.addEventListener("click", choose);
+  group.addEventListener("keydown", (event) => {
+    const key = event.key;
+    if (key === "Enter" || key === " ") {
+      event.preventDefault();
+      choose();
+    }
+  });
+  const hover = (id) => () => {
+    state.hovered = id;
+    updateSun();
+  };
+  group.addEventListener("mouseenter", hover(planet.profileId));
+  group.addEventListener("mouseleave", hover(null));
+  group.addEventListener("focus", hover(planet.profileId));
+  group.addEventListener("blur", hover(null));
+  return group;
+}
+var sunText = null;
+function updateSun() {
+  if (!sunText || state.load.status !== "ready") {
+    return;
+  }
+  const all = profiles(state.load.view);
+  const id = state.hovered ?? state.selected;
+  const found = all.find(({ profile }) => profile.id === id);
+  if (found) {
+    sunText.name.textContent = shorten(found.profile.name, 12);
+    sunText.weight.textContent = weightText(found.profile);
+  } else {
+    sunText.name.textContent = S.sun.profiles(all.length);
+    sunText.weight.textContent = all.length > 0 ? S.sun.hint : "";
+  }
+}
+function drawSystem(view) {
+  const layout = layoutSolarSystem(view.universe);
+  const root2 = svg("svg", {
+    viewBox: `0 0 ${layout.size} ${layout.size}`,
+    role: "group",
+    "aria-label": S.svgLabel,
+    class: "system"
+  });
+  for (const orbit of layout.orbits) {
+    root2.append(
+      svg("circle", { class: "orbit", cx: layout.center.x, cy: layout.center.y, r: orbit })
+    );
+  }
+  for (const divider of layout.dividers) {
+    root2.append(
+      svg("line", {
+        class: "divider",
+        x1: divider.from.x,
+        y1: divider.from.y,
+        x2: divider.to.x,
+        y2: divider.to.y
+      })
+    );
+  }
+  for (const role of layout.roles) {
+    const arc = svg("path", { class: `role-arc ${roleClass(role.index)}`, d: role.arc });
+    const tip = svg("title");
+    tip.textContent = role.label ?? U.unnamedRole;
+    arc.append(tip);
+    root2.append(arc);
+  }
+  root2.append(
+    svg("circle", { class: "sun", cx: layout.center.x, cy: layout.center.y, r: layout.sunRadius })
+  );
+  const name = svg("text", {
+    class: "sun-name",
+    x: layout.center.x,
+    y: layout.center.y - 4,
+    "text-anchor": "middle"
+  });
+  const weight = svg("text", {
+    class: "sun-weight",
+    x: layout.center.x,
+    y: layout.center.y + 26,
+    "text-anchor": "middle"
+  });
+  sunText = { name, weight };
+  const byId = new Map(profiles(view).map((item) => [item.profile.id, item]));
+  for (const role of layout.roles) {
+    for (const planet of role.planets) {
+      const item = byId.get(planet.profileId);
+      if (item) {
+        root2.append(
+          drawPlanet(planet, role.index, item.profile, role.label ?? U.unnamedRole, layout)
+        );
+      }
+    }
+  }
+  root2.append(name, weight);
+  updateSun();
+  return root2;
+}
+
+// src/shared/agent-profile/universe/profile-start-decision.ts
+function decideProfileStart(args) {
+  const refuse = (code) => ({ kind: "refuse", code });
+  if (args.host === "none") {
+    return refuse("no_workspace");
+  }
+  if (args.entry === null || args.currentDigest === null) {
+    return refuse("unknown");
+  }
+  if (args.currentDigest !== args.expectedDigest) {
+    return refuse("stale");
+  }
+  if (args.host !== "local") {
+    return refuse("host_unsupported");
+  }
+  if (args.entry.accountLinked) {
+    return refuse("account_unsupported");
+  }
+  return { kind: "start" };
+}
+
+// fork-plugins/agent-profile-editor/src/solar-parts.ts
+function weightsNote(view) {
+  const { weights } = view;
+  if (weights.status === "workspace") {
+    return null;
+  }
+  if (weights.status === "account-only") {
+    return el(
+      "p",
+      { class: "note" },
+      `${M.weight.accountOnly[weights.reason]} ${M.weight.mcpJsonNote}`
+    );
+  }
+  return el(
+    "p",
+    { class: "note warning" },
+    `${M.weight.unavailable[weights.error.kind]} ${U.weights.unavailable}`
+  );
+}
+function legend() {
+  return el(
+    "details",
+    { class: "legend" },
+    el("summary", {}, S.legend.title),
+    el(
+      "ul",
+      {},
+      el("li", {}, S.legend.area),
+      el("li", {}, S.legend.roles),
+      el("li", {}, S.legend.shared),
+      el("li", {}, S.legend.synced),
+      el("li", {}, S.legend.mcp),
+      el("li", {}, S.legend.pending)
+    )
+  );
+}
+function profileList(view) {
+  const list = el("div", { class: "list", role: "list", "aria-label": S.list });
+  view.universe.roles.forEach((role, index) => {
+    list.append(el("div", { class: `list-role ${roleClass(index)}` }, role.label ?? U.unnamedRole));
+    for (const profile of role.profiles) {
+      const row = button(
+        "",
+        () => {
+          select(state.selected === profile.id ? null : profile.id);
+          render();
+        },
+        `list-row${state.selected === profile.id ? " selected" : ""}`
+      );
+      row.setAttribute("role", "listitem");
+      row.append(
+        el("span", { class: "list-name" }, profile.name),
+        el("span", { class: "muted" }, weightText(profile))
+      );
+      list.append(row);
+    }
+  });
+  return list;
+}
+function startResult(profileId) {
+  const { start } = state;
+  if (start.status === "started" && start.profileId === profileId) {
+    return el("p", { class: "note success" }, U.start.started);
+  }
+  if (start.status !== "failed" || start.profileId !== profileId) {
+    return null;
+  }
+  const { answer } = start;
+  const text = answer.code === "runtime_failed" ? U.start.runtime[answer.error.kind] : answer.message || U.start.runtime.failed;
+  const findings = "findings" in answer ? answer.findings ?? [] : [];
+  return el(
+    "div",
+    { class: "note danger" },
+    el("strong", {}, U.start.failedTitle),
+    el("p", {}, text),
+    findings.length > 0 ? el("p", { class: "muted" }, U.start.findings) : null,
+    ...findings.map((finding) => el("p", { class: "small" }, finding.message))
+  );
+}
+function card(view, profile, role) {
+  const decision = decideProfileStart({
+    entry: { accountLinked: profile.accountLinked },
+    expectedDigest: profile.digest,
+    currentDigest: profile.digest,
+    host: view.workspace.host
+  });
+  const starting = state.start.status === "starting" && state.start.profileId === profile.id;
+  const origin = profile.accountLinked ? U.badge.account : U.badge[profile.origin];
+  const plugins = el("ul", { class: "plugins" });
+  if (profile.plugins.length === 0) {
+    plugins.append(
+      el(
+        "li",
+        { class: "muted" },
+        profile.implicitPlugins ? U.card.implicitPlugins : U.card.noPlugins
+      )
+    );
+  }
+  for (const plugin of profile.plugins) {
+    plugins.append(el("li", {}, satelliteTitle({ kind: "plugin", plugin, r: 0, x: 0, y: 0 })));
+  }
+  if (profile.mcp && profile.mcp.count > 0) {
+    plugins.append(
+      el(
+        "li",
+        { class: "warning-text" },
+        U.card.mcpEstimated(profile.mcp.count, formatTokens(profile.mcp.tokens, locale()))
+      )
+    );
+  }
+  return el(
+    "section",
+    { class: `card ${roleClass(view.universe.roles.indexOf(role))}`, "aria-label": profile.name },
+    el(
+      "div",
+      { class: "card-head" },
+      el("h2", {}, profile.name),
+      el("span", { class: "badge" }, origin),
+      button(
+        S.card.close,
+        () => {
+          select(null);
+          render();
+        },
+        "ghost"
+      )
+    ),
+    el(
+      "p",
+      { class: "muted small" },
+      `${S.card.role}: ${role.label ?? U.unnamedRole} \xB7 ${weightText(profile)}`
+    ),
+    profile.description ? el("p", {}, profile.description) : null,
+    button(
+      starting ? U.start.starting : U.start.button(view.workspace.label ?? "\u2026"),
+      () => void startProfile(profile),
+      "primary",
+      decision.kind === "refuse" || state.start.status === "starting"
+    ),
+    decision.kind === "refuse" ? el("p", { class: "warning-text small" }, U.start.refused[decision.code]) : null,
+    startResult(profile.id),
+    button(
+      profile.editable ? U.editor.open : U.editor.view,
+      () => void openInEditor(profile.id),
+      "outline"
+    ),
+    state.editorHint?.profileId === profile.id && !state.editorHint.opened ? el("p", { class: "muted small" }, U.editor.hint) : null,
+    el("h3", {}, U.card.brings),
+    plugins
+  );
+}
+
+// fork-plugins/agent-profile-editor/src/solar-panel.ts
+var POLL_MS = 3e3;
+var root = document.getElementById("root") ?? document.body;
+function drawPanel() {
+  const { load } = state;
+  if (!host) {
+    root.replaceChildren(el("p", { class: "note warning" }, S.noFrame));
+    return;
+  }
+  if (load.status === "loading") {
+    root.replaceChildren(el("p", { class: "muted", role: "status" }, U.loading));
+    return;
+  }
+  if (load.status === "failed") {
+    const missing = load.error.kind === "refused" && load.error.detail === "method_not_found";
+    root.replaceChildren(
+      el("p", { class: "note danger" }, missing ? U.methodMissing : U.loadFailed[load.error.kind]),
+      button(U.retry, () => void refresh(), "outline")
+    );
+    return;
+  }
+  const { view } = load;
+  const toolbar = el(
+    "div",
+    { class: "toolbar" },
+    el("h1", {}, S.title),
+    button(U.refresh, () => void refresh(), "ghost")
+  );
+  if (view.universe.roles.length === 0) {
+    root.replaceChildren(
+      toolbar,
+      el("p", { class: "muted" }, `${U.empty.title}. ${U.empty.description}`)
+    );
+    return;
+  }
+  const selected = profiles(view).find(({ profile }) => profile.id === state.selected);
+  root.replaceChildren(
+    toolbar,
+    weightsNote(view) ?? "",
+    drawSystem(view),
+    selected ? card(view, selected.profile, selected.role) : "",
+    legend(),
+    profileList(view)
+  );
+}
+onStateChange(drawPanel);
+drawPanel();
+void refresh();
+if (host) {
+  setInterval(() => {
+    const { load } = state;
+    if (load.status === "ready" && load.view.universe.polling && document.visibilityState === "visible" && !readGate.busy()) {
+      void refresh();
+    }
+  }, POLL_MS);
+  let seen;
+  host.on("workspace.changed", ({ context }) => {
+    const workspace = context ? `${context.workspaceId ?? ""}|${context.branch}|${context.displayName}` : "";
+    const moved = seen !== void 0 && seen !== workspace;
+    seen = workspace;
+    if (moved) {
+      resetForWorkspaceChange();
+    }
+  });
+}
