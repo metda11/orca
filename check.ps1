@@ -82,6 +82,9 @@ Invoke-Step 'vitest (Fork-Bereiche)' {
 
 $editorPlugin = 'fork-plugins/agent-profile-editor'
 Invoke-Step 'Profil-Plugin: Bundle passt zu den Quellen' { node "$editorPlugin/build.mjs" --check }
+# Why: the root vitest only collects src/**, and src/ may not import the plugin (rootDir), so the plugin's
+# own tests (test/) run with the plugin folder as root.
+Invoke-Step 'Profil-Plugin: Tests' { npx vitest run --root $editorPlugin }
 if (-not $SkipTypecheck) {
   Invoke-Step 'Profil-Plugin: Typecheck' { npx tsc -p $editorPlugin --noEmit }
 }

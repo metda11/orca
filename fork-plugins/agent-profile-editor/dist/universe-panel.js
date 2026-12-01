@@ -207,10 +207,174 @@ function layoutUniverse(universe) {
   return layout;
 }
 
-// fork-plugins/agent-profile-editor/src/messages.ts
-var formatTokens = (tokens, locale) => new Intl.NumberFormat(locale).format(Math.round(tokens));
+// fork-plugins/agent-profile-editor/src/locale.ts
+function catalogLocale(tag) {
+  return typeof tag === "string" && /^de(?:[-_]|$)/i.test(tag) ? "de" : "en";
+}
 var plural = (count, one, many) => count === 1 ? one : many;
-var M = {
+function localizedCatalog(catalogs, readLocale) {
+  return new Proxy(catalogs.en, {
+    get: (_target, key) => Reflect.get(catalogs[catalogLocale(readLocale())], key)
+  });
+}
+
+// fork-plugins/agent-profile-editor/src/messages-de.ts
+var MESSAGES_DE = {
+  title: "Agent-Profile",
+  loading: "Profile werden geladen\u2026",
+  retry: "Erneut versuchen",
+  noProfiles: "Noch keine Profile",
+  noProfilesHint: "Lege eines an, um festzulegen, was Claude beim Start l\xE4dt.",
+  profileLabel: "Profil",
+  newProfile: "Neu",
+  copyProfile: "Kopieren",
+  copyToEdit: "Zum Bearbeiten kopieren",
+  newProfileName: "Neues Profil",
+  groups: { local: "Lokal", default: "Standard", central: "Zentral" },
+  badges: { local: "Lokal", default: "Standard", central: "Zentral", account: "Konto" },
+  copyOnly: {
+    central: "Ein zentrales Profil teilt dein Team, es l\xE4sst sich hier nicht \xE4ndern.",
+    default: "Ein Standardprofil bleibt wie ausgeliefert. Kopiere es, um es zu \xE4ndern.",
+    account: "Dieses Profil ist mit einem Claude-Konto verkn\xFCpft. Eine Kopie verliert die Verkn\xFCpfung."
+  },
+  readOnlyTitle: "Schreibgesch\xFCtzt",
+  reset: {
+    outdatedTitle: "Neuere Vorlage verf\xFCgbar",
+    outdated: "Dieses Standardprofil ist eine \xE4ltere Kopie seiner Vorlage. Setze es zur\xFCck, um die aktuelle zu erhalten.",
+    editedTitle: "Ge\xE4ndertes Standardprofil",
+    edited: (backupId) => `Dieses Standardprofil weicht von seiner Vorlage ab. Beim Zur\xFCcksetzen bleibt deine Fassung als lokales Profil \u201E${backupId}\u201C erhalten.`,
+    button: "Auf Vorlage zur\xFCcksetzen",
+    resetting: "Wird zur\xFCckgesetzt\u2026",
+    done: "Auf die aktuelle Vorlage zur\xFCckgesetzt.",
+    doneWithBackup: (backupId) => `Auf die aktuelle Vorlage zur\xFCckgesetzt. Deine Fassung ist als \u201E${backupId}\u201C erhalten.`,
+    failureTitle: "Nicht zur\xFCckgesetzt",
+    reasons: {
+      unknown_default: "Orca hat keine Vorlage f\xFCr dieses Profil.",
+      shadowed_by_central: "Ein zentrales Profil mit dieser ID verdeckt das Standardprofil.",
+      unavailable: "Dieses Orca kann keine Profile speichern."
+    }
+  },
+  fields: {
+    id: "ID",
+    idHint: "Buchstaben, Ziffern, Bindestrich und Unterstrich, bis zu 64 Zeichen.",
+    idInvalid: "Nur Buchstaben, Ziffern, Bindestrich und Unterstrich verwenden (1 bis 64 Zeichen).",
+    idTaken: "Diese ID verwendet bereits ein anderes Profil.",
+    name: "Name",
+    nameRequired: "Ein Name ist erforderlich.",
+    group: "Gruppe",
+    description: "Beschreibung",
+    permissionsNote: "Hinweis zu Berechtigungen"
+  },
+  unchangedNote: "Modell, Berechtigungen und System-Prompt bleiben unver\xE4ndert.",
+  weight: {
+    title: "Kontextgewicht",
+    total: "Gesamtgewicht",
+    measured: "Gemessen (Plugins)",
+    estimated: "Gesch\xE4tzt (MCP, etwa 3.000 je Server)",
+    atLeast: "mindestens",
+    measuring: (n) => `${n} ${plural(n, "Plugin wird", "Plugins werden")} gemessen`,
+    failed: (n) => `${n} ${plural(n, "Messung ist", "Messungen sind")} fehlgeschlagen und nicht mitgez\xE4hlt`,
+    unknown: (n) => `${n} ${plural(n, "Plugin ist", "Plugins sind")} nicht installiert und nicht mitgez\xE4hlt`,
+    dirs: (n) => `${n} ${plural(n, "Plugin-Ordner l\xE4sst", "Plugin-Ordner lassen")} sich nicht messen und ${plural(n, "ist", "sind")} nicht mitgez\xE4hlt`,
+    unavailableTitle: "Gewichte nicht verf\xFCgbar",
+    unavailable: {
+      runtime_unavailable: "Orca war nicht erreichbar, daher werden keine Gewichte angezeigt.",
+      refused: "Orca hat das Lesen der Gewichte abgelehnt.",
+      timeout: "Das Lesen der Gewichte hat zu lange gedauert.",
+      too_large: "Die Antwort mit den Gewichten war zu gro\xDF.",
+      failed: "Die Gewichte konnten nicht gelesen werden."
+    },
+    accountOnly: {
+      ssh: "Dieser Arbeitsbereich l\xE4uft auf einem SSH-Host: Nur die Plugins deines Kontos werden gewogen.",
+      runtime: "Dieser Arbeitsbereich l\xE4uft auf einem anderen Host: Nur die Plugins deines Kontos werden gewogen.",
+      wsl: "Dieser Arbeitsbereich liegt in WSL: Nur die Plugins deines Kontos werden gewogen.",
+      "no-workspace": "Kein Arbeitsbereich ist ge\xF6ffnet: Nur die Plugins deines Kontos werden gewogen."
+    },
+    mcpJsonNote: "Die .mcp.json des Arbeitsbereichs wird nicht ber\xFCcksichtigt."
+  },
+  plugins: {
+    title: "Plugins",
+    mode: { default: "Claude-Standard", custom: "Eigene Auswahl" },
+    backToDefault: "Zur\xFCck zum Claude-Standard",
+    firstSwitchNote: "Ein geschaltetes Plugin macht aus dem Claude-Standard eine feste Liste: Sp\xE4ter installierte Plugins bleiben f\xFCr dieses Profil aus.",
+    organization: "Organisation \u2013 l\xE4dt immer",
+    notInstalled: "Nicht installiert",
+    empty: "Keine Plugins installiert.",
+    switchLabel: (name) => `Plugin ${name}`
+  },
+  delta: {
+    measured: (formatted) => `+${formatted} gemessen`,
+    estimated: (formatted) => `+~${formatted} MCP gesch\xE4tzt`,
+    measuring: "wird gemessen\u2026",
+    failed: "Messung fehlgeschlagen",
+    none: "\u2013"
+  },
+  mcp: {
+    title: "MCP-Server",
+    strictLabel: "Nur Profil-Server laden",
+    strictHint: "Aus: Claude l\xE4dt die Server deiner Plugins und des Arbeitsbereichs. An: nur die hier aufgef\xFChrten Server.",
+    strictSaves: (formatted) => `Spart ~${formatted} gesch\xE4tzt`,
+    strictCosts: (formatted) => `Kostet ~${formatted} gesch\xE4tzt`,
+    noProfileServers: "Dieses Profil hat keine eigenen MCP-Server. Neue Server-Konfigurationen anzulegen geh\xF6rt nicht zu diesem Editor.",
+    fromPlugin: "aus einem Plugin",
+    fromWorkspace: "aus dem Arbeitsbereich",
+    notLoaded: "nicht geladen",
+    readOnlyNote: "Server aus Plugins und dem Arbeitsbereich folgen den Plugin-Schaltern und lassen sich nicht einzeln schalten.",
+    switchLabel: (name) => `MCP-Server ${name}`
+  },
+  tip: {
+    badge: (runs) => `Keine Nutzung in ${runs} L\xE4ufen erkannt`,
+    text: (runs) => `Kein Skill-, Agent- oder MCP-Aufruf in den letzten ${runs} L\xE4ufen erkannt`
+  },
+  save: {
+    save: "Speichern",
+    create: "Profil anlegen",
+    saving: "Wird gespeichert\u2026",
+    discard: "\xC4nderungen verwerfen",
+    saved: "Gespeichert. Im Start-Picker ausw\xE4hlbar.",
+    confirmDiscardTitle: "Ungespeicherte \xC4nderungen verwerfen?",
+    confirmDiscard: "Verwerfen",
+    keepEditing: "Weiter bearbeiten",
+    restored: "Ungespeicherter Entwurf wiederhergestellt.",
+    changedTitle: "Inzwischen ge\xE4ndert",
+    changed: "Dieses Profil wurde ge\xE4ndert, nachdem du mit dem Bearbeiten begonnen hast.",
+    reload: "Neu laden",
+    saveAsCopy: "Als Kopie speichern",
+    gone: "Das bearbeitete Profil gibt es nicht mehr. Der Entwurf wurde verworfen.",
+    failureTitle: "Nicht gespeichert",
+    reasons: {
+      invalid_profile: "Das Profil ist ung\xFCltig. Name und ID pr\xFCfen.",
+      account_profile: "Ein mit einem Claude-Konto verkn\xFCpftes Profil l\xE4sst sich hier nicht \xE4ndern. Kopiere es stattdessen.",
+      default_read_only: "Ein Standardprofil l\xE4sst sich nicht \xE4ndern. Kopiere es stattdessen.",
+      reserved_default_id: "Diese ID geh\xF6rt zu einem Standardprofil.",
+      central_id: "Ein zentrales Profil verwendet diese ID bereits.",
+      id_taken: "Diese ID verwendet bereits ein anderes Profil.",
+      not_found: "Das Profil gibt es nicht mehr.",
+      conflict: "Das Profil wurde ge\xE4ndert, nachdem du mit dem Bearbeiten begonnen hast.",
+      unknown_mcp_server: "Ein MCP-Server dieses Profils wurde nicht gefunden.",
+      unavailable: "Dieses Orca kann keine Profile speichern."
+    },
+    requestFailed: {
+      runtime_unavailable: "Orca war nicht erreichbar.",
+      refused: "Orca hat die Anfrage abgelehnt.",
+      timeout: "Orca hat zu lange f\xFCr die Antwort gebraucht.",
+      too_large: "Die Anfrage war zu gro\xDF.",
+      failed: "Die Anfrage ist fehlgeschlagen."
+    }
+  },
+  loadFailed: {
+    runtime_unavailable: "Orca war nicht erreichbar. L\xE4uft die App?",
+    refused: "Orca hat das Auflisten der Profile abgelehnt.",
+    timeout: "Orca hat zu lange f\xFCr die Antwort gebraucht.",
+    too_large: "Die Profilliste war zu gro\xDF.",
+    failed: "Die Profile konnten nicht geladen werden."
+  },
+  tipsBasis: "Tipps stammen aus deinen letzten L\xE4ufen. Erkannt werden Skills, Subagenten und MCP-Aufrufe, Slash-Befehle und Hooks nicht.",
+  usageUnavailable: "Nutzungstipps sind nicht verf\xFCgbar: Die Nutzungserfassung ist aus oder hat noch keine L\xE4ufe."
+};
+
+// fork-plugins/agent-profile-editor/src/messages-en.ts
+var MESSAGES_EN = {
   title: "Agent profiles",
   loading: "Loading profiles\u2026",
   retry: "Try again",
@@ -364,6 +528,17 @@ var M = {
   usageUnavailable: "Usage tips are not available: usage tracking is off or has no runs yet."
 };
 
+// fork-plugins/agent-profile-editor/src/messages.ts
+var formatTokens = (tokens, locale) => new Intl.NumberFormat(locale).format(Math.round(tokens));
+function uiLocale() {
+  try {
+    return env.locale;
+  } catch {
+    return void 0;
+  }
+}
+var M = localizedCatalog({ en: MESSAGES_EN, de: MESSAGES_DE }, uiLocale);
+
 // src/shared/agent-profile/universe/profile-start-decision.ts
 function decideProfileStart(args) {
   const refuse = (code) => ({ kind: "refuse", code });
@@ -392,9 +567,124 @@ function preflightVerdict(findings) {
   return { blocked: errors.length > 0, errors, warnings };
 }
 
-// fork-plugins/agent-profile-editor/src/universe-messages.ts
-var plural2 = (count, one, many) => count === 1 ? one : many;
-var U = {
+// fork-plugins/agent-profile-editor/src/universe-messages-de.ts
+var UNIVERSE_DE = {
+  title: "Profil-Universum",
+  loading: "Profilkarte wird geladen\u2026",
+  refresh: "Aktualisieren",
+  retry: "Erneut versuchen",
+  methodMissing: "Dieses Orca unterst\xFCtzt die Profilkarte nicht. Daf\xFCr ist der INNONAV-Fork von Orca n\xF6tig (Start und Gewichte kommen von ihm).",
+  empty: {
+    title: "Noch keine Profile",
+    description: "Lege im Editor ein Profil an, dann erscheint es hier."
+  },
+  unnamedRole: "Ohne Gruppe",
+  tokens: (formatted) => `${formatted} Token`,
+  atLeast: "mindestens",
+  more: {
+    profiles: (n) => `+${n} ${plural(n, "weiteres Profil", "weitere Profile")} in der Tabelle`,
+    plugins: (n) => `+${n}`
+  },
+  unknownWeight: "Gewicht unbekannt",
+  mapLabel: "Profilkarte: Fl\xE4che ist Kontextgewicht",
+  tableLabel: "Profile",
+  columns: { profile: "Profil", role: "Rolle", weight: "Gewicht", plugins: "Plugins" },
+  legend: {
+    title: "So liest du die Karte",
+    area: "Fl\xE4che ist Kontextgewicht: erst Rollen, dann Profile, dann Plugins.",
+    shared: "Geteiltes Plugin: von zwei oder mehr Profilen geladen.",
+    synced: "Synchronisiert: deine Organisation erzwingt es in jedem Profil.",
+    mcp: "MCP-Server: ein Pauschalwert, keine Messung.",
+    pending: "Wird gemessen: als schmale Kachel, bis die Zahl da ist."
+  },
+  badge: {
+    shared: (count) => `geteilt \xD7${count}`,
+    synced: "synchronisiert",
+    mcp: "MCP gesch\xE4tzt",
+    measuring: "wird gemessen",
+    failed: "nicht gemessen",
+    central: "Zentral",
+    default: "Standard",
+    local: "Lokal",
+    account: "Konto"
+  },
+  weights: {
+    workspaceMissing: "Kein Arbeitsbereich ist ge\xF6ffnet: Nur die Plugins deines Kontos werden gewogen.",
+    unavailable: "Es werden keine Gewichte angezeigt, daher sind alle Fl\xE4chen gleich gro\xDF."
+  },
+  card: {
+    back: "Zur\xFCck zur Karte",
+    brings: "Plugins, die es l\xE4dt",
+    noPlugins: "Es l\xE4dt keine Plugins.",
+    implicitPlugins: "L\xE4dt, was in deinem Konto aktiviert ist. Den Editor \xF6ffnen, um die Liste zu sehen.",
+    switchesOff: "Schaltet ab",
+    nothingOff: "Nichts",
+    mcpEstimated: (count, formatted) => `${count} MCP-Server, etwa ${formatted} Token (gesch\xE4tzt)`,
+    weight: "Gewicht",
+    measured: "Gemessen (Plugins)",
+    estimated: "Gesch\xE4tzt (MCP)",
+    model: "Modell",
+    permissions: "Berechtigungen",
+    toolsAllowed: (n) => `${n} erlaubt`,
+    toolsDenied: (n) => `${n} gesperrt`,
+    unmeasured: (n) => `${n} ${plural(n, "Plugin ist", "Plugins sind")} nicht gemessen und nicht mitgez\xE4hlt`,
+    unknown: (n) => `${n} ${plural(n, "Plugin ist", "Plugins sind")} nicht installiert und nicht mitgez\xE4hlt`,
+    dirs: (n) => `${n} ${plural(n, "Plugin-Ordner l\xE4sst", "Plugin-Ordner lassen")} sich nicht messen und ${plural(n, "ist", "sind")} nicht mitgez\xE4hlt`,
+    sharedWith: (n) => `auch in ${n} ${plural(n, "anderen Profil", "anderen Profilen")}`
+  },
+  editor: {
+    open: "Im Editor \xF6ffnen",
+    view: "Im Editor ansehen",
+    // The panel title comes from the manifest, which has no translations: keep its English name.
+    hint: "Das Panel \u201EAgent profiles\u201C in der rechten Seitenleiste \xF6ffnen, um dieses Profil zu bearbeiten."
+  },
+  start: {
+    button: (workspace) => `In ${workspace} starten`,
+    starting: "Wird gestartet\u2026",
+    started: "Gestartet. Das Claude-Terminal ist im Arbeitsbereich ge\xF6ffnet.",
+    failedTitle: "Nicht gestartet",
+    findings: "Die Vorabpr\xFCfung hat gefunden:",
+    refused: {
+      no_workspace: "\xD6ffne einen Arbeitsbereich, um ein Profil darin zu starten.",
+      unknown: "Das Profil gibt es nicht mehr.",
+      stale: "Das Profil wurde ge\xE4ndert, seit die Karte gezeichnet wurde. Die Karte wird neu geladen.",
+      host_unsupported: "Profile starten nur auf diesem Computer, nicht auf einem entfernten Host, in WSL oder im Web-Client.",
+      account_unsupported: "Ein mit einem Claude-Konto verkn\xFCpftes Profil kann noch nicht starten."
+    },
+    runtime: {
+      runtime_unavailable: "Orca war nicht erreichbar.",
+      refused: "Orca hat den Start abgelehnt.",
+      timeout: "Orca hat zu lange gebraucht, um das Profil zu starten.",
+      too_large: "Die Antwort war zu gro\xDF.",
+      failed: "Der Start ist fehlgeschlagen."
+    }
+  },
+  preflight: {
+    checking: "Das Profil wird auf diesem Computer gepr\xFCft\u2026",
+    blockedTitle: "Start ist gesperrt",
+    blocked: "Behebe das zuerst auf diesem Computer und pr\xFCfe dann erneut:",
+    recheck: "Erneut pr\xFCfen",
+    warningsTitle: "Startet mit Warnungen",
+    unavailable: "Das Profil konnte nicht vorab gepr\xFCft werden. Der Start pr\xFCft es."
+  },
+  central: {
+    title: "Zentraler Profilordner",
+    unreadable: (path) => `Der Ordner kann nicht gelesen werden: ${path}. Seine Profile fehlen in der Karte.`,
+    writable: (path) => `Andere Benutzer k\xF6nnen in ${path} schreiben und damit diese Profile \xE4ndern.`,
+    invalid: (file) => `${file} ist kein g\xFCltiges Profil und wird ausgelassen.`,
+    duplicate: (file, id) => `${file} wiederholt die Profil-ID "${id}" und wird ausgelassen.`
+  },
+  loadFailed: {
+    runtime_unavailable: "Orca war nicht erreichbar. L\xE4uft die App?",
+    refused: "Orca hat das Lesen der Profile abgelehnt.",
+    timeout: "Orca hat zu lange f\xFCr die Antwort gebraucht.",
+    too_large: "Die Profilliste war zu gro\xDF.",
+    failed: "Die Profile konnten nicht geladen werden."
+  }
+};
+
+// fork-plugins/agent-profile-editor/src/universe-messages-en.ts
+var UNIVERSE_EN = {
   title: "Profile universe",
   loading: "Loading the profile map\u2026",
   refresh: "Refresh",
@@ -408,7 +698,7 @@ var U = {
   tokens: (formatted) => `${formatted} tokens`,
   atLeast: "at least",
   more: {
-    profiles: (n) => `+${n} more ${plural2(n, "profile", "profiles")} in the table`,
+    profiles: (n) => `+${n} more ${plural(n, "profile", "profiles")} in the table`,
     plugins: (n) => `+${n}`
   },
   unknownWeight: "weight unknown",
@@ -445,7 +735,7 @@ var U = {
     implicitPlugins: "Loads whatever your account has enabled. Open the editor to see the list.",
     switchesOff: "Switches off",
     nothingOff: "Nothing",
-    mcpEstimated: (count, formatted) => `${count} MCP ${plural2(count, "server", "servers")}, about ${formatted} tokens (estimated)`,
+    mcpEstimated: (count, formatted) => `${count} MCP ${plural(count, "server", "servers")}, about ${formatted} tokens (estimated)`,
     weight: "Weight",
     measured: "Measured (plugins)",
     estimated: "Estimated (MCP)",
@@ -453,10 +743,10 @@ var U = {
     permissions: "Permissions",
     toolsAllowed: (n) => `${n} allowed`,
     toolsDenied: (n) => `${n} denied`,
-    unmeasured: (n) => `${n} ${plural2(n, "plugin is", "plugins are")} not measured and not counted`,
-    unknown: (n) => `${n} ${plural2(n, "plugin is", "plugins are")} not installed and not counted`,
-    dirs: (n) => `${n} plugin ${plural2(n, "folder", "folders")} cannot be measured and not counted`,
-    sharedWith: (n) => `also in ${n} other ${plural2(n, "profile", "profiles")}`
+    unmeasured: (n) => `${n} ${plural(n, "plugin is", "plugins are")} not measured and not counted`,
+    unknown: (n) => `${n} ${plural(n, "plugin is", "plugins are")} not installed and not counted`,
+    dirs: (n) => `${n} plugin ${plural(n, "folder", "folders")} cannot be measured and not counted`,
+    sharedWith: (n) => `also in ${n} other ${plural(n, "profile", "profiles")}`
   },
   editor: {
     open: "Open in editor",
@@ -507,6 +797,9 @@ var U = {
     failed: "The profiles could not be loaded."
   }
 };
+
+// fork-plugins/agent-profile-editor/src/universe-messages.ts
+var U = localizedCatalog({ en: UNIVERSE_EN, de: UNIVERSE_DE }, uiLocale);
 function centralWarningText(warning) {
   switch (warning.code) {
     case "central_folder_unreadable":
