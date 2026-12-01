@@ -1475,22 +1475,15 @@ function WeightSection(props) {
   return /* @__PURE__ */ jsxs(Stack, { gap: "sm", children: [
     /* @__PURE__ */ jsx(Heading, { level: 2, children: M.weight.title }),
     /* @__PURE__ */ jsx(Progress, { label: M.weight.total, value: bar.percent }),
-    /* @__PURE__ */ jsxs(Row, { justify: "between", align: "center", children: [
-      /* @__PURE__ */ jsx(Text, { weight: "semibold", children: M.weight.total }),
-      /* @__PURE__ */ jsxs(Text, { weight: "semibold", children: [
-        prefix,
-        formatTokens(total, locale)
-      ] })
-    ] }),
+    /* @__PURE__ */ jsx(WeightLine, { label: M.weight.total, value: `${prefix}${formatTokens(total, locale)}`, strong: true }),
     /* @__PURE__ */ jsx(
-      KeyValue,
+      WeightLine,
       {
-        items: [
-          { label: M.weight.measured, value: `${prefix}${formatTokens(bar.measured, locale)}` },
-          { label: M.weight.estimated, value: formatTokens(bar.estimated, locale) }
-        ]
+        label: M.weight.measured,
+        value: `${prefix}${formatTokens(bar.measured, locale)}`
       }
     ),
+    /* @__PURE__ */ jsx(WeightLine, { label: M.weight.estimated, value: formatTokens(bar.estimated, locale) }),
     bar.atLeast ? /* @__PURE__ */ jsx(Text, { size: "xs", muted: true, children: M.weight.measuring(measuring) }) : null,
     bar.failedPlugins.length > 0 ? /* @__PURE__ */ jsx(Text, { size: "xs", tone: "warning", children: M.weight.failed(bar.failedPlugins.length) }) : null,
     bar.unknownPlugins.length > 0 ? /* @__PURE__ */ jsx(Text, { size: "xs", tone: "warning", children: M.weight.unknown(bar.unknownPlugins.length) }) : null,
@@ -1500,6 +1493,13 @@ function WeightSection(props) {
       " ",
       M.weight.mcpJsonNote
     ] }) : null
+  ] });
+}
+function WeightLine(props) {
+  const weight = props.strong ? "semibold" : "regular";
+  return /* @__PURE__ */ jsxs(Box, { direction: "row", justify: "between", align: "start", gap: "sm", children: [
+    /* @__PURE__ */ jsx(Box, { grow: true, shrink: true, children: /* @__PURE__ */ jsx(Text, { weight, muted: !props.strong, children: props.label }) }),
+    /* @__PURE__ */ jsx(Box, { shrink: false, children: /* @__PURE__ */ jsx(Text, { weight, children: props.value }) })
   ] });
 }
 
