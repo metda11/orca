@@ -1429,6 +1429,12 @@ function UniverseTable(props) {
         { key: "plugins", label: U.columns.plugins, align: "end", hideBelow: "md" }
       ],
       rows,
+      selectionMode: "single",
+      onSelectionChange: ({ keys }) => {
+        if (keys[0] !== void 0) {
+          selectProfile(keys[0]);
+        }
+      },
       onRowAction: ({ key }) => selectProfile(key)
     }
   );

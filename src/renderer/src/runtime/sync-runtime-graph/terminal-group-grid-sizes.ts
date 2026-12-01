@@ -17,7 +17,7 @@ function readDefaultPaneFit(
       const cell = readTerminalStableCellSize(terminal)
       if (
         terminal.options.fontSize !== defaultFontSize ||
-        container.matches('[data-has-title], [data-has-recent-images]') ||
+        container.matches('[data-has-title], [data-has-recent-images], [data-has-profile-chip]') ||
         container.querySelector(':scope > .pane-top-banner') ||
         !terminal.element ||
         !cell ||
