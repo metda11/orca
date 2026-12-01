@@ -30,6 +30,30 @@ export function shouldOfferAgentProfilePicker(args: {
   )
 }
 
+/**
+ * Whether a quick start (keyboard shortcut, floating terminal button) asks which profile to use.
+ * Such a start names no surface, so it only asks when Claude would open as a terminal anyway (the
+ * user prefers the CLI over the chat for Claude); the user can switch quick starts back to plain.
+ */
+export function shouldOfferQuickStartProfilePicker(args: {
+  agent: string
+  /** The user's surface choice for this agent is the chat: the start opens a chat, no profile applies. */
+  prefersChat: boolean
+  /** The user's opt-out: false starts quick starts directly, without a profile. */
+  askOnQuickStart: boolean
+  /** Not remote, WSL or web-hosted. */
+  hostIsLocal: boolean
+  profileRootSet: boolean
+}): boolean {
+  return (
+    args.agent === 'claude' &&
+    !args.prefersChat &&
+    args.askOnQuickStart &&
+    args.hostIsLocal &&
+    args.profileRootSet
+  )
+}
+
 export type AgentProfileStartBlock = 'catalog' | 'refused' | 'preflight_failed' | 'checking'
 
 /** Whether Start is open for the chosen row; the measurement of weight never enters this. */
