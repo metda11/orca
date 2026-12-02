@@ -33,7 +33,10 @@ export const UNIVERSE_EN = {
     title: 'How to read the map',
     area: 'Area is context weight: roles, then profiles, then plugins.',
     shared: { term: 'Shared plugin', text: 'loaded by two or more profiles.' },
-    synced: { term: 'Synced', text: 'your organization forces it into every profile.' },
+    synced: {
+      term: 'Synced',
+      text: 'from your organization; loads while Claude’s own settings keep it on or the profile names it.'
+    },
     mcp: { term: 'MCP servers', text: 'a flat estimate, not a measurement.' },
     pending: 'Measuring: shown as a thin tile until the number arrives.'
   },

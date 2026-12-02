@@ -322,6 +322,8 @@ var MESSAGES_DE = {
     backToDefault: "Zur\xFCck zum Claude-Standard",
     firstSwitchNote: "Ein geschaltetes Plugin macht aus dem Claude-Standard eine feste Liste: Sp\xE4ter installierte Plugins bleiben f\xFCr dieses Profil aus.",
     organization: "Organisation \u2013 l\xE4dt immer",
+    organizationOff: "Organisation \u2013 in Claudes Einstellungen aus",
+    organizationByProfile: "Organisation \u2013 in Claudes Einstellungen aus, in diesem Profil an",
     notInstalled: "Nicht installiert",
     empty: "Keine Plugins installiert.",
     switchLabel: (name) => `Plugin ${name}`
@@ -505,6 +507,8 @@ var MESSAGES_EN = {
     backToDefault: "Back to Claude default",
     firstSwitchNote: "Switching one plugin turns the Claude default into a fixed list: plugins you install later stay off for this profile.",
     organization: "Organization \u2013 always loads",
+    organizationOff: "Organization \u2013 off in Claude\u2019s settings",
+    organizationByProfile: "Organization \u2013 off in Claude\u2019s settings, on in this profile",
     notInstalled: "Not installed",
     empty: "No plugins are installed.",
     switchLabel: (name) => `Plugin ${name}`
@@ -733,7 +737,10 @@ var UNIVERSE_DE = {
     title: "So liest du die Karte",
     area: "Fl\xE4che ist Kontextgewicht: erst Rollen, dann Profile, dann Plugins.",
     shared: { term: "Geteiltes Plugin", text: "von zwei oder mehr Profilen geladen." },
-    synced: { term: "Synchronisiert", text: "deine Organisation erzwingt es in jedem Profil." },
+    synced: {
+      term: "Synchronisiert",
+      text: "von deiner Organisation; l\xE4dt, solange Claudes eigene Einstellungen es anlassen oder das Profil es nennt."
+    },
     mcp: { term: "MCP-Server", text: "ein Pauschalwert, keine Messung." },
     pending: "Wird gemessen: als schmale Kachel, bis die Zahl da ist."
   },
@@ -873,7 +880,10 @@ var UNIVERSE_EN = {
     title: "How to read the map",
     area: "Area is context weight: roles, then profiles, then plugins.",
     shared: { term: "Shared plugin", text: "loaded by two or more profiles." },
-    synced: { term: "Synced", text: "your organization forces it into every profile." },
+    synced: {
+      term: "Synced",
+      text: "from your organization; loads while Claude\u2019s own settings keep it on or the profile names it."
+    },
     mcp: { term: "MCP servers", text: "a flat estimate, not a measurement." },
     pending: "Measuring: shown as a thin tile until the number arrives."
   },
@@ -1233,6 +1243,15 @@ async function openInEditor(profileId) {
 // fork-plugins/agent-profile-editor/src/jsx-runtime.ts
 import { Fragment, jsx, jsxs } from "orca/jsx-runtime";
 
+// fork-plugins/agent-profile-editor/src/panel-weight.tsx
+function WeightLine(props) {
+  const weight = props.strong ? "semibold" : "regular";
+  return /* @__PURE__ */ jsxs(Box, { direction: "row", justify: "between", align: "start", gap: "sm", children: [
+    /* @__PURE__ */ jsx(Box, { grow: true, shrink: true, children: /* @__PURE__ */ jsx(Text, { weight, muted: !props.strong, children: props.label }) }),
+    /* @__PURE__ */ jsx(Box, { shrink: false, children: /* @__PURE__ */ jsx(Text, { weight, children: props.value }) })
+  ] });
+}
+
 // fork-plugins/agent-profile-editor/src/universe-card.tsx
 function PluginLine(props) {
   const { plugin: plugin2 } = props;
@@ -1372,26 +1391,30 @@ function UniverseCard(props) {
     ] }),
     profile.origin === "central" ? /* @__PURE__ */ jsx(CentralWarnings, { warnings: view.warnings }) : null,
     /* @__PURE__ */ jsx(Separator, {}),
-    /* @__PURE__ */ jsx(
-      KeyValue,
-      {
-        label: U.card.weight,
-        items: profile.tokens === null ? [{ label: U.card.weight, value: U.unknownWeight }] : [
-          {
-            label: U.card.weight,
-            value: `${prefix}${formatTokens(profile.tokens.total, locale)}`
-          },
-          {
-            label: U.card.measured,
-            value: `${prefix}${formatTokens(profile.tokens.measured, locale)}`
-          },
-          {
-            label: U.card.estimated,
-            value: formatTokens(profile.tokens.estimated, locale)
-          }
-        ]
-      }
-    ),
+    profile.tokens === null ? /* @__PURE__ */ jsx(WeightLine, { label: U.card.weight, value: U.unknownWeight }) : /* @__PURE__ */ jsxs(Stack, { gap: "xs", children: [
+      /* @__PURE__ */ jsx(
+        WeightLine,
+        {
+          label: U.card.weight,
+          value: `${prefix}${formatTokens(profile.tokens.total, locale)}`,
+          strong: true
+        }
+      ),
+      /* @__PURE__ */ jsx(
+        WeightLine,
+        {
+          label: U.card.measured,
+          value: `${prefix}${formatTokens(profile.tokens.measured, locale)}`
+        }
+      ),
+      /* @__PURE__ */ jsx(
+        WeightLine,
+        {
+          label: U.card.estimated,
+          value: formatTokens(profile.tokens.estimated, locale)
+        }
+      )
+    ] }),
     /* @__PURE__ */ jsxs(Stack, { gap: "xs", children: [
       /* @__PURE__ */ jsx(Heading, { level: 3, children: U.card.brings }),
       profile.implicitPlugins && profile.plugins.length === 0 ? /* @__PURE__ */ jsx(Text, { size: "sm", muted: true, children: U.card.implicitPlugins }) : profile.plugins.length === 0 ? /* @__PURE__ */ jsx(Text, { size: "sm", muted: true, children: U.card.noPlugins }) : profile.plugins.map((plugin2) => /* @__PURE__ */ jsxs(Stack, { gap: "none", children: [

@@ -35,7 +35,10 @@ export const UNIVERSE_DE: UniverseMessages = {
     title: 'So liest du die Karte',
     area: 'Fläche ist Kontextgewicht: erst Rollen, dann Profile, dann Plugins.',
     shared: { term: 'Geteiltes Plugin', text: 'von zwei oder mehr Profilen geladen.' },
-    synced: { term: 'Synchronisiert', text: 'deine Organisation erzwingt es in jedem Profil.' },
+    synced: {
+      term: 'Synchronisiert',
+      text: 'von deiner Organisation; lädt, solange Claudes eigene Einstellungen es anlassen oder das Profil es nennt.'
+    },
     mcp: { term: 'MCP-Server', text: 'ein Pauschalwert, keine Messung.' },
     pending: 'Wird gemessen: als schmale Kachel, bis die Zahl da ist.'
   },

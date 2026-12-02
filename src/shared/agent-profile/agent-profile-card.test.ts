@@ -52,6 +52,26 @@ describe('describeAgentProfile', () => {
     expect(card.brings.plugins?.map((p) => [p.id, p.locked])).toEqual([['b@m', true]])
   })
 
+  it('neither lists nor weighs a synced plugin Claude’s own settings switch off', () => {
+    const orgOff: AgentProfileCardReading = {
+      ...reading,
+      inventory: {
+        ...reading.inventory,
+        plugins: reading.inventory.plugins.map((p) =>
+          p.scope === 'synced' ? { ...p, enabled: false } : p
+        )
+      }
+    }
+    const card = describeAgentProfile(
+      local({ id: 'p', name: 'P', enabledPlugins: ['a@m'] }),
+      orgOff
+    )
+    expect(card.brings.plugins?.map((p) => p.id)).toEqual(['a@m'])
+    expect(card.weight?.measured.tokens).toBe(100)
+    // Claude's settings switched it off, not the profile.
+    expect(card.switchesOff.plugins).toEqual([])
+  })
+
   it('counts plugin and workspace servers as off under a strict MCP scope', () => {
     const card = describeAgentProfile(
       local({ id: 'p', name: 'P', mcpServers: { own: { command: 'x' } } }),

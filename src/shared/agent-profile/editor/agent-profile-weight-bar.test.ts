@@ -68,6 +68,27 @@ describe('profileWeightBar', () => {
     expect(off.percent).toBeLessThan(before.percent)
   })
 
+  it('reaches 100 with every switch on while Claude’s own settings keep an org plugin off', () => {
+    const orgOff = reading({
+      inventory: {
+        ...reading().inventory,
+        plugins: [
+          ...reading().inventory.plugins,
+          plugin('org@synced', { scope: 'synced', enabled: false, mcpServers: ['wiki'] })
+        ]
+      },
+      measurements: { ...reading().measurements, 'org@synced': 400 }
+    })
+    const allOn = profileWeightBar(draft({ enabledPlugins: ['lean@m', 'fat@m', 'off@m'] }), orgOff)
+    expect(allOn).toMatchObject({ measured: 2000, estimated: MCP, percent: 100 })
+    // Named by the profile it loads, and the maximum counts it as well.
+    const named = profileWeightBar(
+      draft({ enabledPlugins: ['lean@m', 'fat@m', 'off@m', 'org@synced'] }),
+      orgOff
+    )
+    expect(named).toMatchObject({ measured: 2400, estimated: 2 * MCP, percent: 100 })
+  })
+
   it('keeps measured and estimated apart', () => {
     const bar = profileWeightBar(
       draft({ mcpServerNames: ['a', 'b'], profileMcpServerNames: ['a', 'b'] }),
