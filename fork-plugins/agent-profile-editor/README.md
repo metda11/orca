@@ -170,4 +170,57 @@ the runtime and test kit in `resources/plugins/declarative/`, so a test can `mou
 scenario from `src/panel.check.ts` (`test/panel-narrow-layout.test.ts` pins the rows that must wrap in a
 320 px sidebar). Not `orca plugin test`: its Node runner refuses the panel's imports from `src/shared/`.
 
+## Screenshots
+
+Images of the panels for issues and reviews come from `orca plugin shot`. For fixed data, shoot a
+scenario of the panel's check file (`src/panel.check.ts` for `editor`, `src/universe-panel.check.ts`
+for `universe`):
+
+```
+orca plugin shot fork-plugins/agent-profile-editor --panel universe --scenario three-per-role --width 320 --theme dark --out <file>.png --json
+```
+
+- Orca's desktop app runs on this machine with its window minimized or hidden. Minimize it by hand; an
+  agent never steers the user's window. With the window on screen Orca refuses (`invalid_argument`:
+  "shot --scenario draws its preview inside Orca's window, so it needs the window hidden or minimized").
+- Pass the plugin folder. The plugin need not be loaded or approved: the CLI runs the scenario itself,
+  as `orca plugin check` does, and Orca only draws the tree it is sent, without looking up the plugin.
+- Components panels only, so not `solar`. An unknown scenario name fails and lists the panel's scenarios.
+- `--theme` always applies here and changes no setting. Without `--out` the PNG lands in the plugin
+  folder's `.orca/shots/` (git-ignored).
+- Without `--scenario`, `orca plugin shot <plugin-key> --panel <id>` shoots the live panel with your
+  real profiles (also `solar`); the plugin must then be loaded and approved (see [Load it](#load-it)).
+
+### Look at every image
+
+A scenario shot can return an old frame of Orca's window instead of the preview without noticing:
+the command still answers `settled: true`, `themeApplied: true` and no `errors`. The PNG then shows
+Orca's left sidebar (logo, search, projects; at 480 px also the start of the tab bar) in the theme
+the window last had. On 2026-12-01 this happened to 4 of 6 shots in a dev Orca on `main` 0b46dc0c75
+(branch `evidence/91-live`; the 480 px shots without a theme and with `--theme dark` of the same run
+were right). The 8 shots of 2026-12-02 in the installed Orca 1.4.287 were all right (branch
+`evidence/81-82-plugin-shots`). So:
+
+- Look at each PNG before using it: it must show the panel, e.g. its heading "Profile universe".
+- Two shots that differ only in `--theme` but are byte-identical are an old frame.
+- Shoot again. A scenario shot changes nothing in Orca, the plugin or its data.
+
+Why, read from the code (the shot code is the same in Orca 1.4.287 and in this fork, unchanged
+upstream as of 2026-12-02): Orca draws the preview over everything at the window's top-left corner
+(`PluginShotReplaySurface.tsx`), where the left sidebar is. Before capturing it waits until the
+preview has a size in the DOM and for two animation frames, which fall back to a 100 ms timer when a
+hidden window does not tick them (`plugin-view-replay.ts`, `plugin-view-panel-settle.ts`). The
+capture (`capturePage(rect, { stayHidden: true })` in `src/main/plugins/view/plugin-view-capture.ts`)
+then gets the last frame the window composited; if the minimized window has not composited since
+the preview appeared, that is the old window content (the old images of 2026-12-01 show earlier
+relative times in the sidebar, and the 320 px light and dark ones are byte-identical). Its only retry is for a near-empty frame
+(`looksBlank`), and `themeApplied` and `settled` come from the DOM, not from the image.
+
+Not the cause: a missing plugin approval (the replay never looks the plugin up, and the right shots
+of 2026-12-01 came from the same run, where `orca plugin dev load` still answered
+`approval_required`) and `--theme` (the dark 480 px shot is dark). Not found out: why the window did
+not paint in time on 2026-12-01. The dev build there runs the same shot code and Electron (45.4.1) as 1.4.287; its window
+was minimized with `ShowWindow(SW_MINIMIZE)` from another process, on 2026-12-02 by hand. Not
+reproduced.
+
 Fork rules and the upstream sync checklist: [CLAUDE.md](../../CLAUDE.md#profil-editor-orca-plugin).
