@@ -2,7 +2,7 @@ import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
-import { readClaudePluginFolder } from './claude-plugin-contents'
+import { readClaudePluginFolder, readClaudePluginMcpConfigs } from './claude-plugin-contents'
 
 let base: string | null = null
 
@@ -121,5 +121,36 @@ name: reviewer
       'playwright'
     ])
     expect((await readClaudePluginFolder(join(base, 'gone'))).problem).toBe('missing-folder')
+  })
+})
+
+describe('readClaudePluginMcpConfigs', () => {
+  it('reads the configs from where the names come from; the first config of a name wins', async () => {
+    base = await mkdtemp(join(tmpdir(), 'orca-plugin-inventory-'))
+    const root = join(base, 'plugin')
+    await file(
+      join(root, '.claude-plugin', 'plugin.json'),
+      JSON.stringify({
+        name: 'p',
+        mcpServers: { inline: { command: 'a' }, both: { command: 'm' } }
+      })
+    )
+    await file(
+      join(root, '.mcp.json'),
+      JSON.stringify({
+        _readme: 'x',
+        mcpServers: { both: { command: 'f' }, file: { args: ['${CLAUDE_PLUGIN_ROOT}/s.js'] } }
+      })
+    )
+
+    expect(await readClaudePluginMcpConfigs(root)).toEqual({
+      inline: { command: 'a' },
+      both: { command: 'm' },
+      file: { args: ['${CLAUDE_PLUGIN_ROOT}/s.js'] }
+    })
+    // Claude does not load a plugin whose manifest does not parse, so there is nothing to copy.
+    await file(join(root, '.claude-plugin', 'plugin.json'), '{ broken')
+    expect(await readClaudePluginMcpConfigs(root)).toEqual({})
+    expect(await readClaudePluginMcpConfigs(join(base, 'gone'))).toEqual({})
   })
 })

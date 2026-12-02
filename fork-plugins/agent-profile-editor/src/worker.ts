@@ -12,6 +12,7 @@ import type { ProfileRunUsageSlice } from '../../../src/shared/agent-profile/edi
 import { profileWeightsTarget } from '../../../src/shared/agent-profile/editor/agent-profile-weights-target'
 import type { EditorFailure } from '../../../src/shared/agent-profile/editor/editor-failure'
 import { failureFromRuntimeError } from '../../../src/cli/agent-profile-editor-client/editor-request-error'
+import { refuseForeignMcpFolders } from '../../../src/cli/agent-profile-editor-client/editor-save-request'
 import {
   isProfileEditorPluginKey,
   PROFILE_EDITOR_PANEL_ID
@@ -192,6 +193,14 @@ export default function activate(orca: OrcaWorkerApi): void {
 
   orca.panels.handle('editor.save', async (request): Promise<SaveAnswer> => {
     try {
+      // A server picked from a workspace is read from that folder; only open workspaces qualify.
+      const refused = await refuseForeignMcpFolders(
+        request,
+        async () => (await orca.host.call('workspace.list')).workspaces
+      )
+      if (refused) {
+        return { ok: true, result: refused }
+      }
       const result = await callRuntime<AgentProfileSaveResult>(
         'claudePlugins.profileEditorSave',
         request,

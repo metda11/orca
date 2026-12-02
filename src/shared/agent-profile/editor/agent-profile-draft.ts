@@ -1,4 +1,4 @@
-import type { ClaudeAgentProfile } from '../agent-profile-types'
+import type { ClaudeAgentProfile, ClaudeProfileMcpServer } from '../agent-profile-types'
 import type { WeighableInventory } from '../profile-context-weight'
 import { freshAgentProfileId } from './agent-profile-copy'
 import type {
@@ -6,6 +6,8 @@ import type {
   AgentProfileEditorFields,
   RedactedAgentProfile
 } from './agent-profile-editor-types'
+import type { McpServerSource } from './agent-profile-mcp-sources'
+import type { NewMcpServerConfig } from './agent-profile-new-mcp-server'
 
 type PluginRef = Pick<WeighableInventory, 'plugins'>
 
@@ -44,18 +46,35 @@ export function newAgentProfileDraft(
   }
 }
 
-/** Trim, turn empty text into an absent field and drop duplicate list entries. */
+/** Sources of the chosen names only; a source the scope does not use has nothing to copy. */
+function chosenSources(
+  names: readonly string[] | null,
+  sources: Readonly<Record<string, McpServerSource>> | undefined
+): Record<string, McpServerSource> | undefined {
+  if (!sources) {
+    return undefined
+  }
+  const picked = (names ?? []).filter((name) => Object.hasOwn(sources, name))
+  return picked.length > 0
+    ? Object.fromEntries(picked.map((name) => [name, sources[name]]))
+    : undefined
+}
+
+/** Trim, turn empty text into an absent field and drop duplicate list entries and unused sources. */
 export function normalizeEditorFields(fields: AgentProfileEditorFields): AgentProfileEditorFields {
   const group = trimmedOrUndefined(fields.group)
   const description = trimmedOrUndefined(fields.description)
   const permissionsNote = trimmedOrUndefined(fields.permissionsNote)
+  const mcpServerNames = fields.mcpServerNames ? unique(fields.mcpServerNames) : null
+  const mcpServerSources = chosenSources(mcpServerNames, fields.mcpServerSources)
   return {
     name: fields.name.trim(),
     ...(group === undefined ? {} : { group }),
     ...(description === undefined ? {} : { description }),
     ...(permissionsNote === undefined ? {} : { permissionsNote }),
     enabledPlugins: fields.enabledPlugins ? unique(fields.enabledPlugins) : null,
-    mcpServerNames: fields.mcpServerNames ? unique(fields.mcpServerNames) : null
+    mcpServerNames,
+    ...(mcpServerSources ? { mcpServerSources } : {})
   }
 }
 
@@ -63,32 +82,43 @@ export function normalizeAgentProfileDraft(draft: AgentProfileDraft): AgentProfi
   return {
     id: draft.id,
     ...normalizeEditorFields(draft),
+    // Picks that are switched off stay in the draft, so they can come back before a save.
+    ...(draft.mcpServerSources ? { mcpServerSources: draft.mcpServerSources } : {}),
     pluginDirs: draft.pluginDirs,
     profileMcpServerNames: draft.profileMcpServerNames
   }
 }
 
-/** The fields a save sends; the id and the read-only parts of the draft stay out. */
+/** The fields a save sends; the id, the read-only parts and sources for the base's own servers stay out. */
 export function editorFieldsOf(draft: AgentProfileDraft): AgentProfileEditorFields {
+  const own = new Set(draft.profileMcpServerNames)
+  const sources = draft.mcpServerSources
+    ? Object.fromEntries(Object.entries(draft.mcpServerSources).filter(([name]) => !own.has(name)))
+    : undefined
   return normalizeEditorFields({
     name: draft.name,
     group: draft.group,
     description: draft.description,
     permissionsNote: draft.permissionsNote,
     enabledPlugins: draft.enabledPlugins,
-    mcpServerNames: draft.mcpServerNames
+    mcpServerNames: draft.mcpServerNames,
+    mcpServerSources: sources
   })
 }
 
 function comparable(draft: AgentProfileDraft): string {
   const fields = editorFieldsOf(draft)
+  const sources = fields.mcpServerSources ?? {}
   return JSON.stringify([
     fields.name,
     fields.group ?? null,
     fields.description ?? null,
     fields.permissionsNote ?? null,
     fields.enabledPlugins ? [...fields.enabledPlugins].sort() : null,
-    fields.mcpServerNames ? [...fields.mcpServerNames].sort() : null
+    fields.mcpServerNames ? [...fields.mcpServerNames].sort() : null,
+    Object.keys(sources)
+      .sort()
+      .map((name) => [name, sources[name]])
   ])
 }
 
@@ -144,19 +174,55 @@ export function setStrictMcpScope(
   }
 }
 
-/** Only the profile's own servers have a config to keep, so only they can be switched, and only while strict. */
+/**
+ * Switch one server of the strict scope, only while strict. The profile's own servers keep their
+ * config; any other name needs a source (passed here for a workspace or plugin server, or recorded
+ * before), from which main copies the config on save. A workspace or plugin pick switched off is
+ * dropped again; a new server stays, so its form need not be typed twice.
+ */
 export function toggleMcpServerInDraft(
   draft: AgentProfileDraft,
   name: string,
-  on: boolean
+  on: boolean,
+  source?: McpServerSource
 ): AgentProfileDraft {
-  if (draft.mcpServerNames === null || !draft.profileMcpServerNames.includes(name)) {
+  if (draft.mcpServerNames === null) {
+    return draft
+  }
+  const own = draft.profileMcpServerNames.includes(name)
+  const known = draft.mcpServerSources?.[name]
+  if (!own && !known && !(on && source)) {
     return draft
   }
   const names = on
     ? unique([...draft.mcpServerNames, name])
     : draft.mcpServerNames.filter((entry) => entry !== name)
-  return { ...draft, mcpServerNames: names }
+  if (own) {
+    return { ...draft, mcpServerNames: names }
+  }
+  const { [name]: _dropped, ...others } = draft.mcpServerSources ?? {}
+  const keep = on ? (known ?? source) : known?.kind === 'new' ? known : undefined
+  return {
+    ...draft,
+    mcpServerNames: names,
+    mcpServerSources: keep ? { ...others, [name]: keep } : others
+  }
+}
+
+/** Adds a server typed into the editor's form to the strict scope, switched on. */
+export function addNewMcpServerToDraft(
+  draft: AgentProfileDraft,
+  name: string,
+  config: NewMcpServerConfig
+): AgentProfileDraft {
+  if (draft.mcpServerNames === null || draft.profileMcpServerNames.includes(name)) {
+    return draft
+  }
+  return {
+    ...draft,
+    mcpServerNames: unique([...draft.mcpServerNames, name]),
+    mcpServerSources: { ...draft.mcpServerSources, [name]: { kind: 'new', config } }
+  }
 }
 
 export type DraftBaseState = 'current' | 'changed' | 'gone'
@@ -192,25 +258,40 @@ export function weighableProfile(
   }
 }
 
+type McpServerRefusal = 'unknown_mcp_server' | 'invalid_mcp_server'
+
+/** A config main read for one source, or why it could not. */
+export type ResolvedMcpServerConfig =
+  | { ok: true; config: ClaudeProfileMcpServer }
+  | { ok: false; reason: McpServerRefusal }
+
 /**
- * The profile to store: everything outside the editor's fields comes from `base`, the server
- * configs are picked from it by name, and the account link never survives a save.
+ * The profile to store: everything outside the editor's fields comes from `base`, a server's
+ * config comes from `base` by name or else from `resolved` (what main read for the sources), and
+ * the account link never survives a save.
  */
 export function applyEditorFieldsToProfile(
   base: ClaudeAgentProfile | null,
   id: string,
-  rawFields: AgentProfileEditorFields
-): { ok: true; profile: ClaudeAgentProfile } | { ok: false; reason: 'unknown_mcp_server' } {
+  rawFields: AgentProfileEditorFields,
+  resolved: Readonly<Record<string, ResolvedMcpServerConfig>> = {}
+): { ok: true; profile: ClaudeAgentProfile } | { ok: false; reason: McpServerRefusal } {
   const fields = normalizeEditorFields(rawFields)
   let mcpServers: ClaudeAgentProfile['mcpServers']
   if (fields.mcpServerNames) {
     const configs = base?.mcpServers ?? {}
-    if (fields.mcpServerNames.some((name) => !Object.hasOwn(configs, name))) {
-      return { ok: false, reason: 'unknown_mcp_server' }
+    const picked: [string, ClaudeProfileMcpServer][] = []
+    for (const name of fields.mcpServerNames) {
+      // The profile's own server wins a name clash with a source.
+      const read: ResolvedMcpServerConfig = Object.hasOwn(configs, name)
+        ? { ok: true, config: configs[name] }
+        : (resolved[name] ?? { ok: false, reason: 'unknown_mcp_server' })
+      if (!read.ok) {
+        return { ok: false, reason: read.reason }
+      }
+      picked.push([name, structuredClone(read.config)])
     }
-    mcpServers = Object.fromEntries(
-      fields.mcpServerNames.map((name) => [name, structuredClone(configs[name])])
-    )
+    mcpServers = Object.fromEntries(picked)
   }
   const {
     id: _id,

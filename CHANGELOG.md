@@ -4,6 +4,10 @@ Fork-specific changes on top of stablyai/orca. Format: [Keep a Changelog](https:
 
 ## [Unreleased]
 
+### Added
+
+- Profile editor: MCP servers can be switched one by one in the strict scope (#70). Besides the profile's own servers, the servers of the focused workspace (`.mcp.json`) and of every installed plugin are switches; saving copies the chosen server's config into the profile (main reads it, the panel only sends name and source: `fields.mcpServerSources` in `claudePlugins.profileEditorSave`). A plugin server is stored as `plugin_<plugin>_<server>` (same tool names as when the plugin loads it) with `${CLAUDE_PLUGIN_ROOT}` written out; the copy is a snapshot, and the start check reports a script that moved after a plugin update. **Add server** creates a new stdio, HTTP or SSE server whose environment and header values must be `${VARIABLE}` references: checked in the panel and again in main (new refusal `invalid_mcp_server`), the form is not persisted, and the worker refuses a source folder that is not an open workspace on this machine. The plugin inventory entry carries `sourceFolder` for a directory-marketplace plugin. MCP server rows put their note under the switch, as in #107.
+
 ### Fixed
 
 - Profile editor panel: the context-weight numbers (total, measured, estimated) stay on one line in a narrow sidebar. Before, at 320 px the KeyValue value column left them a few pixels, so `24,000` stood one digit per line; now the label wraps and the number keeps its width (`panel-weight.tsx`, `WeightLine`).

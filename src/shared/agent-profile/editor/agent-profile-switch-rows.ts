@@ -5,6 +5,11 @@ import {
 } from '../profile-context-weight'
 import { togglePluginInDraft, weighableProfile } from './agent-profile-draft'
 import type { AgentProfileDraft, ProfileWeightReading } from './agent-profile-editor-types'
+import {
+  mcpServerCandidates,
+  type McpServerCandidate,
+  type McpServerSourceKind
+} from './agent-profile-mcp-sources'
 
 export type PluginMeasurementStatus = 'measured' | 'measuring' | 'failed' | 'none'
 
@@ -23,10 +28,12 @@ export type PluginSwitchRow = {
 }
 
 export type McpSwitchRow = {
+  /** The server's name; in strict mode also its key in the profile (a plugin's server as `plugin_<plugin>_<server>`). */
   name: string
-  source: 'profile' | 'plugin' | 'workspace'
+  /** `new`: typed into the editor's form, not saved yet. */
+  source: 'profile' | McpServerSourceKind
   on: boolean
-  /** Only the profile's own servers, and only while the MCP scope is strict. */
+  /** Only while the MCP scope is strict; a workspace, plugin or new server is copied into the profile on save. */
   switchable: boolean
   estimatedDelta: number
 }
@@ -124,7 +131,43 @@ function lockedServerEstimate(weight: ProfileContextWeight, pluginName: string):
     .reduce((sum, server) => sum + server.tokens, 0)
 }
 
-function mcpRows(draft: AgentProfileDraft, reading: ProfileWeightReading): McpSwitchRow[] {
+/**
+ * What the strict scope can take in besides the profile's own servers, in a stable order: new
+ * servers, then the workspace's and the plugins' servers (a recorded pick keeps its source when the
+ * workspace moved on), then picks no longer offered. The first entry of a name wins.
+ */
+export function strictMcpServerCandidates(
+  draft: AgentProfileDraft,
+  reading: Pick<ProfileWeightReading, 'inventory'>,
+  workspaceCwd: string | null
+): McpServerCandidate[] {
+  const picks = Object.entries(draft.mcpServerSources ?? {}).map(([name, source]) => ({
+    name,
+    source
+  }))
+  const offered = mcpServerCandidates(reading.inventory, workspaceCwd).map(
+    (candidate) => picks.find((pick) => pick.name === candidate.name) ?? candidate
+  )
+  const taken = new Set(draft.profileMcpServerNames)
+  const candidates: McpServerCandidate[] = []
+  for (const candidate of [
+    ...picks.filter((pick) => pick.source.kind === 'new'),
+    ...offered,
+    ...picks
+  ]) {
+    if (!taken.has(candidate.name)) {
+      taken.add(candidate.name)
+      candidates.push(candidate)
+    }
+  }
+  return candidates
+}
+
+function mcpRows(
+  draft: AgentProfileDraft,
+  reading: ProfileWeightReading,
+  workspaceCwd: string | null
+): McpSwitchRow[] {
   const strict = draft.mcpServerNames !== null
   const chosen = new Set(draft.mcpServerNames ?? [])
   const rows: McpSwitchRow[] = draft.profileMcpServerNames.map((name) => ({
@@ -134,27 +177,45 @@ function mcpRows(draft: AgentProfileDraft, reading: ProfileWeightReading): McpSw
     switchable: strict,
     estimatedDelta: strict && chosen.has(name) ? ESTIMATED_TOKENS_PER_MCP_SERVER : 0
   }))
+  if (strict) {
+    for (const { name, source } of strictMcpServerCandidates(draft, reading, workspaceCwd)) {
+      const on = chosen.has(name)
+      rows.push({
+        name,
+        source: source.kind,
+        on,
+        switchable: true,
+        estimatedDelta: on ? ESTIMATED_TOKENS_PER_MCP_SERVER : 0
+      })
+    }
+    return rows
+  }
   const defaults = weigh(withStrict(draft, false), reading).estimated.mcpServers
   for (const server of defaults) {
     rows.push({
       name: server.name,
       source: server.source,
-      on: !strict,
+      on: true,
       switchable: false,
-      estimatedDelta: strict ? 0 : server.tokens
+      estimatedDelta: server.tokens
     })
   }
   return rows
 }
 
-/** One row per switch with what it adds, measured and estimated kept apart. Pure: no request per flip. */
+/**
+ * One row per switch with what it adds, measured and estimated kept apart. Pure: no request per
+ * flip. `workspaceCwd` is the folder the weights were read for; without it the workspace's servers
+ * cannot be picked.
+ */
 export function profileEditorSwitchRows(
   draft: AgentProfileDraft,
-  reading: ProfileWeightReading
+  reading: ProfileWeightReading,
+  workspaceCwd: string | null = null
 ): ProfileEditorSwitchRows {
   return {
     plugins: pluginRows(draft, reading),
-    mcp: mcpRows(draft, reading),
+    mcp: mcpRows(draft, reading, workspaceCwd),
     strict: {
       on: draft.mcpServerNames !== null,
       estimatedWithStrict: weigh(withStrict(draft, true), reading).estimated.tokens,

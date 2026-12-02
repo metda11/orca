@@ -1,4 +1,15 @@
-import { Badge, Callout, Heading, Row, Separator, Stack, Switch, Text } from './orca-api'
+import {
+  Badge,
+  Button,
+  Callout,
+  Heading,
+  read,
+  Row,
+  Separator,
+  Stack,
+  Switch,
+  Text
+} from './orca-api'
 import type {
   McpSwitchRow,
   PluginSwitchRow,
@@ -7,8 +18,9 @@ import type {
 import type { UnusedPluginTip } from '../../../src/shared/agent-profile/editor/agent-profile-unused-tips'
 import { formatTokens, M } from './messages'
 import { PluginModeRow } from './panel-profile-header'
-import { setStrictMcp, toggleMcp, togglePlugin } from './panel-draft-edits'
-import type { StoredDraft } from './panel-state'
+import { openMcpServerForm, setStrictMcp, toggleMcp, togglePlugin } from './panel-draft-edits'
+import { McpServerForm } from './panel-mcp-form'
+import { mcpServerForm, type StoredDraft } from './panel-state'
 
 function pluginDelta(row: PluginSwitchRow, locale: string): string {
   const parts: string[] = []
@@ -103,6 +115,9 @@ function mcpNote(row: McpSwitchRow): string | null {
   if (row.source === 'plugin') {
     return M.mcp.fromPlugin
   }
+  if (row.source === 'new') {
+    return M.mcp.newServer
+  }
   return row.source === 'workspace' ? M.mcp.fromWorkspace : null
 }
 
@@ -135,12 +150,14 @@ export function McpSwitches(props: {
             }`
           : ''}
       </Text>
-      {stored.draft.profileMcpServerNames.length === 0 && strict ? (
+      {stored.draft.profileMcpServerNames.length === 0 &&
+      stored.draft.mcpServerNames?.length === 0 ? (
         <Callout tone="neutral">{M.mcp.noProfileServers}</Callout>
       ) : null}
       {rows.mcp.length > 0 ? <Separator /> : null}
       {rows.mcp.map((row) => (
-        <Row key={`${row.source}:${row.name}`} justify="between" align="center" gap="sm">
+        // Note under the switch, like the plugin rows: side by side they overlap in a 320 px sidebar (#107).
+        <Stack key={`${row.source}:${row.name}`} gap="xs">
           <Switch
             label={row.name}
             checked={row.on}
@@ -158,11 +175,31 @@ export function McpSwitches(props: {
               .filter((part): part is string => part !== null)
               .join(' · ')}
           </Text>
-        </Row>
+        </Stack>
       ))}
+      {strict && editable ? <AddMcpServer rows={rows} /> : null}
       <Text size="xs" muted>
-        {M.mcp.readOnlyNote}
+        {strict ? M.mcp.copyNote : M.mcp.readOnlyNote}
       </Text>
     </Stack>
   )
+}
+
+/** The button that opens the form, or the form itself; names already listed cannot be taken again. */
+function AddMcpServer(props: { rows: ProfileEditorSwitchRows }) {
+  const form = read(mcpServerForm)
+  if (!form) {
+    return (
+      <Row>
+        <Button size="sm" variant="outline" icon="add" onPress={openMcpServerForm}>
+          {M.mcp.add.open}
+        </Button>
+      </Row>
+    )
+  }
+  // A new server that is switched off may be typed again under its name; it is replaced.
+  const taken = new Set(
+    props.rows.mcp.filter((row) => row.source !== 'new' || row.on).map((row) => row.name)
+  )
+  return <McpServerForm form={form} takenNames={taken} />
 }

@@ -16,6 +16,15 @@ with every switch, and a plugin your recent runs never called gets a tip.
   account is never changed (a copy drops the link). Saving only ever replaces the one local profile.
 - Only the profile's name, group, description, permissions note, plugin list and MCP scope are edited.
   Model, permissions, tools and system prompt stay as they are.
+- MCP servers: with **Load only profile servers** on, every server can be switched one by one: the
+  profile's own, the workspace's (`.mcp.json` of the focused workspace) and every installed plugin's.
+  Saving copies the config of a workspace or plugin server into the profile; the panel only sends the
+  name and where it comes from, main reads and stores the config (it never reaches the panel). A plugin
+  server is stored as `plugin_<plugin>_<server>`, so its tools keep the names Claude gives them when the
+  plugin loads (`mcp__plugin_<plugin>_<server>__<tool>`), and `${CLAUDE_PLUGIN_ROOT}` is written out as the
+  plugin's folder. **Add server** creates a new one (stdio: command and arguments; HTTP/SSE: URL);
+  environment and header values are only `${VARIABLE}` references (`Bearer ${VARIABLE}` for a header),
+  checked in the panel and again in main, and the form itself is not kept when the panel closes.
 - Weights: measured (plugins, `claude plugin details`) and estimated (MCP, a flat 3,000 tokens per
   server) are shown apart. A switch recomputes the bar in the panel, without a request.
 - The tip ("No skill, agent or MCP call detected in the last N runs") needs at least 3 recent runs of
@@ -100,9 +109,13 @@ organization, a dashed one still measuring or not measured.
 - The panels need Orca 1.4.248 or later (the `Box` component), the desktop app (components panels do not run
   in the browser client or on mobile) and the INNONAV fork of Orca (the runtime methods are fork code).
 
-- MCP: only plugins, the "Load only profile servers" scope and the profile's own servers can be
-  switched. Servers of the workspace `.mcp.json` and of plugins are listed, not switched one by one, and
-  creating new server configs is not part of the editor.
+- MCP: a copied workspace or plugin server is a snapshot. A later change to the `.mcp.json`, a plugin update
+  or a new generation folder of a synced plugin (`~gN`) does not reach it; the start check then reports the
+  script that moved (`mcp_script_missing`). Switch the server off and on again and save to take a fresh
+  copy. Relative paths in a workspace config stay relative to the folder the agent starts in.
+- A new server's arguments and URL are stored as typed: only environment and header values are held to
+  `${VARIABLE}` references (and the URL to no user or password), so a token belongs there.
+- Workspace servers can only be picked in a workspace on this machine (not SSH, WSL or a paired runtime).
 - A default profile whose template changed cannot be reset here (the panel only copies it).
 - The panel needs an open workspace and the desktop app. For SSH, WSL or paired-runtime workspaces only
   the account's plugins are weighed.

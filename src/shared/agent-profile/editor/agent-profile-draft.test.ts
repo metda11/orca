@@ -3,6 +3,7 @@ import type { ClaudePluginInventoryEntry } from '../../claude-plugins/claude-plu
 import { weighProfileContext } from '../profile-context-weight'
 import type { AgentProfileDraft } from './agent-profile-editor-types'
 import {
+  addNewMcpServerToDraft,
   applyEditorFieldsToProfile,
   draftBaseState,
   draftFromProfile,
@@ -115,7 +116,7 @@ describe('strict MCP scope', () => {
     expect(setStrictMcpScope(blank, null, true).draft.mcpServerNames).toEqual([])
   })
 
-  it('switches only the profile’s own servers and only while strict', () => {
+  it('switches the profile’s own servers, and a server without a source not at all, only while strict', () => {
     expect(toggleMcpServerInDraft(withServers, 'a', false).mcpServerNames).toEqual(['b'])
     const one = toggleMcpServerInDraft(withServers, 'a', false)
     expect(toggleMcpServerInDraft(one, 'a', true).mcpServerNames).toEqual(['b', 'a'])
@@ -123,6 +124,48 @@ describe('strict MCP scope', () => {
     expect(
       toggleMcpServerInDraft({ ...withServers, mcpServerNames: null }, 'a', false).mcpServerNames
     ).toBeNull()
+  })
+
+  const repo = { kind: 'workspace' as const, cwd: '/w', name: 'repo' }
+
+  it('records where a workspace or plugin server comes from and forgets it when switched off', () => {
+    const on = toggleMcpServerInDraft(withServers, 'repo', true, repo)
+    expect(on.mcpServerNames).toEqual(['a', 'b', 'repo'])
+    expect(on.mcpServerSources).toEqual({ repo })
+    const off = toggleMcpServerInDraft(on, 'repo', false)
+    expect(off.mcpServerNames).toEqual(['a', 'b'])
+    expect(off.mcpServerSources).toEqual({})
+    expect(toggleMcpServerInDraft(blank, 'repo', true, repo)).toBe(blank)
+  })
+
+  it('keeps a new server switched off, so it can come back without typing it again', () => {
+    const config = { type: 'stdio' as const, command: 'x', args: [], env: {} }
+    const added = addNewMcpServerToDraft(withServers, 'tool', config)
+    expect(added.mcpServerNames).toEqual(['a', 'b', 'tool'])
+    const off = toggleMcpServerInDraft(added, 'tool', false)
+    expect(off.mcpServerNames).toEqual(['a', 'b'])
+    expect(off.mcpServerSources).toEqual({ tool: { kind: 'new', config } })
+    expect(toggleMcpServerInDraft(off, 'tool', true).mcpServerNames).toEqual(['a', 'b', 'tool'])
+    // Not while Claude's default is on, and never over the profile's own server.
+    expect(addNewMcpServerToDraft(blank, 'tool', config)).toBe(blank)
+    expect(addNewMcpServerToDraft(withServers, 'a', config)).toBe(withServers)
+  })
+
+  it('sends only the sources of chosen servers, and none for the base’s own names', () => {
+    const draft = {
+      ...withServers,
+      mcpServerNames: ['a', 'repo'],
+      mcpServerSources: {
+        repo,
+        a: { kind: 'workspace' as const, cwd: '/w', name: 'a' },
+        off: { kind: 'workspace' as const, cwd: '/w', name: 'off' }
+      }
+    }
+    expect(editorFieldsOf(draft).mcpServerSources).toEqual({ repo })
+    expect(editorFieldsOf({ ...draft, mcpServerNames: null })).not.toHaveProperty(
+      'mcpServerSources'
+    )
+    expect(isAgentProfileDraftDirty(withServers, draft)).toBe(true)
   })
 })
 
@@ -233,6 +276,30 @@ describe('applyEditorFieldsToProfile', () => {
       ok: true,
       profile: { id: 'p', name: 'N', model: 'opus', allowedTools: ['Read'] }
     })
+  })
+
+  it('takes a config main read for a source, and keeps the profile’s own one on a name clash', () => {
+    const result = applyEditorFieldsToProfile(
+      base,
+      'p',
+      { ...fields, mcpServerNames: ['b', 'repo'] },
+      {
+        b: { ok: true, config: { url: 'https://other' } },
+        repo: { ok: true, config: { command: 'repo-server' } }
+      }
+    )
+    expect(result).toMatchObject({
+      ok: true,
+      profile: { mcpServers: { b: { url: 'https://b' }, repo: { command: 'repo-server' } } }
+    })
+    expect(
+      applyEditorFieldsToProfile(
+        null,
+        'n',
+        { ...fields, mcpServerNames: ['x'] },
+        { x: { ok: false, reason: 'invalid_mcp_server' } }
+      )
+    ).toEqual({ ok: false, reason: 'invalid_mcp_server' })
   })
 
   it('refuses a server name the base profile has no config for', () => {

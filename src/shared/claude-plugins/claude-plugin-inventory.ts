@@ -20,6 +20,11 @@ export type ClaudePluginInventoryEntry = ClaudePluginContents & {
   version?: string
   description?: string
   installPath: string
+  /**
+   * The folder Claude reads and runs the plugin from when that is not `installPath` (a directory
+   * marketplace's own folder); `${CLAUDE_PLUGIN_ROOT}` points there.
+   */
+  sourceFolder?: string
   /** Declared plugin ids, qualified the way the CLI resolves them (bare = own marketplace). */
   dependencies: string[]
   /** Set when the folder or its manifest could not be read; contents are then empty. */

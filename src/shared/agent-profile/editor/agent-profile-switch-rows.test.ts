@@ -129,10 +129,11 @@ describe('profileEditorSwitchRows MCP', () => {
     })
   })
 
-  it('makes only the profile servers switchable in strict mode and zeroes the others', () => {
+  it('makes the profile, workspace and plugin servers switchable in strict mode, off until picked', () => {
     const rows = profileEditorSwitchRows(
       draft({ mcpServerNames: ['mine'], profileMcpServerNames: ['mine', 'other'] }),
-      reading()
+      reading(),
+      '/work'
     )
     expect(rows.mcp.find((row) => row.name === 'mine')).toMatchObject({
       on: true,
@@ -143,14 +144,60 @@ describe('profileEditorSwitchRows MCP', () => {
       on: false,
       switchable: true
     })
-    expect(rows.mcp.find((row) => row.name === 'fat:db')).toMatchObject({
-      on: false,
-      estimatedDelta: 0
-    })
-    expect(rows.mcp.find((row) => row.name === 'repo')).toMatchObject({
-      on: false,
-      estimatedDelta: 0
-    })
+    // Named as the profile would store them; a plugin server under its tool-name key.
+    expect(rows.mcp.map((row) => [row.name, row.source, row.on, row.switchable])).toEqual([
+      ['mine', 'profile', true, true],
+      ['other', 'profile', false, true],
+      ['repo', 'workspace', false, true],
+      ['plugin_fat_db', 'plugin', false, true],
+      ['plugin_fat_search', 'plugin', false, true],
+      ['plugin_org_wiki', 'plugin', false, true]
+    ])
+    expect(rows.mcp.every((row) => row.on || row.estimatedDelta === 0)).toBe(true)
+  })
+
+  it('shows a pick as on with its weight, a new server first and a pick the workspace no longer offers last', () => {
+    const rows = profileEditorSwitchRows(
+      draft({
+        mcpServerNames: ['repo', 'tracker', 'gone'],
+        mcpServerSources: {
+          gone: { kind: 'workspace', cwd: '/old', name: 'gone' },
+          repo: { kind: 'workspace', cwd: '/work', name: 'repo' },
+          tracker: { kind: 'new', config: { type: 'sse', url: 'https://t', headers: {} } }
+        }
+      }),
+      reading(),
+      '/work'
+    )
+    expect(rows.mcp.map((row) => [row.name, row.source, row.on])).toEqual([
+      ['tracker', 'new', true],
+      ['repo', 'workspace', true],
+      ['plugin_fat_db', 'plugin', false],
+      ['plugin_fat_search', 'plugin', false],
+      ['plugin_org_wiki', 'plugin', false],
+      ['gone', 'workspace', true]
+    ])
+    expect(rows.mcp.find((row) => row.name === 'repo')?.estimatedDelta).toBe(
+      ESTIMATED_TOKENS_PER_MCP_SERVER
+    )
+    expect(rows.strict.estimatedWithStrict).toBe(3 * ESTIMATED_TOKENS_PER_MCP_SERVER)
+  })
+
+  it('lists a name the profile holds once, as the profile’s own server', () => {
+    const rows = profileEditorSwitchRows(
+      draft({ mcpServerNames: [], profileMcpServerNames: ['repo', 'plugin_fat_db'] }),
+      reading(),
+      '/work'
+    )
+    expect(rows.mcp.filter((row) => row.name === 'repo')).toEqual([
+      expect.objectContaining({ source: 'profile' })
+    ])
+    expect(rows.mcp.filter((row) => row.name === 'plugin_fat_db')).toHaveLength(1)
+  })
+
+  it('offers no workspace server when the weights were not read for a folder on this machine', () => {
+    const rows = profileEditorSwitchRows(draft({ mcpServerNames: [] }), reading())
+    expect(rows.mcp.some((row) => row.source === 'workspace')).toBe(false)
   })
 
   it('prices the strict switch from both sides', () => {
