@@ -281,9 +281,10 @@ Daraus speist sich auch der Nie-benutzt-Tipp im Editor.
   nicht in einer laufenden Orca-App.
 - MCP im Editor: schaltbar sind Plugins, der strikte Scope und die eigenen Server des Profils.
   Workspace- und Plugin-Server stehen nur als Name da; neue Server-Configs lassen sich nicht anlegen.
-- Texte folgen Orcas UI-Sprache (Deutsch für `de`, sonst Englisch). Englisch bleiben die Panel-Titel
-  in der Activity-Bar, die Preflight-Befunde, das Suffix „ (copy)“ und die eigenen Texte des
-  Sonnensystems.
+- Texte folgen Orcas UI-Sprache (Deutsch für `de`, sonst Englisch), im Sonnensystem über
+  `window.orca.locale`. Englisch bleiben die Panel-Titel in der Activity-Bar (das Manifest kennt keine
+  Übersetzung), das Suffix „ (copy)“ und die Preflight-Befunde im Lauf-Protokoll einer Automation und in
+  der Fehlermeldung beim Start.
 - Der Start aus der Karte läuft über einen anderen Weg als der Picker; die Vereinheitlichung ist
   offen.
 
