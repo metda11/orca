@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { buildClaudeProfileLaunch } from './claude-profile-launch-args'
 
 const files = { settingsPath: '/tmp/p/settings.json', mcpConfigPath: '/tmp/p/mcp.json' }
+const installed = (...ids: string[]) => ids.map((id) => ({ id, scope: 'user' }))
 
 describe('buildClaudeProfileLaunch', () => {
   it('switches every other installed plugin off and scopes MCP strictly', () => {
@@ -16,7 +17,7 @@ describe('buildClaudeProfileLaunch', () => {
         allowedTools: ['Read', 'Grep'],
         appendSystemPrompt: 'Be brief.'
       },
-      { installedPluginIds: ['a@m', 'b@m'], files }
+      { installedPlugins: installed('a@m', 'b@m'), files }
     )
     expect(launch.argv).toEqual([
       '--settings',
@@ -41,6 +42,33 @@ describe('buildClaudeProfileLaunch', () => {
     })
   })
 
+  it('never writes an org-synced plugin off, so it loads as editor, picker and map show it', () => {
+    const launch = buildClaudeProfileLaunch(
+      { id: 'p4', name: 'Lean', enabledPlugins: ['a@m'] },
+      {
+        installedPlugins: [
+          { id: 'a@m', scope: 'user' },
+          { id: 'playwright@official', scope: 'user' },
+          { id: 'inno-core@synced', scope: 'synced' }
+        ],
+        files
+      }
+    )
+    expect(JSON.parse(launch.settings!.content)).toEqual({
+      enabledPlugins: { 'a@m': true, 'playwright@official': false }
+    })
+  })
+
+  it('keeps an org-synced plugin the profile names on', () => {
+    const launch = buildClaudeProfileLaunch(
+      { id: 'p5', name: 'Org', enabledPlugins: ['inno-core@synced'] },
+      { installedPlugins: [{ id: 'inno-core@synced', scope: 'synced' }], files }
+    )
+    expect(JSON.parse(launch.settings!.content)).toEqual({
+      enabledPlugins: { 'inno-core@synced': true }
+    })
+  })
+
   it('ignores the display-only fields', () => {
     const base = {
       id: 'p3',
@@ -48,7 +76,7 @@ describe('buildClaudeProfileLaunch', () => {
       enabledPlugins: ['a@m'],
       permissionMode: 'plan' as const
     }
-    const options = { installedPluginIds: ['a@m', 'b@m'], files }
+    const options = { installedPlugins: installed('a@m', 'b@m'), files }
     expect(
       buildClaudeProfileLaunch(
         { ...base, group: 'Orca', description: 'Plans.', permissionsNote: 'Asks first.' },
@@ -59,7 +87,7 @@ describe('buildClaudeProfileLaunch', () => {
 
   it('emits nothing for an empty profile', () => {
     expect(
-      buildClaudeProfileLaunch({ id: 'p2', name: 'Plain' }, { installedPluginIds: [], files })
+      buildClaudeProfileLaunch({ id: 'p2', name: 'Plain' }, { installedPlugins: [], files })
     ).toEqual({ argv: [], settings: null, mcpConfig: null })
   })
 })

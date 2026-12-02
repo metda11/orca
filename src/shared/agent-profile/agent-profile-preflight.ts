@@ -39,6 +39,11 @@ export type AgentProfilePreflightInputs = {
     id: string
     name: string
     problem?: string
+    /**
+     * Org-synced and on in Claude's own settings: a profile never writes it off
+     * (claude-profile-launch-args.ts), so those settings keep it loaded and its agents stay loadable.
+     */
+    orgSyncedOn?: boolean
     agents: readonly string[]
     mcpServers: readonly string[]
   }[]
@@ -267,7 +272,7 @@ function agentFindings(
   const enabled = profile.enabledPlugins ? new Set(profile.enabledPlugins) : null
   const known = new Set<string>([...BUILT_IN_AGENTS, ...inputs.folderAgents])
   for (const plugin of inputs.plugins) {
-    if (enabled && !enabled.has(plugin.id)) {
+    if (enabled && !enabled.has(plugin.id) && !plugin.orgSyncedOn) {
       continue
     }
     for (const name of plugin.agents) {

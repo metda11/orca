@@ -43,6 +43,18 @@
     "terminalPromptFailed": "Orca opened a terminal for {{value0}}, but could not pass it your prompt. Send the prompt in that terminal.",
     "updateServer": "Update Orca on this workspace’s server, then try again."
   },
+  "agentProfile": {
+    "card": {
+      "agentCount_one": "{{count}} agent",
+      "agentCount_other": "{{count}} agents",
+      "bringsPluginDirs_one": "{{count}} extra plugin folder (not measured)",
+      "bringsPluginDirs_other": "{{count}} extra plugin folders (not measured)",
+      "commandCount_one": "{{count}} command",
+      "commandCount_other": "{{count}} commands",
+      "skillCount_one": "{{count}} skill",
+      "skillCount_other": "{{count}} skills"
+    }
+  },
   "aiVault": {
     "scanIssues": {
       "invalidResultsSkipped_one": "Skipped {{count}} invalid Agent Session History result entry.",
@@ -1956,6 +1968,12 @@
     }
   },
   "automations": {
+    "agentProfile": {
+      "weightEstimated_one": "Estimated: about {{tokens}} tokens ({{count}} MCP server, flat guess per server)",
+      "weightEstimated_other": "Estimated: about {{tokens}} tokens ({{count}} MCP servers, flat guess per server)",
+      "weightMeasuredPending_one": "Measured: at least {{tokens}} tokens (plugins), {{count}} still measuring",
+      "weightMeasuredPending_other": "Measured: at least {{tokens}} tokens (plugins), {{count}} still measuring"
+    },
     "botEvents": {
       "orMore": "{{names}} or {{count}} others",
       "orMore_one": "{{names}} or {{count}} other",

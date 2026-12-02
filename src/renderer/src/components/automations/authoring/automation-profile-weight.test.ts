@@ -18,7 +18,16 @@ describe('shouldPollWeights', () => {
 })
 
 describe('formatWeightTokens', () => {
-  it('groups thousands', () => {
+  it('groups thousands in the active UI language (English by default)', () => {
     expect(formatWeightTokens(12345)).toBe('12,345')
+  })
+
+  it('groups thousands by the given UI locale, like the editor and map panels (#111)', () => {
+    expect(formatWeightTokens(24637, 'de')).toBe('24.637')
+    expect(formatWeightTokens(24637, 'en')).toBe('24,637')
+  })
+
+  it('shows whole tokens', () => {
+    expect(formatWeightTokens(1234.6, 'en')).toBe('1,235')
   })
 })
