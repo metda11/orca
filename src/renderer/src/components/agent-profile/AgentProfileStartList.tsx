@@ -1,6 +1,6 @@
 import { useMemo } from 'react'
 import { Badge } from '@/components/ui/badge'
-import { useTranslate } from '@/i18n/use-translate'
+import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
 import type { AgentProfileCatalogEntry } from '../../../../shared/agent-profile/agent-profile-catalog'
 import { groupAgentProfileEntries } from '../../../../shared/agent-profile/agent-profile-display'
 import { formatWeightTokens } from '../automations/authoring/automation-profile-weight'
@@ -29,6 +29,7 @@ function RowWeight({
   name: string
 }): React.JSX.Element {
   const t = useTranslate()
+  const intlLocale = useIntlLocale()
   if (weight.kind !== 'tokens') {
     return (
       <span className="text-2xs text-muted-foreground tabular-nums">
@@ -36,7 +37,7 @@ function RowWeight({
       </span>
     )
   }
-  const tokens = formatWeightTokens(weight.tokens)
+  const tokens = formatWeightTokens(weight.tokens, intlLocale)
   const label = weight.atLeast
     ? t('agentProfile.startPicker.rowWeightAtLeast', 'at least {{tokens}} tokens', { tokens })
     : t('agentProfile.startPicker.rowWeight', '~{{tokens}} tokens', { tokens })
