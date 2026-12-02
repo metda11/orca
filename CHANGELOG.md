@@ -6,6 +6,7 @@ Fork-specific changes on top of stablyai/orca. Format: [Keep a Changelog](https:
 
 ### Fixed
 
+- Start picker (#111): token numbers follow Orca's UI language like the editor and map panels (German `~24.637`, `etwa 24.000 Token`; before always `24,637`). `formatWeightTokens` now uses Upstream's `uiNumberFormat` with `useIntlLocale()` instead of a fixed `en-US`; the automation editor's weight lines share it. Counts take their singular form: the plugin line is built from one plural key per count (`agentProfile.card.skillCount`, `agentCount`, `commandCount`, joined by `bringsPluginParts`, which replaces `bringsPlugin`), so it reads `3 Skills, 0 Agenten, 1 Befehl`; `bringsPluginDirs`, `automations.agentProfile.weightEstimated` (`{{servers}}` is now `{{count}}`) and `weightMeasuredPending` (`{{plugins}}` is now `{{count}}`) got `_one`/`_other` forms. Upstream files touched: `en.json`, `de.json` (keys in the fork's `agentProfile.*` and `automations.agentProfile.*` blocks only) and `en-runtime-required.json` (+18: the twelve new plural entries, added by hand; `sync:localization-runtime-catalog` would also drop 527 unrelated entries the check reports as no longer required, see #121).
 - Profile editor panel: the context-weight numbers (total, measured, estimated) stay on one line in a narrow sidebar. Before, at 320 px the KeyValue value column left them a few pixels, so `24,000` stood one digit per line; now the label wraps and the number keeps its width (`panel-weight.tsx`, `WeightLine`).
 
 ### Security
