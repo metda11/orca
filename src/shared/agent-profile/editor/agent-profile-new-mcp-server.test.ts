@@ -94,6 +94,52 @@ describe('parseNewMcpServerForm', () => {
     }
   })
 
+  it('refuses a token written out in the arguments, named by its flag, and takes a reference', () => {
+    for (const args of [
+      '--api-key=sk-live-123',
+      '--token\nghp_abc123',
+      '-y\nx\n--GITHUB_TOKEN\nghp_abc123',
+      '--client.secret=abc'
+    ]) {
+      expect(parseNewMcpServerForm(form({ name: 'a', command: 'x', args }), none)).toEqual({
+        ok: false,
+        problems: { args: 'secret' }
+      })
+    }
+    for (const args of [
+      '--api-key=${API_KEY}',
+      '--token\n${GH_TOKEN}',
+      '--max-tokens\n4000',
+      '--token-file\n/run/token',
+      '--token\n--verbose',
+      '--api-key='
+    ]) {
+      expect(parseNewMcpServerForm(form({ name: 'a', command: 'x', args }), none).ok, args).toBe(
+        true
+      )
+    }
+  })
+
+  it('refuses a token parameter in the URL unless it is a reference', () => {
+    for (const url of [
+      'https://mcp.example.com/mcp?api_key=sk-live-123',
+      'https://x.test/mcp?x=1&access_token=abc',
+      'https://x.test/mcp?Key=abc'
+    ]) {
+      expect(parseNewMcpServerForm(form({ name: 'a', type: 'http', url }), none)).toEqual({
+        ok: false,
+        problems: { url: 'credentials' }
+      })
+    }
+    for (const url of [
+      'https://mcp.example.com/mcp?api_key=${API_KEY}',
+      'https://x.test/mcp?max_tokens=100&transport=sse',
+      'https://x.test/mcp?token='
+    ]) {
+      expect(parseNewMcpServerForm(form({ name: 'a', type: 'http', url }), none).ok, url).toBe(true)
+    }
+  })
+
   it('names unusable and taken names, and is not ok while a required field is empty', () => {
     expect(parseNewMcpServerForm(form({ name: 'a b', command: 'x' }), none)).toEqual({
       ok: false,
@@ -116,10 +162,12 @@ describe('checkNewMcpServerConfig', () => {
     expect(checkNewMcpServerConfig({ ...stdio, env: { T: 's3cret' } })).toBeNull()
     expect(checkNewMcpServerConfig({ ...stdio, cwd: '/x' })).toBeNull()
     expect(checkNewMcpServerConfig({ ...stdio, command: '  ' })).toBeNull()
+    expect(checkNewMcpServerConfig({ ...stdio, args: ['--token', 'ghp_abc'] })).toBeNull()
     const http = { type: 'http', url: 'https://x.test', headers: { A: 'Bearer ${T}' } }
     expect(checkNewMcpServerConfig(http)).toEqual(http)
     expect(checkNewMcpServerConfig({ ...http, headers: { A: 'Bearer s3cret' } })).toBeNull()
     expect(checkNewMcpServerConfig({ ...http, url: 'https://u:p@x.test' })).toBeNull()
+    expect(checkNewMcpServerConfig({ ...http, url: 'https://x.test/?api_key=sk' })).toBeNull()
     expect(checkNewMcpServerConfig({ ...http, type: 'ws' })).toBeNull()
     expect(checkNewMcpServerConfig('x')).toBeNull()
   })

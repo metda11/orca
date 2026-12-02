@@ -1,5 +1,6 @@
 // The form for a new MCP server. It lives in a panel atom that is not persisted; only a server that
-// passes the same check main runs (env and header values as `${VAR}` references) enters the draft.
+// passes the same check main runs (env and header values, and a token named in the arguments or the
+// URL query, as `${VAR}` references) enters the draft.
 import { Button, Field, Heading, Input, Row, Select, Stack, Text, Textarea } from './orca-api'
 import {
   NEW_MCP_SERVER_TYPES,
@@ -79,13 +80,17 @@ export function McpServerForm(props: { form: NewMcpServerForm; takenNames: Reado
             maxLength={2000}
             onChange={(command) => editMcpServerForm({ command })}
           />
-          <Textarea
-            label={M.mcp.add.args}
-            value={form.args}
-            placeholder={PLACEHOLDER.args}
-            rows={3}
-            onChange={(args) => editMcpServerForm({ args })}
-          />
+          <Field label={M.mcp.add.args} error={problems.args ? M.mcp.add.problems.args : undefined}>
+            <Textarea
+              label={M.mcp.add.args}
+              labelHidden
+              value={form.args}
+              placeholder={PLACEHOLDER.args}
+              rows={3}
+              invalid={problems.args !== undefined}
+              onChange={(args) => editMcpServerForm({ args })}
+            />
+          </Field>
           <Field label={M.mcp.add.env} error={problems.env ? M.mcp.add.problems.env : undefined}>
             <Textarea
               label={M.mcp.add.env}

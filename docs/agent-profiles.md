@@ -205,8 +205,9 @@ flowchart LR
   `plugin_<plugin>_<server>`, damit seine Tools dieselben Namen tragen wie beim Laden über das Plugin;
   `${CLAUDE_PLUGIN_ROOT}` wird durch den Plugin-Ordner ersetzt. **Server hinzufügen** legt einen neuen
   an (stdio: Befehl und Argumente; HTTP/SSE: URL). Werte für Umgebung und Header sind nur
-  `${VARIABLE}`-Verweise (beim Header auch `Bearer ${VARIABLE}`); das prüft das Panel und noch einmal
-  Main, und das Formular selbst wird nicht gespeichert.
+  `${VARIABLE}`-Verweise (beim Header auch `Bearer ${VARIABLE}`), ebenso ein Token nach `--api-key`
+  o. ä. in den Argumenten oder als Query-Parameter wie `api_key` in der URL; das prüft das Panel und
+  noch einmal Main, und das Formular selbst wird nicht gespeichert.
 - **Schalterliste**: Neben jedem Plugin- und MCP-Schalter steht das Gewicht, das er hinzufügt. Die
   **Gesamtleiste** oben wandert bei jedem Schalter sofort mit (ohne Anfrage an Orca).
 - **Tipp**: „In den letzten N Läufen nie benutzt“ erscheint je Plugin, wenn mindestens 3 Läufe des
@@ -290,8 +291,14 @@ Daraus speist sich auch der Nie-benutzt-Tipp im Editor.
   erreichen ihn nicht; die Startprüfung meldet dann das verschobene Skript. Neu kopieren: Server
   ausschalten und speichern, dann den wieder angebotenen Server einschalten und speichern. Relative Pfade
   einer Arbeitsbereichs-Config bleiben relativ zum Startordner.
-- Argumente und URL eines neuen Servers werden gespeichert, wie sie getippt sind; nur Werte für Umgebung
-  und Header sind auf `${VARIABLE}`-Verweise begrenzt. Ein Token gehört dorthin.
+- Ein übernommener Arbeitsbereichs-Server ist kein Projekt-Server des Repositorys mehr: Er startet in
+  jedem Arbeitsbereich, in dem das Profil startet, und das Panel zeigt vor dem Kopieren nur seinen Namen,
+  nicht seinen Befehl. Claudes Freigabe für Server aus der `.mcp.json` gilt der Datei im Repository,
+  nicht der Kopie im Profil. Übernimm darum nur Server aus Repositorys, denen du vertraust.
+- Ein Token in Argumenten oder URL eines neuen Servers erkennt Orca nur am Namen: Der Wert nach
+  `--token`, `--api-key` und ähnlichen Optionen und ein Query-Parameter wie `api_key` oder
+  `access_token` müssen `${VARIABLE}`-Verweise sein (Claude füllt sie auch dort). Ein Token mitten im
+  URL-Pfad oder unter einem anderen Namen wird gespeichert, wie es getippt ist.
 - Texte folgen Orcas UI-Sprache (Deutsch für `de`, sonst Englisch). Englisch bleiben die Panel-Titel
   in der Activity-Bar, die Preflight-Befunde, das Suffix „ (copy)“ und die eigenen Texte des
   Sonnensystems.

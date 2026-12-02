@@ -121,7 +121,7 @@ export const MESSAGES_EN = {
     readOnlyNote:
       'Servers of plugins and the workspace follow the plugin switches. Turn on “Load only profile servers” to pick them one by one.',
     copyNote:
-      'Saving copies the config of a workspace or plugin server into the profile. Later changes to the .mcp.json or a plugin update do not reach the copy; the start check reports a script that moved.',
+      'Saving copies the config of a workspace or plugin server into the profile. Later changes to the .mcp.json or a plugin update do not reach the copy; the start check reports a script that moved. A copied workspace server then starts in every workspace this profile starts in, and Claude’s approval of the repository’s .mcp.json servers does not cover the copy: copy only from a repository you trust.',
     switchLabel: (name: string) => `MCP server ${name}`,
     add: {
       open: 'Add server',
@@ -136,13 +136,14 @@ export const MESSAGES_EN = {
       url: 'URL',
       headers: 'Headers, one Name: ${VARIABLE} per line',
       secretsHint:
-        'No secret goes in here as text: environment and header values are ${VARIABLE} references that Claude fills in from the environment at the start.',
+        'No secret goes in here as text: environment and header values, and a token in the arguments (--api-key) or the URL (?api_key=), are ${VARIABLE} references that Claude fills in from the environment at the start.',
       problems: {
         nameInvalid: 'Use letters, digits, dash and underscore only (1 to 64 characters).',
         nameTaken: 'A server with this name is already listed.',
         urlInvalid: 'Enter an http or https URL.',
         urlCredentials:
-          'No user name or password in the URL: put the token in a header as ${VARIABLE}.',
+          'No user name, password or token in the URL: a token parameter (such as api_key) takes a ${VARIABLE} reference, or put the token in a header as ${VARIABLE}.',
+        args: 'A token after --token, --api-key or a similar flag must be a ${VARIABLE} reference, so no secret is stored.',
         env: 'Each line NAME=${VARIABLE}. A value written out is refused, so no secret is stored.',
         headers:
           'Each line Name: ${VARIABLE} or Name: Bearer ${VARIABLE}. A value written out is refused.'

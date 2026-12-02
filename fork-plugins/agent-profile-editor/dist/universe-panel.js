@@ -345,7 +345,7 @@ var MESSAGES_DE = {
     newServer: "neu, noch nicht gespeichert",
     notLoaded: "nicht geladen",
     readOnlyNote: "Server aus Plugins und dem Arbeitsbereich folgen den Plugin-Schaltern. Schalte \u201ENur Profil-Server laden\u201C ein, um sie einzeln zu w\xE4hlen.",
-    copyNote: "Beim Speichern kopiert Orca die Konfiguration eines Arbeitsbereichs- oder Plugin-Servers ins Profil. Sp\xE4tere \xC4nderungen an der .mcp.json oder ein Plugin-Update erreichen die Kopie nicht; die Startpr\xFCfung meldet ein verschobenes Skript.",
+    copyNote: "Beim Speichern kopiert Orca die Konfiguration eines Arbeitsbereichs- oder Plugin-Servers ins Profil. Sp\xE4tere \xC4nderungen an der .mcp.json oder ein Plugin-Update erreichen die Kopie nicht; die Startpr\xFCfung meldet ein verschobenes Skript. Ein kopierter Server aus dem Arbeitsbereich startet danach in jedem Arbeitsbereich, in dem dieses Profil startet, und Claudes Freigabe f\xFCr die .mcp.json-Server des Repositorys gilt nicht f\xFCr die Kopie: Kopiere nur aus einem Repository, dem du vertraust.",
     switchLabel: (name) => `MCP-Server ${name}`,
     add: {
       open: "Server hinzuf\xFCgen",
@@ -359,12 +359,13 @@ var MESSAGES_DE = {
       env: "Umgebung, ein NAME=${VARIABLE} pro Zeile",
       url: "URL",
       headers: "Header, ein Name: ${VARIABLE} pro Zeile",
-      secretsHint: "Kein Geheimnis geh\xF6rt hier als Text hinein: Werte f\xFCr Umgebung und Header sind ${VARIABLE}-Verweise, die Claude beim Start aus der Umgebung f\xFCllt.",
+      secretsHint: "Kein Geheimnis geh\xF6rt hier als Text hinein: Werte f\xFCr Umgebung und Header sowie ein Token in den Argumenten (--api-key) oder der URL (?api_key=) sind ${VARIABLE}-Verweise, die Claude beim Start aus der Umgebung f\xFCllt.",
       problems: {
         nameInvalid: "Nur Buchstaben, Ziffern, Bindestrich und Unterstrich (1 bis 64 Zeichen).",
         nameTaken: "Ein Server mit diesem Namen steht schon in der Liste.",
         urlInvalid: "Gib eine http- oder https-URL ein.",
-        urlCredentials: "Kein Benutzername oder Passwort in der URL: Leg den Token als ${VARIABLE} in einen Header.",
+        urlCredentials: "Kein Benutzername, Passwort oder Token in der URL: Ein Token-Parameter (etwa api_key) braucht einen ${VARIABLE}-Verweis, oder leg den Token als ${VARIABLE} in einen Header.",
+        args: "Ein Token nach --token, --api-key oder einer \xE4hnlichen Option muss ein ${VARIABLE}-Verweis sein, damit kein Geheimnis gespeichert wird.",
         env: "Jede Zeile NAME=${VARIABLE}. Ein ausgeschriebener Wert wird abgelehnt, damit kein Geheimnis gespeichert wird.",
         headers: "Jede Zeile Name: ${VARIABLE} oder Name: Bearer ${VARIABLE}. Ein ausgeschriebener Wert wird abgelehnt."
       },
@@ -527,7 +528,7 @@ var MESSAGES_EN = {
     newServer: "new, not saved yet",
     notLoaded: "not loaded",
     readOnlyNote: "Servers of plugins and the workspace follow the plugin switches. Turn on \u201CLoad only profile servers\u201D to pick them one by one.",
-    copyNote: "Saving copies the config of a workspace or plugin server into the profile. Later changes to the .mcp.json or a plugin update do not reach the copy; the start check reports a script that moved.",
+    copyNote: "Saving copies the config of a workspace or plugin server into the profile. Later changes to the .mcp.json or a plugin update do not reach the copy; the start check reports a script that moved. A copied workspace server then starts in every workspace this profile starts in, and Claude\u2019s approval of the repository\u2019s .mcp.json servers does not cover the copy: copy only from a repository you trust.",
     switchLabel: (name) => `MCP server ${name}`,
     add: {
       open: "Add server",
@@ -541,12 +542,13 @@ var MESSAGES_EN = {
       env: "Environment, one NAME=${VARIABLE} per line",
       url: "URL",
       headers: "Headers, one Name: ${VARIABLE} per line",
-      secretsHint: "No secret goes in here as text: environment and header values are ${VARIABLE} references that Claude fills in from the environment at the start.",
+      secretsHint: "No secret goes in here as text: environment and header values, and a token in the arguments (--api-key) or the URL (?api_key=), are ${VARIABLE} references that Claude fills in from the environment at the start.",
       problems: {
         nameInvalid: "Use letters, digits, dash and underscore only (1 to 64 characters).",
         nameTaken: "A server with this name is already listed.",
         urlInvalid: "Enter an http or https URL.",
-        urlCredentials: "No user name or password in the URL: put the token in a header as ${VARIABLE}.",
+        urlCredentials: "No user name, password or token in the URL: a token parameter (such as api_key) takes a ${VARIABLE} reference, or put the token in a header as ${VARIABLE}.",
+        args: "A token after --token, --api-key or a similar flag must be a ${VARIABLE} reference, so no secret is stored.",
         env: "Each line NAME=${VARIABLE}. A value written out is refused, so no secret is stored.",
         headers: "Each line Name: ${VARIABLE} or Name: Bearer ${VARIABLE}. A value written out is refused."
       },

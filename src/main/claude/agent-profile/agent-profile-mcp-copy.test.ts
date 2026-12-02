@@ -22,6 +22,9 @@ async function setup() {
   base = await mkdtemp(join(tmpdir(), 'orca-mcp-copy-'))
   const work = join(base, 'work')
   const pluginRoot = join(base, 'cache', 'inno-core~g4')
+  // A directory-marketplace plugin: Claude runs it from its own folder, the cache copy is stale.
+  const marketFolder = join(base, 'market', 'tool')
+  const marketCache = join(base, 'cache', 'tool', '1.0.0')
   await file(join(work, '.mcp.json'), {
     mcpServers: { repo: { command: 'repo-server', env: { TOKEN: 's3cret' } } }
   })
@@ -34,8 +37,15 @@ async function setup() {
       }
     }
   })
+  await file(join(marketFolder, '.mcp.json'), {
+    mcpServers: { live: { command: 'node', args: ['${CLAUDE_PLUGIN_ROOT}/live.js'] } }
+  })
+  await file(join(marketCache, '.mcp.json'), {
+    mcpServers: { live: { command: 'node', args: ['${CLAUDE_PLUGIN_ROOT}/stale.js'] } }
+  })
   const plugins = [
     { id: 'inno-core@synced', name: 'inno-core', installPath: pluginRoot },
+    { id: 'tool@local', name: 'tool', installPath: marketCache, sourceFolder: marketFolder },
     {
       id: 'gone@m',
       name: 'gone',
@@ -52,7 +62,7 @@ async function setup() {
     },
     readPluginConfigs: (root) => readClaudePluginMcpConfigs(root)
   }
-  return { work, pluginRoot, deps, asked }
+  return { work, pluginRoot, marketFolder, deps, asked }
 }
 
 describe('resolveMcpServerSources', () => {
@@ -90,6 +100,18 @@ describe('resolveMcpServerSources', () => {
     })
     // The plugins are read as a session in that workspace loads them.
     expect(asked).toEqual([work])
+  })
+
+  it('copies a directory-marketplace plugin server from the folder Claude runs it from', async () => {
+    const { marketFolder, deps } = await setup()
+    expect(
+      await resolveMcpServerSources(
+        { plugin_tool_live: { kind: 'plugin', cwd: null, pluginId: 'tool@local', server: 'live' } },
+        deps
+      )
+    ).toEqual({
+      plugin_tool_live: { ok: true, config: { command: 'node', args: [`${marketFolder}/live.js`] } }
+    })
   })
 
   it('answers unknown for what cannot be read where it was picked', async () => {

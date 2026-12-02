@@ -2,8 +2,9 @@ import type { ClaudeProfileMcpServer } from '../agent-profile-types'
 
 /**
  * A server the editor creates from its form. Secrets never appear as text: `env` and `headers`
- * hold only `${VAR}` references, which Claude fills from the environment at the start. The panel
- * checks this as the person types; main checks it again before anything is stored.
+ * hold only `${VAR}` references, which Claude fills from the environment at the start, and so does
+ * a token in the arguments or the URL query, recognised by its name (`--api-key`, `access_token`).
+ * The panel checks this as the person types; main checks it again before anything is stored.
  */
 export type NewMcpServerConfig =
   | { type: 'stdio'; command: string; args: string[]; env: Record<string, string> }
@@ -27,6 +28,7 @@ export type NewMcpServerForm = {
 export type NewMcpServerProblems = {
   name?: 'invalid' | 'taken'
   command?: 'required'
+  args?: 'secret'
   url?: 'invalid' | 'credentials'
   env?: 'format'
   headers?: 'format'
@@ -51,6 +53,13 @@ const HEADER_NAME = /^[A-Za-z0-9-]{1,100}$/
 const ENV_VALUE = /^\$\{[A-Za-z_][A-Za-z0-9_]{0,127}\}$/
 // `Bearer ${TOKEN}` is how most servers want a token; the scheme word is not a secret.
 const HEADER_VALUE = /^(?:[A-Za-z]{1,20} )?\$\{[A-Za-z_][A-Za-z0-9_]{0,127}\}$/
+// A name for a secret, case, `-`, `_` and `.` aside: `api_key`, `access-token`, `client_secret`.
+// `max_tokens` or `token-file` do not end in one, so their values stay as typed.
+const SECRET_NAME_END =
+  /(?:token|secret|password|passwd|apikey|accesskey|privatekey|credentials?|signature)$/
+const SECRET_NAMES = new Set(['key', 'sig', 'pwd', 'auth'])
+// `--token=value`, or `--token` with the value in the next argument.
+const FLAG = /^--?([A-Za-z][A-Za-z0-9_.-]*)(?:=([\s\S]*))?$/
 
 /** A name Claude takes as is for the server and its tool names (`mcp__<name>__<tool>`). */
 export function isSafeMcpServerName(name: string): boolean {
@@ -87,6 +96,30 @@ function referenceMap(
   return Object.fromEntries(entries.map(([key, text]) => [key, String(text)]))
 }
 
+function isSecretName(name: string): boolean {
+  const plain = name.toLowerCase().replace(/[-_.]/g, '')
+  return SECRET_NAMES.has(plain) || SECRET_NAME_END.test(plain)
+}
+
+/** A secret's value as text instead of a `${VAR}` reference; nothing given is not a secret. */
+const isWrittenOut = (value: string | undefined): boolean =>
+  value !== undefined && value !== '' && !ENV_VALUE.test(value)
+
+/**
+ * An argument that hands a token over as text: the value of `--api-key=…`, or the argument after
+ * `--token` unless it is the next flag. A token under another name is not recognised.
+ */
+function argsHoldSecret(args: readonly string[]): boolean {
+  return args.some((arg, index) => {
+    const flag = FLAG.exec(arg)
+    if (!flag || !isSecretName(flag[1])) {
+      return false
+    }
+    const next = args[index + 1]
+    return isWrittenOut(flag[2] ?? (next?.startsWith('-') ? undefined : next))
+  })
+}
+
 function urlProblem(url: string): NewMcpServerProblems['url'] | null {
   let parsed: URL
   try {
@@ -97,8 +130,17 @@ function urlProblem(url: string): NewMcpServerProblems['url'] | null {
   if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
     return 'invalid'
   }
-  // A user or password in the URL would be stored as text.
-  return parsed.username || parsed.password ? 'credentials' : null
+  // A user, a password or a token parameter in the URL would be stored as text; Claude fills a
+  // `${VAR}` in the URL from the environment like one in a header. A token in the path is not seen.
+  if (parsed.username || parsed.password) {
+    return 'credentials'
+  }
+  for (const [key, value] of parsed.searchParams) {
+    if (isSecretName(key) && isWrittenOut(value)) {
+      return 'credentials'
+    }
+  }
+  return null
 }
 
 /** The strict check main runs on what the panel sends; null for anything it would not store. */
@@ -114,7 +156,7 @@ export function checkNewMcpServerConfig(value: unknown): NewMcpServerConfig | nu
     if (!command.trim() || !Array.isArray(args) || args.length > MAX_ENTRIES) {
       return null
     }
-    if (!args.every(isText)) {
+    if (!args.every(isText) || argsHoldSecret(args)) {
       return null
     }
     const checkedEnv = referenceMap(env, ENV_NAME, ENV_VALUE)
@@ -202,10 +244,13 @@ export function parseNewMcpServerForm(
     if (!env) {
       problems.env = 'format'
     }
+    if (argsHoldSecret(args)) {
+      problems.args = 'secret'
+    }
     if (!command) {
       complete = false
     }
-    if (env && command) {
+    if (env && command && !problems.args) {
       config = { type: 'stdio', command, args, env }
     }
   } else {

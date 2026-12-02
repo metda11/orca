@@ -119,7 +119,7 @@ export const MESSAGES_DE: Messages = {
     readOnlyNote:
       'Server aus Plugins und dem Arbeitsbereich folgen den Plugin-Schaltern. Schalte „Nur Profil-Server laden“ ein, um sie einzeln zu wählen.',
     copyNote:
-      'Beim Speichern kopiert Orca die Konfiguration eines Arbeitsbereichs- oder Plugin-Servers ins Profil. Spätere Änderungen an der .mcp.json oder ein Plugin-Update erreichen die Kopie nicht; die Startprüfung meldet ein verschobenes Skript.',
+      'Beim Speichern kopiert Orca die Konfiguration eines Arbeitsbereichs- oder Plugin-Servers ins Profil. Spätere Änderungen an der .mcp.json oder ein Plugin-Update erreichen die Kopie nicht; die Startprüfung meldet ein verschobenes Skript. Ein kopierter Server aus dem Arbeitsbereich startet danach in jedem Arbeitsbereich, in dem dieses Profil startet, und Claudes Freigabe für die .mcp.json-Server des Repositorys gilt nicht für die Kopie: Kopiere nur aus einem Repository, dem du vertraust.',
     switchLabel: (name: string) => `MCP-Server ${name}`,
     add: {
       open: 'Server hinzufügen',
@@ -134,13 +134,14 @@ export const MESSAGES_DE: Messages = {
       url: 'URL',
       headers: 'Header, ein Name: ${VARIABLE} pro Zeile',
       secretsHint:
-        'Kein Geheimnis gehört hier als Text hinein: Werte für Umgebung und Header sind ${VARIABLE}-Verweise, die Claude beim Start aus der Umgebung füllt.',
+        'Kein Geheimnis gehört hier als Text hinein: Werte für Umgebung und Header sowie ein Token in den Argumenten (--api-key) oder der URL (?api_key=) sind ${VARIABLE}-Verweise, die Claude beim Start aus der Umgebung füllt.',
       problems: {
         nameInvalid: 'Nur Buchstaben, Ziffern, Bindestrich und Unterstrich (1 bis 64 Zeichen).',
         nameTaken: 'Ein Server mit diesem Namen steht schon in der Liste.',
         urlInvalid: 'Gib eine http- oder https-URL ein.',
         urlCredentials:
-          'Kein Benutzername oder Passwort in der URL: Leg den Token als ${VARIABLE} in einen Header.',
+          'Kein Benutzername, Passwort oder Token in der URL: Ein Token-Parameter (etwa api_key) braucht einen ${VARIABLE}-Verweis, oder leg den Token als ${VARIABLE} in einen Header.',
+        args: 'Ein Token nach --token, --api-key oder einer ähnlichen Option muss ein ${VARIABLE}-Verweis sein, damit kein Geheimnis gespeichert wird.',
         env: 'Jede Zeile NAME=${VARIABLE}. Ein ausgeschriebener Wert wird abgelehnt, damit kein Geheimnis gespeichert wird.',
         headers:
           'Jede Zeile Name: ${VARIABLE} oder Name: Bearer ${VARIABLE}. Ein ausgeschriebener Wert wird abgelehnt.'

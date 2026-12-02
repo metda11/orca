@@ -24,7 +24,9 @@ with every switch, and a plugin your recent runs never called gets a tip.
   plugin loads (`mcp__plugin_<plugin>_<server>__<tool>`), and `${CLAUDE_PLUGIN_ROOT}` is written out as the
   plugin's folder. **Add server** creates a new one (stdio: command and arguments; HTTP/SSE: URL);
   environment and header values are only `${VARIABLE}` references (`Bearer ${VARIABLE}` for a header),
-  checked in the panel and again in main, and the form itself is not kept when the panel closes.
+  and so is a token after `--api-key` and the like in the arguments or a query parameter such as
+  `api_key` in the URL; checked in the panel and again in main, and the form itself is not kept when the
+  panel closes.
 - Weights: measured (plugins, `claude plugin details`) and estimated (MCP, a flat 3,000 tokens per
   server) are shown apart. A switch recomputes the bar in the panel, without a request.
 - The tip ("No skill, agent or MCP call detected in the last N runs") needs at least 3 recent runs of
@@ -114,8 +116,14 @@ organization, a dashed one still measuring or not measured.
   script that moved (`mcp_script_missing`). For a fresh copy, switch the server off and save, then switch
   the offered server on again and save. Relative paths in a workspace config stay relative to the folder
   the agent starts in.
-- A new server's arguments and URL are stored as typed: only environment and header values are held to
-  `${VARIABLE}` references (and the URL to no user or password), so a token belongs there.
+- A copied workspace server is no longer the repository's project server: it starts in every workspace
+  the profile starts in, and before the copy the panel shows only its name, not its command. Claude's
+  approval of `.mcp.json` servers belongs to the file in the repository, not to the copy in the profile,
+  so copy only from repositories you trust.
+- A token in a new server's arguments or URL is recognised by its name only: the value after `--token`,
+  `--api-key` and similar flags and a query parameter such as `api_key` or `access_token` must be
+  `${VARIABLE}` references (Claude fills them there too), and the URL holds no user or password. A token
+  in the URL path or under another name is stored as typed.
 - Workspace servers can only be picked in a workspace on this machine (not SSH, WSL or a paired runtime).
 - A default profile whose template changed cannot be reset here (the panel only copies it).
 - The panel needs an open workspace and the desktop app. For SSH, WSL or paired-runtime workspaces only
