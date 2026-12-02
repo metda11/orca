@@ -14,6 +14,7 @@ export type ProfileStartAnswer =
   | {
       ok: false
       code: ProfileStartFailureCode
+      /** For `launch_failed` only Orca's error text, empty when there is none. */
       message: string
       /** Only with `preflight_failed`: what is wrong with the profile on this machine. */
       findings?: AgentProfilePreflightFinding[]

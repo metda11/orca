@@ -89,7 +89,8 @@ export async function startProfileFromMap(
 ): Promise<ProfileStartAnswer> {
   const store = agentProfileSettingsStoreOf(runtime.requireStore())
   if (!store) {
-    return { ok: false, code: 'launch_failed', message: 'Agent profiles are not available here.' }
+    // Empty like a failure without Orca's error text, so a panel words it itself (see below).
+    return { ok: false, code: 'launch_failed', message: '' }
   }
   const catalog = await loadAgentProfileCatalog(store)
   const entry = catalog.entries.find((item) => item.profile.id === request.profileId) ?? null
@@ -153,13 +154,12 @@ export async function startProfileFromMap(
         ...(error.findings.length ? { findings: [...error.findings] } : {})
       }
     }
+    // Why no English sentence of our own: the panels show this as Orca's untranslated error text
+    // behind their localized lead-in; without one they word the failure in the UI language (#104).
     return {
       ok: false,
       code: 'launch_failed',
-      message: (error instanceof Error ? error.message : 'The start failed.').slice(
-        0,
-        MAX_DETAIL_LENGTH
-      )
+      message: (error instanceof Error ? error.message : '').slice(0, MAX_DETAIL_LENGTH)
     }
   }
 }

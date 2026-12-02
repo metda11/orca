@@ -195,4 +195,37 @@ describe('startProfileFromMap', () => {
       code: 'host_unsupported'
     })
   })
+
+  // The panels put this detail behind their localized "The start failed:" (#104): an English
+  // sentence of main's own would read as Orca's error text in a German UI.
+  it("gives a failed launch only Orca's error text as its detail, never English words of its own", async () => {
+    resolveRequest.mockResolvedValue({ id: 'worker', rootDir: '/data', profile: worker })
+    const { runtime, createTerminal } = setup()
+    createTerminal.mockRejectedValueOnce(new Error('spawn EACCES'))
+    await expect(startProfileFromMap(runtime, request(worker))).resolves.toEqual({
+      ok: false,
+      code: 'launch_failed',
+      message: 'spawn EACCES'
+    })
+    createTerminal.mockRejectedValueOnce('not an Error')
+    await expect(startProfileFromMap(runtime, request(worker))).resolves.toEqual({
+      ok: false,
+      code: 'launch_failed',
+      message: ''
+    })
+  })
+
+  it('answers a runtime without a profile store with an empty detail', async () => {
+    const { runtime } = setup()
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: a store without updateSettings, as a headless fixture has.
+    const headless = {
+      ...runtime,
+      requireStore: () => ({ getSettings: () => settings })
+    } as unknown as ProfileStartRuntime
+    await expect(startProfileFromMap(headless, request(worker))).resolves.toEqual({
+      ok: false,
+      code: 'launch_failed',
+      message: ''
+    })
+  })
 })
