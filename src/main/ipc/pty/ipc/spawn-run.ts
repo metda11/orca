@@ -4,11 +4,8 @@ import { runPtySpawn, normalizePtySpawnSessionId } from '../spawn/spawn-operatio
 import { checkPtyIpcLaunchPane, resolveEarlyPaneKey } from './spawn-begin'
 import { stopReplacedPaneOwner } from '../pane/pane-owner-replacement'
 import { keepAbsentBindingForSwap } from './spawn-absent-binding-swap'
-import { loadAgentProfileCatalog } from '../../../claude/agent-profile/agent-profile-catalog-service'
-import {
-  detachAgentProfileFromPane,
-  prepareAgentProfileForPtySpawn
-} from '../../../claude/agent-profile/agent-profile-spawn-preparation'
+import { applyAgentProfileToPtySpawn } from '../../../claude/agent-profile/agent-profile-pty-spawn'
+import { takeAgentProfileSpawnEnv } from '../../../../shared/agent-profile/agent-profile-spawn-carrier'
 import { planPaneAgentLaunch } from './spawn-agent-launch'
 import { applyAgentLaunchPluginHook } from '../spawn/spawn-agent-launch-plugin-hook'
 import { endPaneAgentLaunch } from './spawn-agent-launch-end'
@@ -26,7 +23,9 @@ import { refuseClosedPaneSpawn } from './closed-pane-spawn-refusal'
 import { resolveStablePaneOwner } from '../pane/stable-owner'
 import { excludeReplacedPaneOwner } from '../pane/replaced-pane-owner'
 
-export async function runPtyIpcSpawn(deps: PtySpawnIpcDeps, request: PtySpawnIpcArgs) {
+export async function runPtyIpcSpawn(deps: PtySpawnIpcDeps, ipcRequest: PtySpawnIpcArgs) {
+  // Fork: the profile id leaves the env here, before state, admission, plugin hook or the agent see it.
+  const { profileId, request } = takeAgentProfileSpawnEnv(ipcRequest)
   const args = { ...request, sessionId: normalizePtySpawnSessionId(request.sessionId) }
   const ctx = createPtyIpcSpawnState(deps, args)
   const admit = () => {
@@ -55,24 +54,9 @@ export async function runPtyIpcSpawn(deps: PtySpawnIpcDeps, request: PtySpawnIpc
       if (!ctx.earlyStablePaneOwner) {
         ctx.args = await applyAgentLaunchPluginHook(ctx.args, deps.runtime)
       }
-      if (!ctx.earlyStablePaneOwner && ctx.args.agentProfileId !== undefined) {
-        await prepareAgentProfileForPtySpawn({
-          profileId: ctx.args.agentProfileId,
-          connectionId: ctx.args.connectionId,
-          cwd: ctx.args.cwd,
-          paneKey: resolveEarlyPaneKey(ctx.args),
-          // Why the catalog: a central profile is not in settings, but a start may name it.
-          settings: deps.store
-            ? {
-                agentProfiles: (await loadAgentProfileCatalog(deps.store)).entries.map(
-                  (entry) => entry.profile
-                )
-              }
-            : deps.getSettings?.()
-        })
-      }
-      if (!ctx.earlyStablePaneOwner && ctx.args.agentProfileId === undefined) {
-        detachAgentProfileFromPane(resolveEarlyPaneKey(ctx.args))
+      if (!ctx.earlyStablePaneOwner) {
+        const paneKey = resolveEarlyPaneKey(ctx.args)
+        await applyAgentProfileToPtySpawn({ profileId, spawn: ctx.args, paneKey, deps })
       }
       await preparePtyIpcSpawnPreflight(ctx)
       await assemblePtyIpcSpawnEnv(ctx)

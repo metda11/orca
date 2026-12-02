@@ -22,7 +22,7 @@ import {
   nameLocalTypedLineShell
 } from './agent-launch-typed-line-shell'
 import { resolveTerminalStartupCwd } from '../../../../shared/shell/launch/terminal-startup-cwd'
-import { resolveAgentStartupPlanInputs } from '../../../../shared/agent-launch/startup/agent-startup-plan-inputs'
+import { resolveAgentStartupPlanInputsWithProfile } from '../../../../shared/agent-profile/claude-profile-startup-args'
 import { agentStartedTelemetry } from '../../../agent-launch/agent-started-telemetry'
 import { terminalShellOverrideRefusal } from './terminal-shell-override-host-support'
 import {
@@ -39,6 +39,7 @@ import { resolveStartupShell } from '../../../../shared/agent-launch/startup/tui
 import { resolveWslSessionContext } from '../../../daemon/pty-subprocess/wsl-session-context'
 import { assertTuiAgentLaunchEnabled } from '../../../agent-launch/disabled-agent-launch-refusal'
 import { assertAgentProfileHostIsLocal } from '../../../claude/agent-profile/agent-profile-host-check'
+import { assertNoUnreadAgentProfileSpawnEnv } from '../../../../shared/agent-profile/agent-profile-spawn-carrier'
 import { resolveWslHostAgentLaunchInputs } from './wsl-host-agent-terminal-launch'
 
 /** No launch command could be built for a requested `startupAgent`. */
@@ -59,6 +60,8 @@ export async function resolveAgentTerminalCreateOptions(
   host: AgentTerminalPlanHost,
   sessionOptions?: Readonly<Record<string, SessionOptionValue>>
 ): Promise<TerminalCreateOptions> {
+  // Fork: only the window's pty:spawn reads the profile marker; here it would start Claude unprepared.
+  assertNoUnreadAgentProfileSpawnEnv(opts.env)
   const store = host.store ?? undefined
   // Preserve raw commands such as codex exec; Settings defaults apply only to unmanaged repo-backed bare agents.
   const callerSuppliedLaunch =
@@ -181,7 +184,7 @@ async function buildRuntimeAgentTerminalStartupOptions(
   }
   const scope = {
     inputs: resolveWslHostAgentLaunchInputs(
-      resolveAgentStartupPlanInputs({
+      resolveAgentStartupPlanInputsWithProfile({
         agent,
         settings,
         platform: runtime.platform,
