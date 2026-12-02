@@ -62,14 +62,24 @@ export function AgentProfileCard({
       <Section title={t('agentProfile.card.brings', 'What it brings')}>
         {brings.plugins?.map((plugin) => (
           <p key={plugin.id} title={plugin.description}>
+            {/* Why: i18next picks a plural form by `count` only, so each count is its own part. */}
             {t(
-              'agentProfile.card.bringsPlugin',
-              '{{name}}: {{skills}} skills, {{agents}} agents, {{commands}} commands',
+              'agentProfile.card.bringsPluginParts',
+              '{{name}}: {{skills}}, {{agents}}, {{commands}}',
               {
                 name: plugin.name,
-                skills: plugin.skills,
-                agents: plugin.agents,
-                commands: plugin.commands
+                skills: t('agentProfile.card.skillCount', '{{count}} skills', {
+                  count: plugin.skills,
+                  defaultValue_one: '{{count}} skill'
+                }),
+                agents: t('agentProfile.card.agentCount', '{{count}} agents', {
+                  count: plugin.agents,
+                  defaultValue_one: '{{count}} agent'
+                }),
+                commands: t('agentProfile.card.commandCount', '{{count}} commands', {
+                  count: plugin.commands,
+                  defaultValue_one: '{{count}} command'
+                })
               }
             )}
           </p>
@@ -82,7 +92,10 @@ export function AgentProfileCard({
             {t(
               'agentProfile.card.bringsPluginDirs',
               '{{count}} extra plugin folders (not measured)',
-              { count: brings.pluginDirs }
+              {
+                count: brings.pluginDirs,
+                defaultValue_one: '{{count}} extra plugin folder (not measured)'
+              }
             )}
           </p>
         ) : null}
