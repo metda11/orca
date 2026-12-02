@@ -66,22 +66,25 @@ Ein Profil ist JSON. Jedes weggelassene Feld heißt „Claude-Standard beibehalt
 }
 ```
 
-| Feld                                                                               | Wirkung beim Start                                                                                                 |
-| ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| `group`, `description`, `permissionsNote`                                          | Nur Anzeige (Rolle, „Wofür“, Rechte-Hinweis). Erreichen nie die Startargumente.                                    |
-| `enabledPlugins`                                                                   | Diese Plugins sind an, **alle anderen installierten aus** (Ausnahme: org-synchronisierte Plugins bleiben geladen). |
-| `pluginDirs`                                                                       | Zusätzliche Plugin-Ordner (`--plugin-dir`).                                                                        |
-| `mcpServers`                                                                       | Strikter MCP-Scope: nur diese Server laden.                                                                        |
-| `model`, `permissionMode`, `allowedTools`, `disallowedTools`, `appendSystemPrompt` | Werden zu den entsprechenden Claude-Flags. Ein im Menü explizit gewähltes Modell oder Rechte gewinnen trotzdem.    |
-| `accountId`                                                                        | Bindet an ein Claude-Konto. Solche Profile werden im Picker angezeigt, aber nicht gestartet, und nie bearbeitet.   |
+| Feld                                                                               | Wirkung beim Start                                                                                               |
+| ---------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `group`, `description`, `permissionsNote`                                          | Nur Anzeige (Rolle, „Wofür“, Rechte-Hinweis). Erreichen nie die Startargumente.                                  |
+| `enabledPlugins`                                                                   | Diese Plugins sind an, **alle anderen installierten aus** (Ausnahme: org-synchronisierte Plugins, siehe unten).  |
+| `pluginDirs`                                                                       | Zusätzliche Plugin-Ordner (`--plugin-dir`).                                                                      |
+| `mcpServers`                                                                       | Strikter MCP-Scope: nur diese Server laden.                                                                      |
+| `model`, `permissionMode`, `allowedTools`, `disallowedTools`, `appendSystemPrompt` | Werden zu den entsprechenden Claude-Flags. Ein im Menü explizit gewähltes Modell oder Rechte gewinnen trotzdem.  |
+| `accountId`                                                                        | Bindet an ein Claude-Konto. Solche Profile werden im Picker angezeigt, aber nicht gestartet, und nie bearbeitet. |
 
 Die Profil-Dateien (`--settings`, `--mcp-config`) schreibt Orca direkt vor dem Start nach
 `<userData>/agent-profiles/<id>/`.
 
 Org-synchronisierte Plugins (`<name>@synced`) trägt die `settings.json` eines Profils nie mit `false`
 ein: Über sie entscheiden Claudes eigene Einstellungen, wie ohne Profil. Nur wenn ein Profil eines
-ausdrücklich nennt, steht es dort auf `true`. Der Preflight zählt ihre Agents darum als ladbar,
-außer Claudes eigene Einstellungen schalten das Plugin ab.
+ausdrücklich nennt, steht es dort auf `true`. Schalten Claudes eigene Einstellungen ein solches Plugin
+ab (`"<name>@synced": false`), lädt es also nur in einem Profil, das es nennt. Danach richten sich
+Editor (Schalter aus, „Organisation – in Claudes Einstellungen aus“, kein Gewicht), Picker-Gewicht,
+Universum, Sonnensystem und der Preflight (seine Agents zählen dann nicht als ladbar; ohne
+Plugin-Liste gilt für jedes Plugin, was Claudes Einstellungen sagen).
 
 ### Drei Herkünfte
 
@@ -229,7 +232,8 @@ Eine Flächenkarte deiner Profile: Rolle, darin Profile, darin die Plugins jedes
 Kontextgewicht.**
 
 - Ein Plugin, das zwei oder mehr Profile laden, ist eingefärbt und mit `shared ×N` beschriftet;
-  org-synchronisierte Plugins stecken in jedem Profil und heißen `synced`.
+  org-synchronisierte Plugins stecken in jedem Profil und heißen `synced` (außer Claudes eigene
+  Einstellungen schalten sie ab, dann fehlen sie).
 - MCP-Server erscheinen im Warnton als „MCP estimated“; noch messende Plugins als schmale Kachel `…`,
   fehlgeschlagene als `?`.
 - Die Reihenfolge ist die des Katalogs, nie das Gewicht: Nichts springt unter dem Mauszeiger, wenn

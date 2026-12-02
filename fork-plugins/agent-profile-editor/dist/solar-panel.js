@@ -367,6 +367,7 @@ var MESSAGES_DE = {
     backToDefault: "Zur\xFCck zum Claude-Standard",
     firstSwitchNote: "Ein geschaltetes Plugin macht aus dem Claude-Standard eine feste Liste: Sp\xE4ter installierte Plugins bleiben f\xFCr dieses Profil aus.",
     organization: "Organisation \u2013 l\xE4dt immer",
+    organizationOff: "Organisation \u2013 in Claudes Einstellungen aus",
     notInstalled: "Nicht installiert",
     empty: "Keine Plugins installiert.",
     switchLabel: (name) => `Plugin ${name}`
@@ -550,6 +551,7 @@ var MESSAGES_EN = {
     backToDefault: "Back to Claude default",
     firstSwitchNote: "Switching one plugin turns the Claude default into a fixed list: plugins you install later stay off for this profile.",
     organization: "Organization \u2013 always loads",
+    organizationOff: "Organization \u2013 off in Claude\u2019s settings",
     notInstalled: "Not installed",
     empty: "No plugins are installed.",
     switchLabel: (name) => `Plugin ${name}`

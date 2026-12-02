@@ -383,15 +383,13 @@ function groupAgentProfileEntries(entries) {
 
 // src/shared/agent-profile/profile-context-weight.ts
 var ESTIMATED_TOKENS_PER_MCP_SERVER = 3e3;
+function profileLoadsPlugin(chosen, plugin) {
+  return chosen ? chosen.has(plugin.id) || plugin.scope === "synced" && plugin.enabled : plugin.enabled;
+}
 function weighProfileContext(profile, inventory, measurements) {
   const chosen = profile.enabledPlugins ? new Set(profile.enabledPlugins) : null;
   const installed = new Set(inventory.plugins.map((plugin) => plugin.id));
-  const active = inventory.plugins.filter(
-    (plugin) => chosen ? (
-      // Org-synced plugins load whatever enabledPlugins says.
-      chosen.has(plugin.id) || plugin.scope === "synced"
-    ) : plugin.enabled
-  );
+  const active = inventory.plugins.filter((plugin) => profileLoadsPlugin(chosen, plugin));
   const measuredPlugins = [];
   const pending = [];
   for (const plugin of active) {

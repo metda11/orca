@@ -79,15 +79,13 @@ function unusedPluginTips(report, scope) {
 
 // src/shared/agent-profile/profile-context-weight.ts
 var ESTIMATED_TOKENS_PER_MCP_SERVER = 3e3;
+function profileLoadsPlugin(chosen, plugin2) {
+  return chosen ? chosen.has(plugin2.id) || plugin2.scope === "synced" && plugin2.enabled : plugin2.enabled;
+}
 function weighProfileContext(profile, inventory, measurements) {
   const chosen = profile.enabledPlugins ? new Set(profile.enabledPlugins) : null;
   const installed = new Set(inventory.plugins.map((plugin2) => plugin2.id));
-  const active = inventory.plugins.filter(
-    (plugin2) => chosen ? (
-      // Org-synced plugins load whatever enabledPlugins says.
-      chosen.has(plugin2.id) || plugin2.scope === "synced"
-    ) : plugin2.enabled
-  );
+  const active = inventory.plugins.filter((plugin2) => profileLoadsPlugin(chosen, plugin2));
   const measuredPlugins = [];
   const pending = [];
   for (const plugin2 of active) {
@@ -541,11 +539,15 @@ function withStrict(draft, strict) {
 }
 function pluginRows(draft, reading) {
   const { plugins } = reading.inventory;
+  const chosen = draft.enabledPlugins ? new Set(draft.enabledPlugins) : null;
   const rows = plugins.map((plugin2) => {
     const status = pluginMeasurementStatus(plugin2.id, reading);
     const locked = plugin2.scope === "synced";
-    const chosen = draft.enabledPlugins;
-    const on2 = locked || (chosen ? chosen.includes(plugin2.id) : plugin2.enabled);
+    const on2 = profileLoadsPlugin(chosen, plugin2);
+    const row = { id: plugin2.id, name: plugin2.name, on: on2, locked, notInstalled: false, status };
+    if (locked && !on2) {
+      return { ...row, measuredDelta: 0, estimatedDelta: 0 };
+    }
     const withPlugin = weigh(
       togglePluginInDraft(draft, reading.inventory, plugin2.id, true),
       reading
@@ -554,12 +556,7 @@ function pluginRows(draft, reading) {
     const strict = draft.mcpServerNames !== null;
     const deltaOf = (pick) => without ? pick(withPlugin) - pick(without) : 0;
     return {
-      id: plugin2.id,
-      name: plugin2.name,
-      on: on2,
-      locked,
-      notInstalled: false,
-      status,
+      ...row,
       measuredDelta: status !== "measured" ? null : locked ? reading.measurements[plugin2.id] ?? 0 : deltaOf((weight) => weight.measured.tokens),
       estimatedDelta: locked ? strict ? 0 : lockedServerEstimate(withPlugin, plugin2.name) : deltaOf((weight) => weight.estimated.tokens)
     };
@@ -766,6 +763,7 @@ var MESSAGES_DE = {
     backToDefault: "Zur\xFCck zum Claude-Standard",
     firstSwitchNote: "Ein geschaltetes Plugin macht aus dem Claude-Standard eine feste Liste: Sp\xE4ter installierte Plugins bleiben f\xFCr dieses Profil aus.",
     organization: "Organisation \u2013 l\xE4dt immer",
+    organizationOff: "Organisation \u2013 in Claudes Einstellungen aus",
     notInstalled: "Nicht installiert",
     empty: "Keine Plugins installiert.",
     switchLabel: (name) => `Plugin ${name}`
@@ -949,6 +947,7 @@ var MESSAGES_EN = {
     backToDefault: "Back to Claude default",
     firstSwitchNote: "Switching one plugin turns the Claude default into a fixed list: plugins you install later stay off for this profile.",
     organization: "Organization \u2013 always loads",
+    organizationOff: "Organization \u2013 off in Claude\u2019s settings",
     notInstalled: "Not installed",
     empty: "No plugins are installed.",
     switchLabel: (name) => `Plugin ${name}`
@@ -1877,11 +1876,11 @@ function PluginRow(props) {
         }
       ),
       /* @__PURE__ */ jsxs(Row, { gap: "xs", align: "center", children: [
-        row.locked ? /* @__PURE__ */ jsx(Badge, { tone: "neutral", children: M.plugins.organization }) : null,
+        row.locked ? /* @__PURE__ */ jsx(Badge, { tone: "neutral", children: row.on ? M.plugins.organization : M.plugins.organizationOff }) : null,
         row.notInstalled && props.inventoryKnown ? /* @__PURE__ */ jsx(Badge, { tone: "warning", children: M.plugins.notInstalled }) : null
       ] })
     ] }),
-    /* @__PURE__ */ jsx(Text, { size: "xs", muted: true, children: row.notInstalled || !props.weightsKnown ? M.delta.none : pluginDelta(row, props.locale) }),
+    /* @__PURE__ */ jsx(Text, { size: "xs", muted: true, children: row.notInstalled || !props.weightsKnown || row.locked && !row.on ? M.delta.none : pluginDelta(row, props.locale) }),
     tip ? /* @__PURE__ */ jsx(Row, { children: /* @__PURE__ */ jsx(Badge, { tone: "warning", children: M.tip.badge(tip.runs) }) }) : null
   ] });
 }

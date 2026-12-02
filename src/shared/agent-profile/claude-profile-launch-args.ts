@@ -29,8 +29,8 @@ export function buildClaudeProfileLaunch(
     const enabled = new Set(profile.enabledPlugins)
     const enabledPlugins: Record<string, boolean> = {}
     for (const plugin of options.installedPlugins) {
-      // Why: editor, picker and map show org-synced plugins as loading in every profile, so a profile
-      // never writes one off; Claude's own settings decide about it, as they do without a profile.
+      // Why: a profile never writes an org-synced plugin off; Claude's own settings decide about it,
+      // as they do without a profile. Editor, picker and map follow them (profileLoadsPlugin).
       if (plugin.scope !== 'synced') {
         enabledPlugins[plugin.id] = enabled.has(plugin.id)
       }

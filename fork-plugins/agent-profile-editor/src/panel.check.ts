@@ -211,6 +211,18 @@ export default defineCheck({
   failed: stubs('lean-dev', {
     reading: { ...FULL, measurements: { 'lean@m': 800, 'fat@m': 5200 }, failed: ['docs@m'] }
   }),
+  // Claude's own settings switch the org plugin off; a profile leaves it there, so it does not load.
+  'org-off': stubs('lean-dev', {
+    reading: {
+      ...FULL,
+      inventory: {
+        ...FULL.inventory,
+        plugins: FULL.inventory.plugins.map((item) =>
+          item.scope === 'synced' ? { ...item, enabled: false } : item
+        )
+      }
+    }
+  }),
   'unavailable-ssh': stubs('lean-dev', {
     weights: { status: 'ready', reading: FULL, target: SSH_TARGET }
   }),

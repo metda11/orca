@@ -95,6 +95,30 @@ describe('profileEditorSwitchRows plugins', () => {
     expect(pluginRow(rows, 'fat@m').on).toBe(false)
   })
 
+  it('shows an organization plugin Claude’s own settings switch off as off and weightless', () => {
+    const orgOff = reading({
+      inventory: {
+        ...reading().inventory,
+        plugins: reading().inventory.plugins.map((entry) =>
+          entry.scope === 'synced' ? { ...entry, enabled: false } : entry
+        )
+      }
+    })
+    for (const enabledPlugins of [['lean@m'], null]) {
+      const rows = profileEditorSwitchRows(draft({ enabledPlugins }), orgOff)
+      expect(pluginRow(rows, 'org@synced')).toMatchObject({
+        on: false,
+        locked: true,
+        measuredDelta: 0,
+        estimatedDelta: 0
+      })
+      expect(rows.mcp.some((row) => row.name === 'org:wiki')).toBe(false)
+    }
+    // Named by the profile, it loads after all (the profile's settings.json says true).
+    const named = profileEditorSwitchRows(draft({ enabledPlugins: ['org@synced'] }), orgOff)
+    expect(pluginRow(named, 'org@synced')).toMatchObject({ on: true, measuredDelta: 400 })
+  })
+
   it('lists an enabled plugin that is not installed as a row that can be switched off', () => {
     const rows = profileEditorSwitchRows(
       draft({ enabledPlugins: ['ghost@m', 'lean@m'] }),

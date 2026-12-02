@@ -56,14 +56,20 @@ function PluginRow(props: {
           onChange={(on) => togglePlugin(row.id, on)}
         />
         <Row gap="xs" align="center">
-          {row.locked ? <Badge tone="neutral">{M.plugins.organization}</Badge> : null}
+          {row.locked ? (
+            <Badge tone="neutral">
+              {row.on ? M.plugins.organization : M.plugins.organizationOff}
+            </Badge>
+          ) : null}
           {row.notInstalled && props.inventoryKnown ? (
             <Badge tone="warning">{M.plugins.notInstalled}</Badge>
           ) : null}
         </Row>
       </Row>
       <Text size="xs" muted>
-        {row.notInstalled || !props.weightsKnown ? M.delta.none : pluginDelta(row, props.locale)}
+        {row.notInstalled || !props.weightsKnown || (row.locked && !row.on)
+          ? M.delta.none
+          : pluginDelta(row, props.locale)}
       </Text>
       {tip ? (
         <Row>
