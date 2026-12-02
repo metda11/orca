@@ -21,6 +21,7 @@ import type { AgentProfilePreflightFinding } from '../../../src/shared/agent-pro
 import { preflightVerdict } from '../../../src/shared/agent-profile/universe/profile-preflight-answer'
 import { centralWarningText, findingText, formatTokens, U } from './universe-messages'
 import { checkPreflight, openInEditor, selectProfile, startProfile } from './universe-actions'
+import { WeightLine } from './panel-weight'
 import {
   editorHint,
   universePreflight,
@@ -266,27 +267,26 @@ export function UniverseCard(props: {
       {profile.origin === 'central' ? <CentralWarnings warnings={view.warnings} /> : null}
       <Separator />
 
-      <KeyValue
-        label={U.card.weight}
-        items={
-          profile.tokens === null
-            ? [{ label: U.card.weight, value: U.unknownWeight }]
-            : [
-                {
-                  label: U.card.weight,
-                  value: `${prefix}${formatTokens(profile.tokens.total, locale)}`
-                },
-                {
-                  label: U.card.measured,
-                  value: `${prefix}${formatTokens(profile.tokens.measured, locale)}`
-                },
-                {
-                  label: U.card.estimated,
-                  value: formatTokens(profile.tokens.estimated, locale)
-                }
-              ]
-        }
-      />
+      {/* Not a KeyValue: its value column broke a number one digit per line at 320 px (#82, #103). */}
+      {profile.tokens === null ? (
+        <WeightLine label={U.card.weight} value={U.unknownWeight} />
+      ) : (
+        <Stack gap="xs">
+          <WeightLine
+            label={U.card.weight}
+            value={`${prefix}${formatTokens(profile.tokens.total, locale)}`}
+            strong
+          />
+          <WeightLine
+            label={U.card.measured}
+            value={`${prefix}${formatTokens(profile.tokens.measured, locale)}`}
+          />
+          <WeightLine
+            label={U.card.estimated}
+            value={formatTokens(profile.tokens.estimated, locale)}
+          />
+        </Stack>
+      )}
       <Stack gap="xs">
         <Heading level={3}>{U.card.brings}</Heading>
         {profile.implicitPlugins && profile.plugins.length === 0 ? (
