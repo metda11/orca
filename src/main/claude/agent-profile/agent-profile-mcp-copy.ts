@@ -21,6 +21,7 @@ import {
   readClaudePluginMcpConfigs
 } from '../plugin-inventory/claude-plugin-contents'
 import { readClaudePluginInventory } from '../plugin-inventory/claude-plugin-inventory'
+import { isWorkspaceMcpServerApproved } from './agent-profile-mcp-approval'
 
 type InventoryPlugin = Pick<
   ClaudePluginInventoryEntry,
@@ -34,17 +35,21 @@ export type McpCopyDeps = {
   readPlugins: (cwd: string | null) => Promise<readonly InventoryPlugin[]>
   /** A plugin's server configs by name, as written in its manifest and `.mcp.json`. */
   readPluginConfigs: (root: string) => Promise<Record<string, Record<string, unknown>>>
+  /** Whether the user approved the workspace server in Claude for that folder. */
+  isWorkspaceServerApproved: (cwd: string, name: string) => Promise<boolean>
 }
 
-const defaultDeps: McpCopyDeps = {
+export const defaultMcpCopyDeps: McpCopyDeps = {
   readText: readPluginMetadataFile,
   readPlugins: async (cwd) =>
     (await readClaudePluginInventory({ accountHomePath: null, cwd })).plugins,
-  readPluginConfigs: (root) => readClaudePluginMcpConfigs(root)
+  readPluginConfigs: (root) => readClaudePluginMcpConfigs(root),
+  isWorkspaceServerApproved: (cwd, name) => isWorkspaceMcpServerApproved(cwd, name)
 }
 
 const UNKNOWN: ResolvedMcpServerConfig = { ok: false, reason: 'unknown_mcp_server' }
 const INVALID: ResolvedMcpServerConfig = { ok: false, reason: 'invalid_mcp_server' }
+const UNAPPROVED: ResolvedMcpServerConfig = { ok: false, reason: 'unapproved_mcp_server' }
 const PLUGIN_ROOT = /\$\{CLAUDE_PLUGIN_ROOT\}/g
 
 /** A folder on this host: a WSL path is another system's view, whose files the start does not see this way. */
@@ -103,7 +108,13 @@ async function resolveOne(
     const configs = mcpServerConfigs(
       parseJsonObject(await deps.readText(join(source.cwd, '.mcp.json')))
     )
-    return Object.hasOwn(configs, name) ? found(configs[name]) : UNKNOWN
+    if (!Object.hasOwn(configs, name)) {
+      return UNKNOWN
+    }
+    // A profile starts in every workspace: a repository's server gets in only by the user's approval.
+    return (await deps.isWorkspaceServerApproved(source.cwd, name))
+      ? found(configs[name])
+      : UNAPPROVED
   }
   const plugin = (await plugins(source.cwd)).find((entry) => entry.id === source.pluginId)
   if (
@@ -123,12 +134,13 @@ async function resolveOne(
 
 /**
  * The config each source points at now, by profile key. A source that cannot be read answers
- * `unknown_mcp_server`, a new server's config that breaks the editor's rules (a value in `env` or
- * `headers` that is not a `${VAR}` reference, credentials in the URL) `invalid_mcp_server`.
+ * `unknown_mcp_server`, a workspace server the user has not approved in Claude for that folder (or
+ * rejected) `unapproved_mcp_server`, a new server's config that breaks the editor's rules (a value
+ * in `env` or `headers` that is not a `${VAR}` reference, credentials in the URL) `invalid_mcp_server`.
  */
 export async function resolveMcpServerSources(
   sources: Readonly<Record<string, McpServerSource>>,
-  deps: McpCopyDeps = defaultDeps
+  deps: McpCopyDeps = defaultMcpCopyDeps
 ): Promise<Record<string, ResolvedMcpServerConfig>> {
   const inventories = new Map<string | null, Promise<readonly InventoryPlugin[]>>()
   const plugins = (cwd: string | null) => {

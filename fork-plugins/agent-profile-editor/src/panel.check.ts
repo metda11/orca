@@ -27,7 +27,9 @@ const FULL: ProfileWeightReading = {
       plugin('docs@m'),
       plugin('org@synced', ['wiki'], 'synced')
     ],
-    workspaceMcpServers: ['repo']
+    // `scratch` is not approved in Claude for the folder: listed, but offered for no copy.
+    workspaceMcpServers: ['repo', 'scratch'],
+    approvedWorkspaceMcpServers: ['repo']
   },
   measurements: { 'lean@m': 800, 'fat@m': 5200, 'docs@m': 1500, 'org@synced': 900 },
   pending: [],

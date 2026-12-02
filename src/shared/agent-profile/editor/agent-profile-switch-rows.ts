@@ -7,6 +7,7 @@ import { togglePluginInDraft, weighableProfile } from './agent-profile-draft'
 import type { AgentProfileDraft, ProfileWeightReading } from './agent-profile-editor-types'
 import {
   mcpServerCandidates,
+  unapprovedWorkspaceMcpServers,
   type McpServerCandidate,
   type McpServerSourceKind
 } from './agent-profile-mcp-sources'
@@ -35,6 +36,11 @@ export type McpSwitchRow = {
   on: boolean
   /** Only while the MCP scope is strict; a workspace, plugin or new server is copied into the profile on save. */
   switchable: boolean
+  /**
+   * A workspace server the user has not approved in Claude for that folder: offered for no copy (an
+   * earlier pick can only be switched off) and refused by main on save.
+   */
+  unapproved?: true
   estimatedDelta: number
 }
 
@@ -178,15 +184,35 @@ function mcpRows(
     estimatedDelta: strict && chosen.has(name) ? ESTIMATED_TOKENS_PER_MCP_SERVER : 0
   }))
   if (strict) {
+    // Only the folder the weights were read for: a pick from another folder is main's to check.
+    const unapproved = new Set(workspaceCwd ? unapprovedWorkspaceMcpServers(reading.inventory) : [])
+    const isUnapproved = (source: McpServerCandidate['source']): boolean =>
+      source.kind === 'workspace' && source.cwd === workspaceCwd && unapproved.has(source.name)
+    const listed = new Set(rows.map((row) => row.name))
     for (const { name, source } of strictMcpServerCandidates(draft, reading, workspaceCwd)) {
       const on = chosen.has(name)
+      const blocked = isUnapproved(source)
+      listed.add(name)
       rows.push({
         name,
         source: source.kind,
         on,
-        switchable: true,
+        switchable: !blocked || on,
+        ...(blocked ? { unapproved: true as const } : {}),
         estimatedDelta: on ? ESTIMATED_TOKENS_PER_MCP_SERVER : 0
       })
+    }
+    for (const name of unapproved) {
+      if (!listed.has(name)) {
+        rows.push({
+          name,
+          source: 'workspace',
+          on: false,
+          switchable: false,
+          unapproved: true,
+          estimatedDelta: 0
+        })
+      }
     }
     return rows
   }

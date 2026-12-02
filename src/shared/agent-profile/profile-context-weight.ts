@@ -33,6 +33,8 @@ export type ProfileContextWeight = {
 export type WeighableInventory = {
   plugins: Pick<ClaudePluginInventoryEntry, 'id' | 'name' | 'scope' | 'enabled' | 'mcpServers'>[]
   workspaceMcpServers: ClaudePluginInventory['workspaceMcpServers']
+  /** Only the editor reads it: which workspace servers it may offer for a copy. */
+  approvedWorkspaceMcpServers?: ClaudePluginInventory['approvedWorkspaceMcpServers']
 }
 
 /**

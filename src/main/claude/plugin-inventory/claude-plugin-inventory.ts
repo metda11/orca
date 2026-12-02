@@ -38,7 +38,7 @@ export type ClaudePluginInventoryRequest = {
 }
 
 // Claude keeps the global config beside the folder (`~/.claude.json`) only for the default folder.
-function accountConfigDir(accountHomePath: string | null): {
+export function accountConfigDir(accountHomePath: string | null): {
   configDir: string
   explicit: boolean
 } {

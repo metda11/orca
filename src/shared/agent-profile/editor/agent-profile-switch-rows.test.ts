@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { ClaudePluginInventoryEntry } from '../../claude-plugins/claude-plugin-inventory'
 import { ESTIMATED_TOKENS_PER_MCP_SERVER } from '../profile-context-weight'
 import type { AgentProfileDraft, ProfileWeightReading } from './agent-profile-editor-types'
-import { profileEditorSwitchRows } from './agent-profile-switch-rows'
+import { profileEditorSwitchRows, strictMcpServerCandidates } from './agent-profile-switch-rows'
 
 const plugin = (
   id: string,
@@ -29,7 +29,8 @@ const reading = (overrides: Partial<ProfileWeightReading> = {}): ProfileWeightRe
       plugin('fat@m', { mcpServers: ['db', 'search'] }),
       plugin('org@synced', { scope: 'synced', mcpServers: ['wiki'] })
     ],
-    workspaceMcpServers: ['repo']
+    workspaceMcpServers: ['repo'],
+    approvedWorkspaceMcpServers: ['repo']
   },
   measurements: { 'lean@m': 100, 'fat@m': 900, 'org@synced': 400 },
   pending: [],
@@ -193,6 +194,55 @@ describe('profileEditorSwitchRows MCP', () => {
       expect.objectContaining({ source: 'profile' })
     ])
     expect(rows.mcp.filter((row) => row.name === 'plugin_fat_db')).toHaveLength(1)
+  })
+
+  describe('a workspace server the user has not approved in Claude', () => {
+    const withShady = (approved?: string[]) => {
+      const base = reading()
+      return reading({
+        inventory: {
+          ...base.inventory,
+          workspaceMcpServers: ['repo', 'shady'],
+          approvedWorkspaceMcpServers: approved
+        }
+      })
+    }
+
+    it('is listed last, locked and marked, and never offered for a copy', () => {
+      const picked = draft({ mcpServerNames: [] })
+      const rows = profileEditorSwitchRows(picked, withShady(['repo']), '/work')
+      expect(rows.mcp.map((row) => [row.name, row.on, row.switchable, row.unapproved])).toEqual([
+        ['repo', false, true, undefined],
+        ['plugin_fat_db', false, true, undefined],
+        ['plugin_fat_search', false, true, undefined],
+        ['plugin_org_wiki', false, true, undefined],
+        ['shady', false, false, true]
+      ])
+      const offered = strictMcpServerCandidates(picked, withShady(['repo']), '/work')
+      expect(offered.map((candidate) => candidate.name)).not.toContain('shady')
+    })
+
+    it('counts as unapproved while the inventory names no approval', () => {
+      const rows = profileEditorSwitchRows(draft({ mcpServerNames: [] }), withShady(), '/work')
+      expect(rows.mcp.filter((row) => row.source === 'workspace')).toEqual([
+        expect.objectContaining({ name: 'repo', switchable: false, unapproved: true }),
+        expect.objectContaining({ name: 'shady', switchable: false, unapproved: true })
+      ])
+    })
+
+    it('keeps an earlier pick of it on, marked, so it can only be switched off', () => {
+      const rows = profileEditorSwitchRows(
+        draft({
+          mcpServerNames: ['shady'],
+          mcpServerSources: { shady: { kind: 'workspace', cwd: '/work', name: 'shady' } }
+        }),
+        withShady(['repo']),
+        '/work'
+      )
+      expect(rows.mcp.filter((row) => row.name === 'shady')).toEqual([
+        expect.objectContaining({ on: true, switchable: true, unapproved: true })
+      ])
+    })
   })
 
   it('offers no workspace server when the weights were not read for a folder on this machine', () => {

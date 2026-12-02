@@ -258,7 +258,7 @@ export function weighableProfile(
   }
 }
 
-type McpServerRefusal = 'unknown_mcp_server' | 'invalid_mcp_server'
+type McpServerRefusal = 'unknown_mcp_server' | 'unapproved_mcp_server' | 'invalid_mcp_server'
 
 /** A config main read for one source, or why it could not. */
 export type ResolvedMcpServerConfig =

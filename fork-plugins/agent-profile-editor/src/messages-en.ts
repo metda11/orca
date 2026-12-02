@@ -118,10 +118,11 @@ export const MESSAGES_EN = {
     fromWorkspace: 'from the workspace',
     newServer: 'new, not saved yet',
     notLoaded: 'not loaded',
+    unapproved: 'not approved in Claude for this folder',
     readOnlyNote:
       'Servers of plugins and the workspace follow the plugin switches. Turn on “Load only profile servers” to pick them one by one.',
     copyNote:
-      'Saving copies the config of a workspace or plugin server into the profile. Later changes to the .mcp.json or a plugin update do not reach the copy; the start check reports a script that moved. A copied workspace server then starts in every workspace this profile starts in, and Claude’s approval of the repository’s .mcp.json servers does not cover the copy: copy only from a repository you trust.',
+      'Saving copies the config of a workspace or plugin server into the profile. Later changes to the .mcp.json or a plugin update do not reach the copy; the start check reports a script that moved. A copied workspace server then starts in every workspace this profile starts in, so only servers you approved in Claude for this folder can be copied: in Claude’s prompt, or in enabledMcpjsonServers of your own settings. The repository’s own .claude/settings.json does not count.',
     switchLabel: (name: string) => `MCP server ${name}`,
     add: {
       open: 'Add server',
@@ -184,6 +185,8 @@ export const MESSAGES_EN = {
       conflict: 'The profile was changed after you started editing.',
       unknown_mcp_server:
         'An MCP server could not be read where it was picked: the profile, the workspace .mcp.json or the plugin.',
+      unapproved_mcp_server:
+        'A workspace MCP server is not approved in Claude for its folder, or rejected there. Approve it in Claude, then save again.',
       invalid_mcp_server:
         'A new MCP server is not valid: environment and header values must be ${VARIABLE} references.',
       unavailable: 'This Orca cannot store profiles.'
