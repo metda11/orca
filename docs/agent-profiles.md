@@ -302,8 +302,8 @@ Daraus speist sich auch der Nie-benutzt-Tipp im Editor.
   mischte das Panel bei deutscher UI Englisch und Deutsch, und der gestartete Tab hatte keinen
   Profil-Chip und wurde nicht aktiv; beides ist inzwischen behoben, in einer laufenden App aber noch
   nicht nachgesehen. Einmal ragte der Steckbrief nach einem Tab-Wechsel kurz rechts aus dem Panel.
-  Ebenfalls noch nicht in einer laufenden App gesehen: die Breiten 320 und 480 px sowie helles und
-  dunkles Theme.
+  Ebenfalls offen in einer laufenden App: die Breiten 320 und 480 px und der Vergleich von hellem und
+  dunklem Theme (in welchem Theme der Lauf war, ist nicht festgehalten).
 - Ein übernommener Arbeitsbereichs- oder Plugin-Server ist ein Schnappschuss: Änderungen an der
   `.mcp.json`, ein Plugin-Update oder ein neuer Generationsordner eines synchronisierten Plugins (`~gN`)
   erreichen ihn nicht; die Startprüfung meldet dann das verschobene Skript. Neu kopieren: Server
