@@ -5,6 +5,11 @@ import { readFileSync, statSync, writeFileSync } from 'node:fs'
 import { connect } from 'node:net'
 import { setTimeout as delay } from 'node:timers/promises'
 
+// Why one place: waiting calls and the start lock must outlast the server's own ready budget, which a blocked
+// event loop can overrun by one stretch (measured up to six minutes); else a second server starts on its cache.
+export const SERVER_READY_BUDGET_MS = 20 * 60_000
+export const SERVER_START_TIMEOUT_MS = SERVER_READY_BUDGET_MS + 10 * 60_000
+
 export function isProcessAlive(pid) {
   if (!Number.isInteger(pid) || pid <= 0) {
     return false
@@ -18,7 +23,7 @@ export function isProcessAlive(pid) {
 }
 
 // The kernel completes the TCP handshake even while the server's event loop is blocked.
-export function isPortAccepting(port, timeoutMs = 2000) {
+function isPortAccepting(port, timeoutMs = 2000) {
   return new Promise((resolve) => {
     const socket = connect({ port, host: '127.0.0.1' })
     const finish = (accepting) => {
@@ -66,20 +71,39 @@ export async function waitForProcessExit(pid, timeoutMs) {
 }
 
 /** The start lock belongs to the server process it names while that process runs, up to maxAgeMs. */
-export function isStartLockStale({ ageMs, ownerPid, staleMs, maxAgeMs }) {
+function isStartLockStale({ ageMs, ownerPid, staleMs, maxAgeMs }) {
   if (ownerPid) {
     return ageMs > maxAgeMs || !isProcessAlive(ownerPid)
   }
   return ageMs > staleMs
 }
 
+function readStartLockOwner(lockPath) {
+  try {
+    return Number.parseInt(readFileSync(lockPath, 'utf8'), 10) || null
+  } catch {
+    return null
+  }
+}
+
 export function isStartLockFileStale(lockPath, staleMs, maxAgeMs) {
   const ageMs = Date.now() - statSync(lockPath).mtimeMs
-  let ownerPid = null
+  return isStartLockStale({ ageMs, ownerPid: readStartLockOwner(lockPath), staleMs, maxAgeMs })
+}
+
+/** A missing lock is not held; another stat error counts as held, so no caller gives up on a starting server. */
+export function isStartLockFileHeld(lockPath, staleMs, maxAgeMs) {
   try {
-    ownerPid = Number.parseInt(readFileSync(lockPath, 'utf8'), 10) || null
-  } catch {}
-  return isStartLockStale({ ageMs, ownerPid, staleMs, maxAgeMs })
+    return !isStartLockFileStale(lockPath, staleMs, maxAgeMs)
+  } catch (error) {
+    return error?.code !== 'ENOENT'
+  }
+}
+
+/** The PID of a server that holds the start lock and still runs (it has no server.json yet), else null. */
+export function readStartingServerPid(lockPath) {
+  const pid = readStartLockOwner(lockPath)
+  return isProcessAlive(pid) ? pid : null
 }
 
 export function recordStartLockOwner(lockPath, pid) {

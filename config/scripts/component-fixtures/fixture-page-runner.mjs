@@ -3,6 +3,7 @@ import { fixtureScreenshotPath } from './fixture-paths.mjs'
 const FIXTURE_TIMEOUT_MS = 60_000
 // Why: a cold load waits for Vite's dependency bundle and Tailwind's source scan; stays below fetch's 300 s.
 const PAGE_LOAD_TIMEOUT_MS = 240_000
+const WARM_UP_ATTEMPT_MS = PAGE_LOAD_TIMEOUT_MS + FIXTURE_TIMEOUT_MS
 
 // Reuse a page per device scale, reloading after source changes so shots reflect disk.
 export function createFixturePageRunner(baseUrl, browserPromise) {
@@ -42,9 +43,11 @@ export function createFixturePageRunner(baseUrl, browserPromise) {
     worker.pageErrors = []
     if (worker.revision !== sourceRevision) {
       const revision = sourceRevision
-      await worker.page.goto(`${baseUrl}/fixtures.html?worker=1`, {
-        timeout: PAGE_LOAD_TIMEOUT_MS
-      })
+      await worker.page
+        .goto(`${baseUrl}/fixtures.html?worker=1`, { timeout: PAGE_LOAD_TIMEOUT_MS })
+        .catch((error) => {
+          throw Object.assign(error, { duringPageLoad: true })
+        })
       await worker.page.waitForFunction(
         () => Boolean(window.__orcaComponentFixtureHost),
         undefined,
@@ -121,15 +124,21 @@ export function createFixturePageRunner(baseUrl, browserPromise) {
   }
 
   // Why retry: a blocked event loop fires the load timeout late, while each attempt keeps Vite's finished transforms.
-  async function warmUp(timeoutMs) {
-    const deadline = Date.now() + timeoutMs
+  // A loaded page whose fixture host never starts is a real failure, so only a page-load timeout is retried,
+  // and no attempt starts that could end after readyBy.
+  async function warmUp(readyBy) {
+    let lastError = new Error('No time left in the start budget for a first page load.')
     for (;;) {
+      if (Date.now() + WARM_UP_ATTEMPT_MS > readyBy) {
+        throw lastError
+      }
       try {
         return await serialize(() => readyWorker(1))
       } catch (error) {
-        if (error?.name !== 'TimeoutError' || Date.now() > deadline) {
+        if (error?.name !== 'TimeoutError' || !error.duringPageLoad) {
           throw error
         }
+        lastError = error
       }
     }
   }

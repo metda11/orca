@@ -13,13 +13,13 @@ import {
   serverLockPath,
   serverStatePath
 } from './fixture-paths.mjs'
+import { SERVER_READY_BUDGET_MS } from './fixture-server-liveness.mjs'
 
 const fixtureRegistryPath = path
   .join(repoRoot, 'src/renderer/src/component-fixtures/component-fixture-registry.ts')
   .replaceAll('\\', '/')
 const codeStamp = fixtureServerCodeStamp()
 const IDLE_SHUTDOWN_MS = Number(process.env.ORCA_FIXTURES_IDLE_MS) || 20 * 60 * 1000
-const WARM_UP_TIMEOUT_MS = 15 * 60 * 1000
 
 process.chdir(repoRoot)
 
@@ -203,7 +203,7 @@ async function main() {
   // Why: the cold dependency scan and Tailwind's source scan block this event loop for minutes on Windows;
   // announce readiness only after a first page load, so clients wait on the start lock instead of probing.
   await vite.environments.client.depsOptimizer?.scanProcessing
-  await session.runner.warmUp(WARM_UP_TIMEOUT_MS).catch((error) => {
+  await session.runner.warmUp(performance.timeOrigin + SERVER_READY_BUDGET_MS).catch((error) => {
     console.error(`[fixtures] warm-up failed: ${String(error?.message ?? error).split('\n')[0]}`)
   })
   session.lastActivity = Date.now()

@@ -12,7 +12,10 @@ import {
   serverStatePath
 } from './fixture-paths.mjs'
 import {
+  SERVER_START_TIMEOUT_MS,
+  isProcessAlive,
   isRecordedServerBusy,
+  isStartLockFileHeld,
   isStartLockFileStale,
   recordStartLockOwner,
   waitForBusyServer,
@@ -20,7 +23,7 @@ import {
 } from './fixture-server-liveness.mjs'
 
 // Why: a cold start on Windows (Vite dependency scan, Tailwind source scan, first page load) took up to 14 minutes.
-const STARTUP_TIMEOUT_MS = 30 * 60_000
+const STARTUP_TIMEOUT_MS = SERVER_START_TIMEOUT_MS
 const STALE_LOCK_MS = 150_000
 const STOP_TIMEOUT_MS = 15_000
 
@@ -68,6 +71,15 @@ function tryAcquireStartLock() {
   }
 }
 
+// Why lock first: a starting server writes server.json before it removes the lock.
+function isOtherStartPending(existing) {
+  if (isStartLockFileHeld(serverLockPath, STALE_LOCK_MS, STARTUP_TIMEOUT_MS)) {
+    return true
+  }
+  const state = readServerState()
+  return Boolean(state) && state.pid !== existing?.pid && isProcessAlive(state.pid)
+}
+
 function startServerProcess() {
   const log = openSync(serverLogPath, 'w')
   const child = spawn(process.execPath, [serverScriptPath], {
@@ -107,9 +119,10 @@ export async function ensureFixtureServer({ onStart, onBusy } = {}) {
   }
   await mkdir(fixtureCacheDir, { recursive: true })
   let exited = false
+  let child = null
   if (tryAcquireStartLock()) {
     onStart?.()
-    const child = startServerProcess()
+    child = startServerProcess()
     recordStartLockOwner(serverLockPath, child.pid)
     child.once('exit', () => {
       exited = true
@@ -123,6 +136,11 @@ export async function ensureFixtureServer({ onStart, onBusy } = {}) {
     }
     if (exited) {
       throw new Error(`Fixture server exited during startup:\n${readLogTail()}`)
+    }
+    if (!child && !isOtherStartPending(existing)) {
+      throw new Error(
+        `Fixture server started by another call stopped before it was ready:\n${readLogTail()}`
+      )
     }
     await delay(150)
   }

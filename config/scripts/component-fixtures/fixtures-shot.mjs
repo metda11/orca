@@ -3,11 +3,13 @@
 //        pnpm fixtures:shot --list | --stop
 import path from 'node:path'
 import { parseArgs } from 'node:util'
+import { serverLockPath } from './fixture-paths.mjs'
 import {
   callFixtureServer,
   ensureFixtureServer,
   stopFixtureServer
 } from './fixture-server-client.mjs'
+import { readStartingServerPid } from './fixture-server-liveness.mjs'
 
 const { values, positionals } = parseArgs({
   allowPositionals: true,
@@ -23,8 +25,16 @@ const { values, positionals } = parseArgs({
 
 async function main() {
   if (values.stop) {
+    if (await stopFixtureServer()) {
+      console.log('Fixture server stopped.')
+      return
+    }
+    // Why: a starting server has no server.json yet, so only its start lock names it.
+    const startingPid = readStartingServerPid(serverLockPath)
     console.log(
-      (await stopFixtureServer()) ? 'Fixture server stopped.' : 'No fixture server running.'
+      startingPid
+        ? `Fixture server ${startingPid} is still starting and cannot take a stop request yet. Run --stop once it is ready, or end process ${startingPid}.`
+        : 'No fixture server running.'
     )
     return
   }
