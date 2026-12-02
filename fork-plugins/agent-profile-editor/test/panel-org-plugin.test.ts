@@ -15,7 +15,11 @@ afterEach(async () => {
 })
 
 async function treeOf(scenario: keyof typeof scenarios): Promise<TreeSnapshot> {
-  view = await mount(panel, { host: mockHost(scenarios[scenario]) })
+  const check = scenarios[scenario]
+  view = await mount(panel, {
+    host: mockHost(check),
+    ...('persisted' in check ? { persisted: check.persisted } : {})
+  })
   await view.settled()
   expect(view.errors).toEqual([])
   const tree = view.tree()
@@ -58,6 +62,15 @@ describe('organization plugin row', () => {
     expect(text).toContain('Organization – off in Claude’s settings')
     expect(text).not.toContain('always loads')
     expect(text).not.toContain('measured')
+  })
+
+  it('says an org plugin off in Claude’s settings loads only because the profile names it', async () => {
+    const { toggle, text } = pluginRow(await treeOf('org-named'), 'org')
+    expect(toggle.props?.checked).toBe(true)
+    expect(toggle.props?.disabled).toBe(true)
+    expect(text).toContain('Organization – off in Claude’s settings, on in this profile')
+    expect(text).not.toContain('always loads')
+    expect(text).toContain('measured')
   })
 
   it('keeps an org plugin that is on as loading in every profile, with its weight', async () => {

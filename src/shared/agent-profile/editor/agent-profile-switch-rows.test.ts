@@ -109,6 +109,7 @@ describe('profileEditorSwitchRows plugins', () => {
       expect(pluginRow(rows, 'org@synced')).toMatchObject({
         on: false,
         locked: true,
+        onByProfile: false,
         measuredDelta: 0,
         estimatedDelta: 0
       })
@@ -116,7 +117,14 @@ describe('profileEditorSwitchRows plugins', () => {
     }
     // Named by the profile, it loads after all (the profile's settings.json says true).
     const named = profileEditorSwitchRows(draft({ enabledPlugins: ['org@synced'] }), orgOff)
-    expect(pluginRow(named, 'org@synced')).toMatchObject({ on: true, measuredDelta: 400 })
+    expect(pluginRow(named, 'org@synced')).toMatchObject({
+      on: true,
+      onByProfile: true,
+      measuredDelta: 400
+    })
+    // On in Claude's settings it loads anyway, named or not.
+    const onInClaude = profileEditorSwitchRows(draft({ enabledPlugins: ['org@synced'] }), reading())
+    expect(pluginRow(onInClaude, 'org@synced')).toMatchObject({ on: true, onByProfile: false })
   })
 
   it('lists an enabled plugin that is not installed as a row that can be switched off', () => {

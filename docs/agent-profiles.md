@@ -82,9 +82,12 @@ Org-synchronisierte Plugins (`<name>@synced`) trägt die `settings.json` eines P
 ein: Über sie entscheiden Claudes eigene Einstellungen, wie ohne Profil. Nur wenn ein Profil eines
 ausdrücklich nennt, steht es dort auf `true`. Schalten Claudes eigene Einstellungen ein solches Plugin
 ab (`"<name>@synced": false`), lädt es also nur in einem Profil, das es nennt. Danach richten sich
-Editor (Schalter aus, „Organisation – in Claudes Einstellungen aus“, kein Gewicht), Picker-Gewicht,
-Universum, Sonnensystem und der Preflight (seine Agents zählen dann nicht als ladbar; ohne
-Plugin-Liste gilt für jedes Plugin, was Claudes Einstellungen sagen).
+Editor (Schalter aus, „Organisation – in Claudes Einstellungen aus“, kein Gewicht; nennt das Profil
+es, Schalter an mit „… in diesem Profil an“), Gesamtbalken (sein Maximum zählt ein solches Plugin
+nur, wenn das Profil es nennt), Picker-Gewicht, Universum, Sonnensystem und der Preflight (seine
+Agents zählen dann nicht als ladbar; ohne Plugin-Liste gilt für jedes Plugin, was Claudes
+Einstellungen sagen). Der Schalter bleibt gesperrt; eine solche Nennung nimmt nur **Zurück zum
+Claude-Standard** oder die Profil-JSON zurück.
 
 ### Drei Herkünfte
 
@@ -232,8 +235,8 @@ Eine Flächenkarte deiner Profile: Rolle, darin Profile, darin die Plugins jedes
 Kontextgewicht.**
 
 - Ein Plugin, das zwei oder mehr Profile laden, ist eingefärbt und mit `shared ×N` beschriftet;
-  org-synchronisierte Plugins stecken in jedem Profil und heißen `synced` (außer Claudes eigene
-  Einstellungen schalten sie ab, dann fehlen sie).
+  org-synchronisierte Plugins stecken in jedem Profil und heißen `synced` (schalten Claudes eigene
+  Einstellungen eines ab, steht es nur in Profilen, die es nennen).
 - MCP-Server erscheinen im Warnton als „MCP estimated“; noch messende Plugins als schmale Kachel `…`,
   fehlgeschlagene als `?`.
 - Die Reihenfolge ist die des Katalogs, nie das Gewicht: Nichts springt unter dem Mauszeiger, wenn

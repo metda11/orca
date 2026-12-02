@@ -23,6 +23,8 @@ export type PluginSwitchRow = {
    * `on` is false while those settings switch it off (it then adds nothing).
    */
   locked: boolean
+  /** Locked and switched off in Claude's own settings, but on because this profile names it. */
+  onByProfile: boolean
   notInstalled: boolean
   status: PluginMeasurementStatus
   /** Tokens the plugin adds when on; null while it is not measured, which is not the same as 0. */
@@ -80,7 +82,16 @@ function pluginRows(draft: AgentProfileDraft, reading: ProfileWeightReading): Pl
     const status = pluginMeasurementStatus(plugin.id, reading)
     const locked = plugin.scope === 'synced'
     const on = profileLoadsPlugin(chosen, plugin)
-    const row = { id: plugin.id, name: plugin.name, on, locked, notInstalled: false, status }
+    const onByProfile = locked && on && !plugin.enabled
+    const row = {
+      id: plugin.id,
+      name: plugin.name,
+      on,
+      locked,
+      onByProfile,
+      notInstalled: false,
+      status
+    }
     // Switched off in Claude's own settings: the profile leaves it there, so it adds nothing.
     if (locked && !on) {
       return { ...row, measuredDelta: 0, estimatedDelta: 0 }
@@ -119,6 +130,7 @@ function pluginRows(draft: AgentProfileDraft, reading: ProfileWeightReading): Pl
         name: id,
         on: true,
         locked: false,
+        onByProfile: false,
         notInstalled: true,
         status: 'none',
         measuredDelta: 0,

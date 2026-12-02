@@ -544,7 +544,16 @@ function pluginRows(draft, reading) {
     const status = pluginMeasurementStatus(plugin2.id, reading);
     const locked = plugin2.scope === "synced";
     const on2 = profileLoadsPlugin(chosen, plugin2);
-    const row = { id: plugin2.id, name: plugin2.name, on: on2, locked, notInstalled: false, status };
+    const onByProfile = locked && on2 && !plugin2.enabled;
+    const row = {
+      id: plugin2.id,
+      name: plugin2.name,
+      on: on2,
+      locked,
+      onByProfile,
+      notInstalled: false,
+      status
+    };
     if (locked && !on2) {
       return { ...row, measuredDelta: 0, estimatedDelta: 0 };
     }
@@ -569,6 +578,7 @@ function pluginRows(draft, reading) {
         name: id,
         on: true,
         locked: false,
+        onByProfile: false,
         notInstalled: true,
         status: "none",
         measuredDelta: 0,
@@ -656,7 +666,12 @@ function profileWeightBar(draft, reading) {
   const current = weigh2(draft);
   const everything = weigh2({
     ...draft,
-    enabledPlugins: reading.inventory.plugins.map((plugin2) => plugin2.id),
+    enabledPlugins: [
+      .../* @__PURE__ */ new Set([
+        ...draft.enabledPlugins ?? [],
+        ...reading.inventory.plugins.filter((plugin2) => plugin2.scope !== "synced").map((plugin2) => plugin2.id)
+      ])
+    ],
     mcpServerNames: null
   });
   const maximum = everything.measured.tokens + everything.estimated.tokens + draft.profileMcpServerNames.length * ESTIMATED_TOKENS_PER_MCP_SERVER;
@@ -764,6 +779,7 @@ var MESSAGES_DE = {
     firstSwitchNote: "Ein geschaltetes Plugin macht aus dem Claude-Standard eine feste Liste: Sp\xE4ter installierte Plugins bleiben f\xFCr dieses Profil aus.",
     organization: "Organisation \u2013 l\xE4dt immer",
     organizationOff: "Organisation \u2013 in Claudes Einstellungen aus",
+    organizationByProfile: "Organisation \u2013 in Claudes Einstellungen aus, in diesem Profil an",
     notInstalled: "Nicht installiert",
     empty: "Keine Plugins installiert.",
     switchLabel: (name) => `Plugin ${name}`
@@ -948,6 +964,7 @@ var MESSAGES_EN = {
     firstSwitchNote: "Switching one plugin turns the Claude default into a fixed list: plugins you install later stay off for this profile.",
     organization: "Organization \u2013 always loads",
     organizationOff: "Organization \u2013 off in Claude\u2019s settings",
+    organizationByProfile: "Organization \u2013 off in Claude\u2019s settings, on in this profile",
     notInstalled: "Not installed",
     empty: "No plugins are installed.",
     switchLabel: (name) => `Plugin ${name}`
@@ -1862,6 +1879,12 @@ function pluginDelta(row, locale) {
   }
   return parts.length > 0 ? parts.join(" \xB7 ") : M.delta.none;
 }
+function organizationBadge(row) {
+  if (!row.on) {
+    return M.plugins.organizationOff;
+  }
+  return row.onByProfile ? M.plugins.organizationByProfile : M.plugins.organization;
+}
 function PluginRow(props) {
   const { row, tip } = props;
   return /* @__PURE__ */ jsxs(Stack, { gap: "xs", children: [
@@ -1876,7 +1899,7 @@ function PluginRow(props) {
         }
       ),
       /* @__PURE__ */ jsxs(Row, { gap: "xs", align: "center", children: [
-        row.locked ? /* @__PURE__ */ jsx(Badge, { tone: "neutral", children: row.on ? M.plugins.organization : M.plugins.organizationOff }) : null,
+        row.locked ? /* @__PURE__ */ jsx(Badge, { tone: "neutral", children: organizationBadge(row) }) : null,
         row.notInstalled && props.inventoryKnown ? /* @__PURE__ */ jsx(Badge, { tone: "warning", children: M.plugins.notInstalled }) : null
       ] })
     ] }),

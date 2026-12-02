@@ -37,6 +37,13 @@ function pluginDelta(row: PluginSwitchRow, locale: string): string {
   return parts.length > 0 ? parts.join(' · ') : M.delta.none
 }
 
+function organizationBadge(row: PluginSwitchRow): string {
+  if (!row.on) {
+    return M.plugins.organizationOff
+  }
+  return row.onByProfile ? M.plugins.organizationByProfile : M.plugins.organization
+}
+
 function PluginRow(props: {
   row: PluginSwitchRow
   editable: boolean
@@ -56,11 +63,7 @@ function PluginRow(props: {
           onChange={(on) => togglePlugin(row.id, on)}
         />
         <Row gap="xs" align="center">
-          {row.locked ? (
-            <Badge tone="neutral">
-              {row.on ? M.plugins.organization : M.plugins.organizationOff}
-            </Badge>
-          ) : null}
+          {row.locked ? <Badge tone="neutral">{organizationBadge(row)}</Badge> : null}
           {row.notInstalled && props.inventoryKnown ? (
             <Badge tone="warning">{M.plugins.notInstalled}</Badge>
           ) : null}
