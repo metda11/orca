@@ -9,8 +9,29 @@ export const ProfileEditorResetDefaultParams = lazyZodSchema(() =>
 )
 
 // The editor owns only these fields; anything else is refused, so it cannot reach other profile settings.
-export const ProfileEditorSaveParams = lazyZodSchema(() =>
-  z
+export const ProfileEditorSaveParams = lazyZodSchema(() => {
+  const folder = z.string().min(1).max(4096)
+  const name = z.string().min(1).max(300)
+  const text = z.string().max(2000)
+  const values = z.record(z.string().max(128), text)
+  // The shape only: whether env and header values are `${VAR}` references, and the URL carries no
+  // credentials, main checks itself (checkNewMcpServerConfig) and answers `invalid_mcp_server`.
+  const config = z.discriminatedUnion('type', [
+    z
+      .object({ type: z.literal('stdio'), command: text, args: z.array(text).max(50), env: values })
+      .strict(),
+    z.object({ type: z.literal('http'), url: text, headers: values }).strict(),
+    z.object({ type: z.literal('sse'), url: text, headers: values }).strict()
+  ])
+  // Where main copies a server's config from on save.
+  const source = z.discriminatedUnion('kind', [
+    z.object({ kind: z.literal('workspace'), cwd: folder, name }).strict(),
+    z
+      .object({ kind: z.literal('plugin'), cwd: folder.nullable(), pluginId: name, server: name })
+      .strict(),
+    z.object({ kind: z.literal('new'), config }).strict()
+  ])
+  return z
     .object({
       mode: z.enum(['create', 'update']),
       // Safe-id rules are checked by the save, which answers `invalid_profile` instead of a schema error.
@@ -27,9 +48,10 @@ export const ProfileEditorSaveParams = lazyZodSchema(() =>
           description: z.string().max(4000).optional(),
           permissionsNote: z.string().max(4000).optional(),
           enabledPlugins: z.array(z.string().min(1).max(300)).max(500).nullable(),
-          mcpServerNames: z.array(z.string().min(1).max(300)).max(200).nullable()
+          mcpServerNames: z.array(z.string().min(1).max(300)).max(200).nullable(),
+          mcpServerSources: z.record(name, source).optional()
         })
         .strict()
     })
     .strict()
-)
+})

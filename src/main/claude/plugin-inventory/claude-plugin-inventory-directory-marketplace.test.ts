@@ -56,6 +56,8 @@ describe('readClaudePluginInventory with a directory marketplace', () => {
     const tool = inventory.plugins.find((plugin) => plugin.id === 'tool@local')
     expect(tool?.description).toBe('live')
     expect(tool?.installPath).toBe(cached)
+    // The MCP copy writes this folder in for `${CLAUDE_PLUGIN_ROOT}`, not the cache copy.
+    expect(tool?.sourceFolder).toBe(join(market, 'tool'))
     expect(tool?.commands).toContain('live')
     expect(tool?.problem).toBeUndefined()
   })
@@ -82,8 +84,9 @@ describe('readClaudePluginInventory with a directory marketplace', () => {
     })
 
     const inventory = await readClaudePluginInventory({ accountHomePath: config, cwd: null })
-    expect(inventory.plugins.find((plugin) => plugin.id === 'tool@local')?.description).toBe(
-      'cache'
-    )
+    const tool = inventory.plugins.find((plugin) => plugin.id === 'tool@local')
+    expect(tool?.description).toBe('cache')
+    // Read from the cache copy, so that is the plugin's root too.
+    expect(tool?.sourceFolder).toBeUndefined()
   })
 })

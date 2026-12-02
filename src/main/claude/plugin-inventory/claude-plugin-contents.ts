@@ -111,16 +111,54 @@ async function readCommands(fs: PluginFolderFs, paths: readonly string[]): Promi
   return [...names].sort()
 }
 
-/** Server names of an MCP config: an `mcpServers` block, or a bare map of servers as plugins ship it. */
-export function mcpServerNames(config: Record<string, unknown> | null): string[] {
+/** The servers of an MCP config: an `mcpServers` block, or a bare map of servers as plugins ship it. */
+export function mcpServerConfigs(
+  config: Record<string, unknown> | null
+): Record<string, Record<string, unknown>> {
   if (!config) {
-    return []
+    return {}
   }
   const servers = asRecord(config.mcpServers) ?? config
-  return Object.entries(servers)
-    .filter(([, value]) => value !== null && typeof value === 'object' && !Array.isArray(value))
-    .map(([name]) => name)
-    .sort()
+  const configs: Record<string, Record<string, unknown>> = {}
+  for (const [name, value] of Object.entries(servers)) {
+    const server = asRecord(value)
+    if (server) {
+      configs[name] = server
+    }
+  }
+  return configs
+}
+
+/** Server names of an MCP config: an `mcpServers` block, or a bare map of servers as plugins ship it. */
+export function mcpServerNames(config: Record<string, unknown> | null): string[] {
+  return Object.keys(mcpServerConfigs(config)).sort()
+}
+
+/**
+ * Every MCP config a plugin brings, in the order they are read: the manifest's inline block, the
+ * files it names, then `.mcp.json` in the plugin root. Measured against Claude Code 2.1.332:
+ * `.mcp.json` loads in addition to whatever the manifest declares, as an inline object or as a path.
+ */
+async function readMcpConfigBlocks(
+  fs: PluginFolderFs,
+  root: string,
+  manifest: Record<string, unknown> | null
+): Promise<Record<string, Record<string, unknown>>[]> {
+  const declared = manifest?.mcpServers
+  const inline =
+    declared && typeof declared === 'object' && !Array.isArray(declared)
+      ? mcpServerConfigs({ mcpServers: declared })
+      : {}
+  const files = [
+    ...(typeof declared === 'string' || Array.isArray(declared)
+      ? manifestPaths(fs, root, declared)
+      : []),
+    fs.path.join(root, '.mcp.json')
+  ]
+  const blocks = await Promise.all(
+    files.map(async (file) => mcpServerConfigs(parseJsonObject(await fs.readText(file))))
+  )
+  return [inline, ...blocks]
 }
 
 async function readMcpServers(
@@ -128,23 +166,35 @@ async function readMcpServers(
   root: string,
   manifest: Record<string, unknown> | null
 ) {
-  // Measured against Claude Code 2.1.332: `.mcp.json` in the plugin root loads in addition to
-  // whatever the manifest declares, as an inline object or as a path.
-  const declared = manifest?.mcpServers
-  const inline =
-    declared && typeof declared === 'object' && !Array.isArray(declared)
-      ? mcpServerNames({ mcpServers: declared })
-      : []
-  const files = [
-    fs.path.join(root, '.mcp.json'),
-    ...(typeof declared === 'string' || Array.isArray(declared)
-      ? manifestPaths(fs, root, declared)
-      : [])
-  ]
-  const names = await Promise.all(
-    files.map(async (file) => mcpServerNames(parseJsonObject(await fs.readText(file))))
-  )
-  return [...new Set([...inline, ...names.flat()])].sort()
+  const blocks = await readMcpConfigBlocks(fs, root, manifest)
+  return [...new Set(blocks.flatMap((block) => Object.keys(block)))].sort()
+}
+
+/**
+ * The configs of a plugin's MCP servers by name, as written (`${CLAUDE_PLUGIN_ROOT}` not filled in).
+ * A name declared twice keeps its first config. Empty when the folder or its manifest is unreadable.
+ */
+export async function readClaudePluginMcpConfigs(
+  root: string,
+  fs: PluginFolderFs = nativePluginFolderFs
+): Promise<Record<string, Record<string, unknown>>> {
+  if (!(await isDirectory(fs, root))) {
+    return {}
+  }
+  const manifestText = await fs.readText(fs.path.join(root, '.claude-plugin', 'plugin.json'))
+  const manifest = parseJsonObject(manifestText)
+  if (manifestText !== null && !manifest) {
+    return {}
+  }
+  const configs: Record<string, Record<string, unknown>> = {}
+  for (const block of await readMcpConfigBlocks(fs, root, manifest)) {
+    for (const [name, config] of Object.entries(block)) {
+      if (!Object.hasOwn(configs, name)) {
+        configs[name] = config
+      }
+    }
+  }
+  return configs
 }
 
 export async function readClaudePluginFolder(

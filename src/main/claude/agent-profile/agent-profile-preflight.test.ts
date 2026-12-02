@@ -137,6 +137,35 @@ describe('runClaudeProfilePreflight against real files', () => {
     ])
   })
 
+  it('counts an org-synced agent the profile does not list, unless Claude itself switches the plugin off', async () => {
+    await writeJson(join(configDir, '.claude.json'), {
+      oauthAccount: { organizationUuid: 'org-1', accountUuid: 'acc-1' }
+    })
+    const folder = join(configDir, 'plugins', 'synced', 'org-1_acc-1', 'org~g2')
+    await writeJson(join(folder, '..', 'manifest.json'), {
+      plugins: [{ name: 'org', generation: 2 }]
+    })
+    await writeJson(join(folder, '.claude-plugin', 'plugin.json'), { name: 'org' })
+    await mkdir(join(folder, 'agents'), { recursive: true })
+    await writeFile(join(folder, 'agents', 'helper.md'), '---\nname: helper\n---\n', 'utf8')
+    clearClaudePluginInventoryCache()
+    const lean = { enabledPlugins: ['real@m'] }
+    expect(await run(lean, { agentName: 'org:helper', env: {} })).toEqual([])
+
+    // The start leaves the plugin to Claude's own settings, so their `false` keeps it unloaded.
+    await writeJson(join(configDir, 'settings.json'), {
+      enabledPlugins: { 'real@m': true, 'org@synced': false }
+    })
+    clearClaudePluginInventoryCache()
+    expect(await run(lean, { agentName: 'org:helper', env: {} })).toMatchObject([
+      { code: 'agent_unknown', subject: 'org:helper' }
+    ])
+    // Named by the profile, the start writes it on.
+    expect(
+      await run({ enabledPlugins: ['real@m', 'org@synced'] }, { agentName: 'org:helper', env: {} })
+    ).toEqual([])
+  })
+
   it('flags flags the managed policy would discard', async () => {
     sideload.disabled = true
     const findings = await run({ pluginDirs: [workspace], mcpServers: { s: { command: 'x' } } })

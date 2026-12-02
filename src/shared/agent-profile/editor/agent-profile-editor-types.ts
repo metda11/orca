@@ -6,6 +6,7 @@ import type {
 } from '../agent-profile-catalog'
 import type { ClaudeAgentProfile } from '../agent-profile-types'
 import type { WeighableInventory } from '../profile-context-weight'
+import type { McpServerSource } from './agent-profile-mcp-sources'
 import type { ProfileRunUsageSlice } from './agent-profile-unused-tips'
 
 /** Why a profile cannot be edited in place; the editor offers a copy instead. */
@@ -46,8 +47,13 @@ export type AgentProfileEditorFields = {
   permissionsNote?: string
   /** Null leaves plugins at Claude's default. */
   enabledPlugins: string[] | null
-  /** Null leaves MCP servers at Claude's default; names must exist in the base profile's servers. */
+  /**
+   * Null leaves MCP servers at Claude's default. Each name is a server of the base profile or has an
+   * entry in `mcpServerSources`, whose config main copies in on save.
+   */
   mcpServerNames: string[] | null
+  /** Where a server the base profile does not hold comes from; the profile's own server wins a name clash. */
+  mcpServerSources?: Record<string, McpServerSource>
 }
 
 export type AgentProfileDraft = AgentProfileEditorFields & {
@@ -86,6 +92,7 @@ export type AgentProfileSaveRefusal =
   | 'not_found'
   | 'conflict'
   | 'unknown_mcp_server'
+  | 'invalid_mcp_server'
   | 'unavailable'
 
 export type AgentProfileSaveResult =

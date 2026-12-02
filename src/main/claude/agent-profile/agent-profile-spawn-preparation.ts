@@ -72,10 +72,7 @@ export async function prepareAgentProfileForPtySpawn(args: {
     ? (await readClaudePluginInventory({ accountHomePath: null, cwd: args.cwd ?? null })).plugins
     : []
   await materializeClaudeProfileFiles(
-    buildClaudeProfileLaunch(profile, {
-      installedPluginIds: installedPlugins.map((plugin) => plugin.id),
-      files
-    }),
+    buildClaudeProfileLaunch(profile, { installedPlugins, files }),
     files
   )
   // Why: the run record only feeds usage reporting; a failed write must not stop the agent starting.

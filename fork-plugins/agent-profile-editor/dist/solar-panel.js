@@ -381,15 +381,42 @@ var MESSAGES_DE = {
   mcp: {
     title: "MCP-Server",
     strictLabel: "Nur Profil-Server laden",
-    strictHint: "Aus: Claude l\xE4dt die Server deiner Plugins und des Arbeitsbereichs. An: nur die hier aufgef\xFChrten Server.",
+    strictHint: "Aus: Claude l\xE4dt die Server deiner Plugins und des Arbeitsbereichs. An: nur die hier eingeschalteten Server.",
     strictSaves: (formatted) => `Spart ~${formatted} gesch\xE4tzt`,
     strictCosts: (formatted) => `Kostet ~${formatted} gesch\xE4tzt`,
-    noProfileServers: "Dieses Profil hat keine eigenen MCP-Server. Neue Server-Konfigurationen anzulegen geh\xF6rt nicht zu diesem Editor.",
+    noProfileServers: "Dieses Profil hat noch keine eigenen MCP-Server. Schalte unten einen Server des Arbeitsbereichs oder eines Plugins ein oder lege einen neuen an.",
     fromPlugin: "aus einem Plugin",
     fromWorkspace: "aus dem Arbeitsbereich",
+    newServer: "neu, noch nicht gespeichert",
     notLoaded: "nicht geladen",
-    readOnlyNote: "Server aus Plugins und dem Arbeitsbereich folgen den Plugin-Schaltern und lassen sich nicht einzeln schalten.",
-    switchLabel: (name) => `MCP-Server ${name}`
+    readOnlyNote: "Server aus Plugins und dem Arbeitsbereich folgen den Plugin-Schaltern. Schalte \u201ENur Profil-Server laden\u201C ein, um sie einzeln zu w\xE4hlen.",
+    copyNote: "Beim Speichern kopiert Orca die Konfiguration eines Arbeitsbereichs- oder Plugin-Servers ins Profil. Sp\xE4tere \xC4nderungen an der .mcp.json oder ein Plugin-Update erreichen die Kopie nicht; die Startpr\xFCfung meldet ein verschobenes Skript. Ein kopierter Server aus dem Arbeitsbereich startet danach in jedem Arbeitsbereich, in dem dieses Profil startet, und Claudes Freigabe f\xFCr die .mcp.json-Server des Repositorys gilt nicht f\xFCr die Kopie: Kopiere nur aus einem Repository, dem du vertraust.",
+    switchLabel: (name) => `MCP-Server ${name}`,
+    add: {
+      open: "Server hinzuf\xFCgen",
+      title: "Neuer MCP-Server",
+      name: "Name",
+      nameHint: "Buchstaben, Ziffern, Bindestrich und Unterstrich, bis zu 64 Zeichen.",
+      type: "Typ",
+      types: { stdio: "Befehl (stdio)", http: "HTTP", sse: "SSE" },
+      command: "Befehl",
+      args: "Argumente, eines pro Zeile",
+      env: "Umgebung, ein NAME=${VARIABLE} pro Zeile",
+      url: "URL",
+      headers: "Header, ein Name: ${VARIABLE} pro Zeile",
+      secretsHint: "Kein Geheimnis geh\xF6rt hier als Text hinein: Werte f\xFCr Umgebung und Header sowie ein Token in den Argumenten (--api-key) oder der URL (?api_key=) sind ${VARIABLE}-Verweise, die Claude beim Start aus der Umgebung f\xFCllt.",
+      problems: {
+        nameInvalid: "Nur Buchstaben, Ziffern, Bindestrich und Unterstrich (1 bis 64 Zeichen).",
+        nameTaken: "Ein Server mit diesem Namen steht schon in der Liste.",
+        urlInvalid: "Gib eine http- oder https-URL ein.",
+        urlCredentials: "Kein Benutzername, Passwort oder Token in der URL: Ein Token-Parameter (etwa api_key) braucht einen ${VARIABLE}-Verweis, oder leg den Token als ${VARIABLE} in einen Header.",
+        args: "Ein Token nach --token, --api-key oder einer \xE4hnlichen Option muss ein ${VARIABLE}-Verweis sein, damit kein Geheimnis gespeichert wird.",
+        env: "Jede Zeile NAME=${VARIABLE}. Ein ausgeschriebener Wert wird abgelehnt, damit kein Geheimnis gespeichert wird.",
+        headers: "Jede Zeile Name: ${VARIABLE} oder Name: Bearer ${VARIABLE}. Ein ausgeschriebener Wert wird abgelehnt."
+      },
+      submit: "Hinzuf\xFCgen",
+      cancel: "Abbrechen"
+    }
   },
   tip: {
     badge: (runs) => `Keine Nutzung in ${runs} L\xE4ufen erkannt`,
@@ -420,7 +447,8 @@ var MESSAGES_DE = {
       id_taken: "Diese ID verwendet bereits ein anderes Profil.",
       not_found: "Das Profil gibt es nicht mehr.",
       conflict: "Das Profil wurde ge\xE4ndert, nachdem du mit dem Bearbeiten begonnen hast.",
-      unknown_mcp_server: "Ein MCP-Server dieses Profils wurde nicht gefunden.",
+      unknown_mcp_server: "Ein MCP-Server lie\xDF sich dort, wo er gew\xE4hlt wurde, nicht lesen: im Profil, in der .mcp.json des Arbeitsbereichs oder im Plugin.",
+      invalid_mcp_server: "Ein neuer MCP-Server ist ung\xFCltig: Werte f\xFCr Umgebung und Header m\xFCssen ${VARIABLE}-Verweise sein.",
       unavailable: "Dieses Orca kann keine Profile speichern."
     },
     requestFailed: {
@@ -536,15 +564,42 @@ var MESSAGES_EN = {
   mcp: {
     title: "MCP servers",
     strictLabel: "Load only profile servers",
-    strictHint: "Off: Claude loads the servers of your plugins and the workspace. On: only the servers listed here.",
+    strictHint: "Off: Claude loads the servers of your plugins and the workspace. On: only the servers switched on here.",
     strictSaves: (formatted) => `Saves ~${formatted} estimated`,
     strictCosts: (formatted) => `Adds ~${formatted} estimated`,
-    noProfileServers: "This profile has no MCP servers of its own. Creating new server configs is not part of this editor.",
+    noProfileServers: "This profile has no MCP servers of its own yet. Switch on a server of the workspace or a plugin below, or add a new one.",
     fromPlugin: "from a plugin",
     fromWorkspace: "from the workspace",
+    newServer: "new, not saved yet",
     notLoaded: "not loaded",
-    readOnlyNote: "Servers of plugins and the workspace follow the plugin switches and cannot be switched one by one.",
-    switchLabel: (name) => `MCP server ${name}`
+    readOnlyNote: "Servers of plugins and the workspace follow the plugin switches. Turn on \u201CLoad only profile servers\u201D to pick them one by one.",
+    copyNote: "Saving copies the config of a workspace or plugin server into the profile. Later changes to the .mcp.json or a plugin update do not reach the copy; the start check reports a script that moved. A copied workspace server then starts in every workspace this profile starts in, and Claude\u2019s approval of the repository\u2019s .mcp.json servers does not cover the copy: copy only from a repository you trust.",
+    switchLabel: (name) => `MCP server ${name}`,
+    add: {
+      open: "Add server",
+      title: "New MCP server",
+      name: "Name",
+      nameHint: "Letters, digits, dash and underscore, up to 64 characters.",
+      type: "Type",
+      types: { stdio: "Command (stdio)", http: "HTTP", sse: "SSE" },
+      command: "Command",
+      args: "Arguments, one per line",
+      env: "Environment, one NAME=${VARIABLE} per line",
+      url: "URL",
+      headers: "Headers, one Name: ${VARIABLE} per line",
+      secretsHint: "No secret goes in here as text: environment and header values, and a token in the arguments (--api-key) or the URL (?api_key=), are ${VARIABLE} references that Claude fills in from the environment at the start.",
+      problems: {
+        nameInvalid: "Use letters, digits, dash and underscore only (1 to 64 characters).",
+        nameTaken: "A server with this name is already listed.",
+        urlInvalid: "Enter an http or https URL.",
+        urlCredentials: "No user name, password or token in the URL: a token parameter (such as api_key) takes a ${VARIABLE} reference, or put the token in a header as ${VARIABLE}.",
+        args: "A token after --token, --api-key or a similar flag must be a ${VARIABLE} reference, so no secret is stored.",
+        env: "Each line NAME=${VARIABLE}. A value written out is refused, so no secret is stored.",
+        headers: "Each line Name: ${VARIABLE} or Name: Bearer ${VARIABLE}. A value written out is refused."
+      },
+      submit: "Add",
+      cancel: "Cancel"
+    }
   },
   tip: {
     badge: (runs) => `No use detected in ${runs} runs`,
@@ -575,7 +630,8 @@ var MESSAGES_EN = {
       id_taken: "This ID is already used by another profile.",
       not_found: "The profile does not exist any more.",
       conflict: "The profile was changed after you started editing.",
-      unknown_mcp_server: "An MCP server of this profile could not be found.",
+      unknown_mcp_server: "An MCP server could not be read where it was picked: the profile, the workspace .mcp.json or the plugin.",
+      invalid_mcp_server: "A new MCP server is not valid: environment and header values must be ${VARIABLE} references.",
       unavailable: "This Orca cannot store profiles."
     },
     requestFailed: {

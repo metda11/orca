@@ -202,38 +202,53 @@ function newAgentProfileDraft(name, takenIds2) {
     profileMcpServerNames: []
   };
 }
+function chosenSources(names, sources) {
+  if (!sources) {
+    return void 0;
+  }
+  const picked = (names ?? []).filter((name) => Object.hasOwn(sources, name));
+  return picked.length > 0 ? Object.fromEntries(picked.map((name) => [name, sources[name]])) : void 0;
+}
 function normalizeEditorFields(fields) {
   const group = trimmedOrUndefined(fields.group);
   const description = trimmedOrUndefined(fields.description);
   const permissionsNote = trimmedOrUndefined(fields.permissionsNote);
+  const mcpServerNames = fields.mcpServerNames ? unique(fields.mcpServerNames) : null;
+  const mcpServerSources = chosenSources(mcpServerNames, fields.mcpServerSources);
   return {
     name: fields.name.trim(),
     ...group === void 0 ? {} : { group },
     ...description === void 0 ? {} : { description },
     ...permissionsNote === void 0 ? {} : { permissionsNote },
     enabledPlugins: fields.enabledPlugins ? unique(fields.enabledPlugins) : null,
-    mcpServerNames: fields.mcpServerNames ? unique(fields.mcpServerNames) : null
+    mcpServerNames,
+    ...mcpServerSources ? { mcpServerSources } : {}
   };
 }
 function editorFieldsOf(draft) {
+  const own = new Set(draft.profileMcpServerNames);
+  const sources = draft.mcpServerSources ? Object.fromEntries(Object.entries(draft.mcpServerSources).filter(([name]) => !own.has(name))) : void 0;
   return normalizeEditorFields({
     name: draft.name,
     group: draft.group,
     description: draft.description,
     permissionsNote: draft.permissionsNote,
     enabledPlugins: draft.enabledPlugins,
-    mcpServerNames: draft.mcpServerNames
+    mcpServerNames: draft.mcpServerNames,
+    mcpServerSources: sources
   });
 }
 function comparable(draft) {
   const fields = editorFieldsOf(draft);
+  const sources = fields.mcpServerSources ?? {};
   return JSON.stringify([
     fields.name,
     fields.group ?? null,
     fields.description ?? null,
     fields.permissionsNote ?? null,
     fields.enabledPlugins ? [...fields.enabledPlugins].sort() : null,
-    fields.mcpServerNames ? [...fields.mcpServerNames].sort() : null
+    fields.mcpServerNames ? [...fields.mcpServerNames].sort() : null,
+    Object.keys(sources).sort().map((name) => [name, sources[name]])
   ]);
 }
 function isAgentProfileDraftDirty(base, draft) {
@@ -262,12 +277,36 @@ function setStrictMcpScope(draft, stash, on2) {
     stash: draft.mcpServerNames ? [...draft.mcpServerNames] : stash ? [...stash] : null
   };
 }
-function toggleMcpServerInDraft(draft, name, on2) {
-  if (draft.mcpServerNames === null || !draft.profileMcpServerNames.includes(name)) {
+function toggleMcpServerInDraft(draft, name, on2, source) {
+  if (draft.mcpServerNames === null) {
+    return draft;
+  }
+  const own = draft.profileMcpServerNames.includes(name);
+  const known = draft.mcpServerSources?.[name];
+  if (!own && !known && !(on2 && source)) {
     return draft;
   }
   const names = on2 ? unique([...draft.mcpServerNames, name]) : draft.mcpServerNames.filter((entry) => entry !== name);
-  return { ...draft, mcpServerNames: names };
+  if (own) {
+    return { ...draft, mcpServerNames: names };
+  }
+  const { [name]: _dropped, ...others } = draft.mcpServerSources ?? {};
+  const keep = on2 ? known ?? source : known?.kind === "new" ? known : void 0;
+  return {
+    ...draft,
+    mcpServerNames: names,
+    mcpServerSources: keep ? { ...others, [name]: keep } : others
+  };
+}
+function addNewMcpServerToDraft(draft, name, config) {
+  if (draft.mcpServerNames === null || draft.profileMcpServerNames.includes(name)) {
+    return draft;
+  }
+  return {
+    ...draft,
+    mcpServerNames: unique([...draft.mcpServerNames, name]),
+    mcpServerSources: { ...draft.mcpServerSources, [name]: { kind: "new", config } }
+  };
 }
 function draftBaseState(persisted, entries) {
   if (persisted.baseId === null) {
@@ -285,6 +324,200 @@ function weighableProfile(draft) {
     pluginDirs: draft.pluginDirs,
     ...draft.mcpServerNames ? { mcpServers: Object.fromEntries(draft.mcpServerNames.map((name) => [name, {}])) } : {}
   };
+}
+
+// src/shared/agent-profile/editor/agent-profile-new-mcp-server.ts
+var NEW_MCP_SERVER_TYPES = ["stdio", "http", "sse"];
+var EMPTY_NEW_MCP_SERVER_FORM = {
+  name: "",
+  type: "stdio",
+  command: "",
+  args: "",
+  env: "",
+  url: "",
+  headers: ""
+};
+var MAX_TEXT = 2e3;
+var MAX_ENTRIES = 50;
+var SERVER_NAME = /^[A-Za-z0-9_-]{1,64}$/;
+var ENV_NAME = /^[A-Za-z_][A-Za-z0-9_]{0,127}$/;
+var HEADER_NAME = /^[A-Za-z0-9-]{1,100}$/;
+var ENV_VALUE = /^\$\{[A-Za-z_][A-Za-z0-9_]{0,127}\}$/;
+var HEADER_VALUE = /^(?:[A-Za-z]{1,20} )?\$\{[A-Za-z_][A-Za-z0-9_]{0,127}\}$/;
+var SECRET_NAME_END = /(?:token|secret|password|passwd|apikey|accesskey|privatekey|credentials?|signature)$/;
+var SECRET_NAMES = /* @__PURE__ */ new Set(["key", "sig", "pwd", "auth"]);
+var FLAG = /^--?([A-Za-z][A-Za-z0-9_.-]*)(?:=([\s\S]*))?$/;
+function isSafeMcpServerName(name) {
+  return SERVER_NAME.test(name);
+}
+var isRecord = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
+var isText = (value) => typeof value === "string" && value.length <= MAX_TEXT;
+function onlyKeys(value, keys) {
+  return Object.keys(value).every((key) => keys.includes(key));
+}
+function referenceMap(value, name, reference) {
+  if (!isRecord(value)) {
+    return null;
+  }
+  const entries = Object.entries(value);
+  if (entries.length > MAX_ENTRIES) {
+    return null;
+  }
+  for (const [key, text] of entries) {
+    if (!name.test(key) || typeof text !== "string" || !reference.test(text)) {
+      return null;
+    }
+  }
+  return Object.fromEntries(entries.map(([key, text]) => [key, String(text)]));
+}
+function isSecretName(name) {
+  const plain = name.toLowerCase().replace(/[-_.]/g, "");
+  return SECRET_NAMES.has(plain) || SECRET_NAME_END.test(plain);
+}
+var isWrittenOut = (value) => value !== void 0 && value !== "" && !ENV_VALUE.test(value);
+function argsHoldSecret(args) {
+  return args.some((arg, index) => {
+    const flag = FLAG.exec(arg);
+    if (!flag || !isSecretName(flag[1])) {
+      return false;
+    }
+    const next = args[index + 1];
+    return isWrittenOut(flag[2] ?? (next?.startsWith("-") ? void 0 : next));
+  });
+}
+function urlProblem(url) {
+  let parsed;
+  try {
+    parsed = new URL(url);
+  } catch {
+    return "invalid";
+  }
+  if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+    return "invalid";
+  }
+  if (parsed.username || parsed.password) {
+    return "credentials";
+  }
+  for (const [key, value] of parsed.searchParams) {
+    if (isSecretName(key) && isWrittenOut(value)) {
+      return "credentials";
+    }
+  }
+  return null;
+}
+function checkNewMcpServerConfig(value) {
+  if (!isRecord(value)) {
+    return null;
+  }
+  if (value.type === "stdio") {
+    const { command, args, env: env2 } = value;
+    if (!onlyKeys(value, ["type", "command", "args", "env"]) || !isText(command)) {
+      return null;
+    }
+    if (!command.trim() || !Array.isArray(args) || args.length > MAX_ENTRIES) {
+      return null;
+    }
+    if (!args.every(isText) || argsHoldSecret(args)) {
+      return null;
+    }
+    const checkedEnv = referenceMap(env2, ENV_NAME, ENV_VALUE);
+    return checkedEnv ? { type: "stdio", command, args: [...args], env: checkedEnv } : null;
+  }
+  if (value.type === "http" || value.type === "sse") {
+    const { url, headers } = value;
+    if (!onlyKeys(value, ["type", "url", "headers"]) || !isText(url) || urlProblem(url) !== null) {
+      return null;
+    }
+    const checkedHeaders = referenceMap(headers, HEADER_NAME, HEADER_VALUE);
+    return checkedHeaders ? { type: value.type, url, headers: checkedHeaders } : null;
+  }
+  return null;
+}
+var lines = (text) => text.split(/\r?\n/).map((line) => line.trim()).filter((line) => line.length > 0);
+function parsePairs(text, separator, name, reference) {
+  const pairs = {};
+  for (const line of lines(text)) {
+    const at = line.indexOf(separator);
+    const key = at > 0 ? line.slice(0, at).trim() : "";
+    const value = at > 0 ? line.slice(at + 1).trim() : "";
+    if (!name.test(key) || !reference.test(value) || Object.hasOwn(pairs, key)) {
+      return null;
+    }
+    pairs[key] = value;
+  }
+  return Object.keys(pairs).length > MAX_ENTRIES ? null : pairs;
+}
+function parseNewMcpServerForm(form, takenNames) {
+  const problems = {};
+  let complete = true;
+  const name = form.name.trim();
+  if (!name) {
+    complete = false;
+  } else if (!isSafeMcpServerName(name)) {
+    problems.name = "invalid";
+  } else if (takenNames.has(name)) {
+    problems.name = "taken";
+  }
+  let config = null;
+  if (form.type === "stdio") {
+    const command = form.command.trim();
+    const args = lines(form.args);
+    const env2 = parsePairs(form.env, "=", ENV_NAME, ENV_VALUE);
+    if (!env2) {
+      problems.env = "format";
+    }
+    if (argsHoldSecret(args)) {
+      problems.args = "secret";
+    }
+    if (!command) {
+      complete = false;
+    }
+    if (env2 && command && !problems.args) {
+      config = { type: "stdio", command, args, env: env2 };
+    }
+  } else {
+    const url = form.url.trim();
+    const headers = parsePairs(form.headers, ":", HEADER_NAME, HEADER_VALUE);
+    if (!headers) {
+      problems.headers = "format";
+    }
+    const problem = url ? urlProblem(url) : null;
+    if (!url) {
+      complete = false;
+    } else if (problem) {
+      problems.url = problem;
+    }
+    if (headers && url && !problem) {
+      config = { type: form.type, url, headers };
+    }
+  }
+  const checked = config ? checkNewMcpServerConfig(config) : null;
+  if (!complete || Object.keys(problems).length > 0 || !checked) {
+    return { ok: false, problems };
+  }
+  return { ok: true, name, config: checked };
+}
+
+// src/shared/agent-profile/editor/agent-profile-mcp-sources.ts
+function pluginMcpServerKey(pluginName, server) {
+  return `plugin_${pluginName}_${server}`.replace(/[^A-Za-z0-9_-]/g, "_");
+}
+function mcpServerCandidates(inventory, workspaceCwd) {
+  const candidates = [];
+  if (workspaceCwd) {
+    for (const name of inventory.workspaceMcpServers) {
+      candidates.push({ name, source: { kind: "workspace", cwd: workspaceCwd, name } });
+    }
+  }
+  for (const plugin2 of inventory.plugins) {
+    for (const server of plugin2.mcpServers) {
+      candidates.push({
+        name: pluginMcpServerKey(plugin2.name, server),
+        source: { kind: "plugin", cwd: workspaceCwd, pluginId: plugin2.id, server }
+      });
+    }
+  }
+  return candidates;
 }
 
 // src/shared/agent-profile/editor/agent-profile-switch-rows.ts
@@ -351,7 +584,29 @@ function pluginRows(draft, reading) {
 function lockedServerEstimate(weight, pluginName) {
   return weight.estimated.mcpServers.filter((server) => server.source === "plugin" && server.name.startsWith(`${pluginName}:`)).reduce((sum, server) => sum + server.tokens, 0);
 }
-function mcpRows(draft, reading) {
+function strictMcpServerCandidates(draft, reading, workspaceCwd) {
+  const picks = Object.entries(draft.mcpServerSources ?? {}).map(([name, source]) => ({
+    name,
+    source
+  }));
+  const offered = mcpServerCandidates(reading.inventory, workspaceCwd).map(
+    (candidate) => picks.find((pick) => pick.name === candidate.name) ?? candidate
+  );
+  const taken = new Set(draft.profileMcpServerNames);
+  const candidates = [];
+  for (const candidate of [
+    ...picks.filter((pick) => pick.source.kind === "new"),
+    ...offered,
+    ...picks
+  ]) {
+    if (!taken.has(candidate.name)) {
+      taken.add(candidate.name);
+      candidates.push(candidate);
+    }
+  }
+  return candidates;
+}
+function mcpRows(draft, reading, workspaceCwd) {
   const strict = draft.mcpServerNames !== null;
   const chosen = new Set(draft.mcpServerNames ?? []);
   const rows = draft.profileMcpServerNames.map((name) => ({
@@ -361,22 +616,35 @@ function mcpRows(draft, reading) {
     switchable: strict,
     estimatedDelta: strict && chosen.has(name) ? ESTIMATED_TOKENS_PER_MCP_SERVER : 0
   }));
+  if (strict) {
+    for (const { name, source } of strictMcpServerCandidates(draft, reading, workspaceCwd)) {
+      const on2 = chosen.has(name);
+      rows.push({
+        name,
+        source: source.kind,
+        on: on2,
+        switchable: true,
+        estimatedDelta: on2 ? ESTIMATED_TOKENS_PER_MCP_SERVER : 0
+      });
+    }
+    return rows;
+  }
   const defaults = weigh(withStrict(draft, false), reading).estimated.mcpServers;
   for (const server of defaults) {
     rows.push({
       name: server.name,
       source: server.source,
-      on: !strict,
+      on: true,
       switchable: false,
-      estimatedDelta: strict ? 0 : server.tokens
+      estimatedDelta: server.tokens
     });
   }
   return rows;
 }
-function profileEditorSwitchRows(draft, reading) {
+function profileEditorSwitchRows(draft, reading, workspaceCwd = null) {
   return {
     plugins: pluginRows(draft, reading),
-    mcp: mcpRows(draft, reading),
+    mcp: mcpRows(draft, reading, workspaceCwd),
     strict: {
       on: draft.mcpServerNames !== null,
       estimatedWithStrict: weigh(withStrict(draft, true), reading).estimated.tokens,
@@ -512,15 +780,42 @@ var MESSAGES_DE = {
   mcp: {
     title: "MCP-Server",
     strictLabel: "Nur Profil-Server laden",
-    strictHint: "Aus: Claude l\xE4dt die Server deiner Plugins und des Arbeitsbereichs. An: nur die hier aufgef\xFChrten Server.",
+    strictHint: "Aus: Claude l\xE4dt die Server deiner Plugins und des Arbeitsbereichs. An: nur die hier eingeschalteten Server.",
     strictSaves: (formatted) => `Spart ~${formatted} gesch\xE4tzt`,
     strictCosts: (formatted) => `Kostet ~${formatted} gesch\xE4tzt`,
-    noProfileServers: "Dieses Profil hat keine eigenen MCP-Server. Neue Server-Konfigurationen anzulegen geh\xF6rt nicht zu diesem Editor.",
+    noProfileServers: "Dieses Profil hat noch keine eigenen MCP-Server. Schalte unten einen Server des Arbeitsbereichs oder eines Plugins ein oder lege einen neuen an.",
     fromPlugin: "aus einem Plugin",
     fromWorkspace: "aus dem Arbeitsbereich",
+    newServer: "neu, noch nicht gespeichert",
     notLoaded: "nicht geladen",
-    readOnlyNote: "Server aus Plugins und dem Arbeitsbereich folgen den Plugin-Schaltern und lassen sich nicht einzeln schalten.",
-    switchLabel: (name) => `MCP-Server ${name}`
+    readOnlyNote: "Server aus Plugins und dem Arbeitsbereich folgen den Plugin-Schaltern. Schalte \u201ENur Profil-Server laden\u201C ein, um sie einzeln zu w\xE4hlen.",
+    copyNote: "Beim Speichern kopiert Orca die Konfiguration eines Arbeitsbereichs- oder Plugin-Servers ins Profil. Sp\xE4tere \xC4nderungen an der .mcp.json oder ein Plugin-Update erreichen die Kopie nicht; die Startpr\xFCfung meldet ein verschobenes Skript. Ein kopierter Server aus dem Arbeitsbereich startet danach in jedem Arbeitsbereich, in dem dieses Profil startet, und Claudes Freigabe f\xFCr die .mcp.json-Server des Repositorys gilt nicht f\xFCr die Kopie: Kopiere nur aus einem Repository, dem du vertraust.",
+    switchLabel: (name) => `MCP-Server ${name}`,
+    add: {
+      open: "Server hinzuf\xFCgen",
+      title: "Neuer MCP-Server",
+      name: "Name",
+      nameHint: "Buchstaben, Ziffern, Bindestrich und Unterstrich, bis zu 64 Zeichen.",
+      type: "Typ",
+      types: { stdio: "Befehl (stdio)", http: "HTTP", sse: "SSE" },
+      command: "Befehl",
+      args: "Argumente, eines pro Zeile",
+      env: "Umgebung, ein NAME=${VARIABLE} pro Zeile",
+      url: "URL",
+      headers: "Header, ein Name: ${VARIABLE} pro Zeile",
+      secretsHint: "Kein Geheimnis geh\xF6rt hier als Text hinein: Werte f\xFCr Umgebung und Header sowie ein Token in den Argumenten (--api-key) oder der URL (?api_key=) sind ${VARIABLE}-Verweise, die Claude beim Start aus der Umgebung f\xFCllt.",
+      problems: {
+        nameInvalid: "Nur Buchstaben, Ziffern, Bindestrich und Unterstrich (1 bis 64 Zeichen).",
+        nameTaken: "Ein Server mit diesem Namen steht schon in der Liste.",
+        urlInvalid: "Gib eine http- oder https-URL ein.",
+        urlCredentials: "Kein Benutzername, Passwort oder Token in der URL: Ein Token-Parameter (etwa api_key) braucht einen ${VARIABLE}-Verweis, oder leg den Token als ${VARIABLE} in einen Header.",
+        args: "Ein Token nach --token, --api-key oder einer \xE4hnlichen Option muss ein ${VARIABLE}-Verweis sein, damit kein Geheimnis gespeichert wird.",
+        env: "Jede Zeile NAME=${VARIABLE}. Ein ausgeschriebener Wert wird abgelehnt, damit kein Geheimnis gespeichert wird.",
+        headers: "Jede Zeile Name: ${VARIABLE} oder Name: Bearer ${VARIABLE}. Ein ausgeschriebener Wert wird abgelehnt."
+      },
+      submit: "Hinzuf\xFCgen",
+      cancel: "Abbrechen"
+    }
   },
   tip: {
     badge: (runs) => `Keine Nutzung in ${runs} L\xE4ufen erkannt`,
@@ -551,7 +846,8 @@ var MESSAGES_DE = {
       id_taken: "Diese ID verwendet bereits ein anderes Profil.",
       not_found: "Das Profil gibt es nicht mehr.",
       conflict: "Das Profil wurde ge\xE4ndert, nachdem du mit dem Bearbeiten begonnen hast.",
-      unknown_mcp_server: "Ein MCP-Server dieses Profils wurde nicht gefunden.",
+      unknown_mcp_server: "Ein MCP-Server lie\xDF sich dort, wo er gew\xE4hlt wurde, nicht lesen: im Profil, in der .mcp.json des Arbeitsbereichs oder im Plugin.",
+      invalid_mcp_server: "Ein neuer MCP-Server ist ung\xFCltig: Werte f\xFCr Umgebung und Header m\xFCssen ${VARIABLE}-Verweise sein.",
       unavailable: "Dieses Orca kann keine Profile speichern."
     },
     requestFailed: {
@@ -667,15 +963,42 @@ var MESSAGES_EN = {
   mcp: {
     title: "MCP servers",
     strictLabel: "Load only profile servers",
-    strictHint: "Off: Claude loads the servers of your plugins and the workspace. On: only the servers listed here.",
+    strictHint: "Off: Claude loads the servers of your plugins and the workspace. On: only the servers switched on here.",
     strictSaves: (formatted) => `Saves ~${formatted} estimated`,
     strictCosts: (formatted) => `Adds ~${formatted} estimated`,
-    noProfileServers: "This profile has no MCP servers of its own. Creating new server configs is not part of this editor.",
+    noProfileServers: "This profile has no MCP servers of its own yet. Switch on a server of the workspace or a plugin below, or add a new one.",
     fromPlugin: "from a plugin",
     fromWorkspace: "from the workspace",
+    newServer: "new, not saved yet",
     notLoaded: "not loaded",
-    readOnlyNote: "Servers of plugins and the workspace follow the plugin switches and cannot be switched one by one.",
-    switchLabel: (name) => `MCP server ${name}`
+    readOnlyNote: "Servers of plugins and the workspace follow the plugin switches. Turn on \u201CLoad only profile servers\u201D to pick them one by one.",
+    copyNote: "Saving copies the config of a workspace or plugin server into the profile. Later changes to the .mcp.json or a plugin update do not reach the copy; the start check reports a script that moved. A copied workspace server then starts in every workspace this profile starts in, and Claude\u2019s approval of the repository\u2019s .mcp.json servers does not cover the copy: copy only from a repository you trust.",
+    switchLabel: (name) => `MCP server ${name}`,
+    add: {
+      open: "Add server",
+      title: "New MCP server",
+      name: "Name",
+      nameHint: "Letters, digits, dash and underscore, up to 64 characters.",
+      type: "Type",
+      types: { stdio: "Command (stdio)", http: "HTTP", sse: "SSE" },
+      command: "Command",
+      args: "Arguments, one per line",
+      env: "Environment, one NAME=${VARIABLE} per line",
+      url: "URL",
+      headers: "Headers, one Name: ${VARIABLE} per line",
+      secretsHint: "No secret goes in here as text: environment and header values, and a token in the arguments (--api-key) or the URL (?api_key=), are ${VARIABLE} references that Claude fills in from the environment at the start.",
+      problems: {
+        nameInvalid: "Use letters, digits, dash and underscore only (1 to 64 characters).",
+        nameTaken: "A server with this name is already listed.",
+        urlInvalid: "Enter an http or https URL.",
+        urlCredentials: "No user name, password or token in the URL: a token parameter (such as api_key) takes a ${VARIABLE} reference, or put the token in a header as ${VARIABLE}.",
+        args: "A token after --token, --api-key or a similar flag must be a ${VARIABLE} reference, so no secret is stored.",
+        env: "Each line NAME=${VARIABLE}. A value written out is refused, so no secret is stored.",
+        headers: "Each line Name: ${VARIABLE} or Name: Bearer ${VARIABLE}. A value written out is refused."
+      },
+      submit: "Add",
+      cancel: "Cancel"
+    }
   },
   tip: {
     badge: (runs) => `No use detected in ${runs} runs`,
@@ -706,7 +1029,8 @@ var MESSAGES_EN = {
       id_taken: "This ID is already used by another profile.",
       not_found: "The profile does not exist any more.",
       conflict: "The profile was changed after you started editing.",
-      unknown_mcp_server: "An MCP server of this profile could not be found.",
+      unknown_mcp_server: "An MCP server could not be read where it was picked: the profile, the workspace .mcp.json or the plugin.",
+      invalid_mcp_server: "A new MCP server is not valid: environment and header values must be ${VARIABLE} references.",
       unavailable: "This Orca cannot store profiles."
     },
     requestFailed: {
@@ -789,6 +1113,7 @@ var draftNotice = atom("draftNotice", null);
 var saveState = atom("save", { status: "idle" });
 var usageState = atom("usage", null);
 var pendingSwitch = atom("pendingSwitch", null);
+var mcpServerForm = atom("mcpServerForm", null);
 var entryOf = (entries, id) => entries.find((entry) => entry.profile.id === id) ?? null;
 var isDraftDirty = (stored) => stored !== null && isAgentProfileDraftDirty(stored.initial, stored.draft);
 function weightReadingOf(state) {
@@ -804,6 +1129,13 @@ function weightReadingOf(state) {
     },
     known: false
   };
+}
+function workspaceCwdOf(state) {
+  if (state.status !== "ready") {
+    return null;
+  }
+  const { params } = state.weights.target;
+  return "cwd" in params ? params.cwd : null;
 }
 function loadedState() {
   const state = read(loadState);
@@ -859,6 +1191,7 @@ function adopt(stored) {
   set(storedDraft, stored);
   set(draftNotice, null);
   set(pendingSwitch, null);
+  set(mcpServerForm, null);
   set(saveState, { status: "idle" });
 }
 function reconcileDraft(entries) {
@@ -1105,7 +1438,35 @@ function setStrictMcp(on2) {
   });
 }
 function toggleMcp(name, on2) {
-  editDraft((stored) => ({ ...stored, draft: toggleMcpServerInDraft(stored.draft, name, on2) }));
+  const state = read(loadState);
+  const { reading } = weightReadingOf(state);
+  editDraft((stored) => {
+    const candidate = strictMcpServerCandidates(stored.draft, reading, workspaceCwdOf(state)).find(
+      (entry) => entry.name === name
+    );
+    return { ...stored, draft: toggleMcpServerInDraft(stored.draft, name, on2, candidate?.source) };
+  });
+}
+function openMcpServerForm() {
+  set(mcpServerForm, { ...EMPTY_NEW_MCP_SERVER_FORM });
+}
+function closeMcpServerForm() {
+  set(mcpServerForm, null);
+}
+function editMcpServerForm(change) {
+  update(mcpServerForm, (form) => form ? { ...form, ...change } : form);
+}
+function submitMcpServerForm(takenNames) {
+  const form = read(mcpServerForm);
+  const parsed = form ? parseNewMcpServerForm(form, takenNames) : null;
+  if (!parsed?.ok) {
+    return;
+  }
+  editDraft((stored) => ({
+    ...stored,
+    draft: addNewMcpServerToDraft(stored.draft, parsed.name, parsed.config)
+  }));
+  set(mcpServerForm, null);
 }
 
 // fork-plugins/agent-profile-editor/src/jsx-runtime.ts
@@ -1323,7 +1684,7 @@ function ProfileFields(props) {
   ] });
 }
 function PluginModeRow(props) {
-  return /* @__PURE__ */ jsxs(Row, { justify: "between", align: "center", children: [
+  return /* @__PURE__ */ jsxs(Row, { justify: "between", align: "center", gap: "xs", wrap: true, children: [
     /* @__PURE__ */ jsx(Badge, { tone: props.custom ? "accent" : "neutral", children: props.custom ? M.plugins.mode.custom : M.plugins.mode.default }),
     props.custom ? /* @__PURE__ */ jsx(Button, { size: "sm", variant: "ghost", disabled: !props.editable, onPress: backToClaudeDefault, children: M.plugins.backToDefault }) : null
   ] });
@@ -1350,6 +1711,143 @@ function SaveSection(props) {
   ] });
 }
 
+// fork-plugins/agent-profile-editor/src/panel-mcp-form.tsx
+var PLACEHOLDER = {
+  name: "github",
+  command: "npx",
+  args: "-y\n@modelcontextprotocol/server-github",
+  env: "GITHUB_TOKEN=${GITHUB_TOKEN}",
+  url: "https://mcp.example.com/mcp",
+  headers: "Authorization: Bearer ${API_TOKEN}"
+};
+var isServerType = (value) => NEW_MCP_SERVER_TYPES.some((type) => type === value);
+function nameProblem(problem) {
+  if (problem === "invalid") {
+    return M.mcp.add.problems.nameInvalid;
+  }
+  return problem === "taken" ? M.mcp.add.problems.nameTaken : void 0;
+}
+function urlProblem2(problem) {
+  if (problem === "invalid") {
+    return M.mcp.add.problems.urlInvalid;
+  }
+  return problem === "credentials" ? M.mcp.add.problems.urlCredentials : void 0;
+}
+function McpServerForm(props) {
+  const { form, takenNames } = props;
+  const parsed = parseNewMcpServerForm(form, takenNames);
+  const problems = parsed.ok ? {} : parsed.problems;
+  const stdio = form.type === "stdio";
+  return /* @__PURE__ */ jsxs(Stack, { gap: "sm", children: [
+    /* @__PURE__ */ jsx(Heading, { level: 3, children: M.mcp.add.title }),
+    /* @__PURE__ */ jsx(
+      Field,
+      {
+        label: M.mcp.add.name,
+        description: M.mcp.add.nameHint,
+        error: nameProblem(problems.name),
+        children: /* @__PURE__ */ jsx(
+          Input,
+          {
+            label: M.mcp.add.name,
+            labelHidden: true,
+            value: form.name,
+            placeholder: PLACEHOLDER.name,
+            maxLength: 64,
+            invalid: problems.name !== void 0,
+            onChange: (name) => editMcpServerForm({ name })
+          }
+        )
+      }
+    ),
+    /* @__PURE__ */ jsx(
+      Select,
+      {
+        label: M.mcp.add.type,
+        value: form.type,
+        options: NEW_MCP_SERVER_TYPES.map((type) => ({
+          value: type,
+          label: M.mcp.add.types[type]
+        })),
+        onChange: (type) => isServerType(type) ? editMcpServerForm({ type }) : void 0
+      }
+    ),
+    stdio ? /* @__PURE__ */ jsxs(Stack, { gap: "sm", children: [
+      /* @__PURE__ */ jsx(
+        Input,
+        {
+          label: M.mcp.add.command,
+          value: form.command,
+          placeholder: PLACEHOLDER.command,
+          maxLength: 2e3,
+          onChange: (command) => editMcpServerForm({ command })
+        }
+      ),
+      /* @__PURE__ */ jsx(Field, { label: M.mcp.add.args, error: problems.args ? M.mcp.add.problems.args : void 0, children: /* @__PURE__ */ jsx(
+        Textarea,
+        {
+          label: M.mcp.add.args,
+          labelHidden: true,
+          value: form.args,
+          placeholder: PLACEHOLDER.args,
+          rows: 3,
+          invalid: problems.args !== void 0,
+          onChange: (args) => editMcpServerForm({ args })
+        }
+      ) }),
+      /* @__PURE__ */ jsx(Field, { label: M.mcp.add.env, error: problems.env ? M.mcp.add.problems.env : void 0, children: /* @__PURE__ */ jsx(
+        Textarea,
+        {
+          label: M.mcp.add.env,
+          labelHidden: true,
+          value: form.env,
+          placeholder: PLACEHOLDER.env,
+          rows: 2,
+          invalid: problems.env !== void 0,
+          onChange: (env2) => editMcpServerForm({ env: env2 })
+        }
+      ) })
+    ] }) : /* @__PURE__ */ jsxs(Stack, { gap: "sm", children: [
+      /* @__PURE__ */ jsx(Field, { label: M.mcp.add.url, error: urlProblem2(problems.url), children: /* @__PURE__ */ jsx(
+        Input,
+        {
+          label: M.mcp.add.url,
+          labelHidden: true,
+          value: form.url,
+          placeholder: PLACEHOLDER.url,
+          maxLength: 2e3,
+          invalid: problems.url !== void 0,
+          onChange: (url) => editMcpServerForm({ url })
+        }
+      ) }),
+      /* @__PURE__ */ jsx(
+        Field,
+        {
+          label: M.mcp.add.headers,
+          error: problems.headers ? M.mcp.add.problems.headers : void 0,
+          children: /* @__PURE__ */ jsx(
+            Textarea,
+            {
+              label: M.mcp.add.headers,
+              labelHidden: true,
+              value: form.headers,
+              placeholder: PLACEHOLDER.headers,
+              rows: 2,
+              invalid: problems.headers !== void 0,
+              onChange: (headers) => editMcpServerForm({ headers })
+            }
+          )
+        }
+      )
+    ] }),
+    /* @__PURE__ */ jsx(Text, { size: "xs", muted: true, children: M.mcp.add.secretsHint }),
+    /* @__PURE__ */ jsxs(Row, { gap: "xs", wrap: true, children: [
+      /* @__PURE__ */ jsx(Button, { size: "sm", disabled: !parsed.ok, onPress: () => submitMcpServerForm(takenNames), children: M.mcp.add.submit }),
+      /* @__PURE__ */ jsx(Button, { size: "sm", variant: "outline", onPress: closeMcpServerForm, children: M.mcp.add.cancel })
+    ] })
+  ] });
+}
+
 // fork-plugins/agent-profile-editor/src/panel-switches.tsx
 function pluginDelta(row, locale) {
   const parts = [];
@@ -1368,7 +1866,7 @@ function pluginDelta(row, locale) {
 function PluginRow(props) {
   const { row, tip } = props;
   return /* @__PURE__ */ jsxs(Stack, { gap: "xs", children: [
-    /* @__PURE__ */ jsxs(Row, { justify: "between", align: "center", gap: "sm", children: [
+    /* @__PURE__ */ jsxs(Row, { justify: "between", align: "center", gap: "sm", wrap: true, children: [
       /* @__PURE__ */ jsx(
         Switch,
         {
@@ -1414,6 +1912,9 @@ function mcpNote(row) {
   if (row.source === "plugin") {
     return M.mcp.fromPlugin;
   }
+  if (row.source === "new") {
+    return M.mcp.newServer;
+  }
   return row.source === "workspace" ? M.mcp.fromWorkspace : null;
 }
 function McpSwitches(props) {
@@ -1435,26 +1936,40 @@ function McpSwitches(props) {
       M.mcp.strictHint,
       props.weightsKnown && difference !== 0 ? ` ${difference > 0 ? M.mcp.strictSaves(formatTokens(difference, locale)) : M.mcp.strictCosts(formatTokens(-difference, locale))}` : ""
     ] }),
-    stored.draft.profileMcpServerNames.length === 0 && strict ? /* @__PURE__ */ jsx(Callout, { tone: "neutral", children: M.mcp.noProfileServers }) : null,
+    stored.draft.profileMcpServerNames.length === 0 && stored.draft.mcpServerNames?.length === 0 ? /* @__PURE__ */ jsx(Callout, { tone: "neutral", children: M.mcp.noProfileServers }) : null,
     rows.mcp.length > 0 ? /* @__PURE__ */ jsx(Separator, {}) : null,
-    rows.mcp.map((row) => /* @__PURE__ */ jsxs(Row, { justify: "between", align: "center", gap: "sm", children: [
-      /* @__PURE__ */ jsx(
-        Switch,
-        {
-          label: row.name,
-          checked: row.on,
-          disabled: !editable || !row.switchable,
-          onChange: (on2) => toggleMcp(row.name, on2)
-        }
-      ),
-      /* @__PURE__ */ jsx(Text, { size: "xs", muted: true, children: [
-        mcpNote(row),
-        !row.on && row.source !== "profile" ? M.mcp.notLoaded : null,
-        props.weightsKnown && row.estimatedDelta > 0 ? M.delta.estimated(formatTokens(row.estimatedDelta, locale)) : null
-      ].filter((part) => part !== null).join(" \xB7 ") })
-    ] }, `${row.source}:${row.name}`)),
-    /* @__PURE__ */ jsx(Text, { size: "xs", muted: true, children: M.mcp.readOnlyNote })
+    rows.mcp.map((row) => (
+      // Note under the switch, like the plugin rows: side by side they overlap in a 320 px sidebar (#107).
+      /* @__PURE__ */ jsxs(Stack, { gap: "xs", children: [
+        /* @__PURE__ */ jsx(
+          Switch,
+          {
+            label: row.name,
+            checked: row.on,
+            disabled: !editable || !row.switchable,
+            onChange: (on2) => toggleMcp(row.name, on2)
+          }
+        ),
+        /* @__PURE__ */ jsx(Text, { size: "xs", muted: true, children: [
+          mcpNote(row),
+          !row.on && row.source !== "profile" ? M.mcp.notLoaded : null,
+          props.weightsKnown && row.estimatedDelta > 0 ? M.delta.estimated(formatTokens(row.estimatedDelta, locale)) : null
+        ].filter((part) => part !== null).join(" \xB7 ") })
+      ] }, `${row.source}:${row.name}`)
+    )),
+    strict && editable ? /* @__PURE__ */ jsx(AddMcpServer, { rows }) : null,
+    /* @__PURE__ */ jsx(Text, { size: "xs", muted: true, children: strict ? M.mcp.copyNote : M.mcp.readOnlyNote })
   ] });
+}
+function AddMcpServer(props) {
+  const form = read(mcpServerForm);
+  if (!form) {
+    return /* @__PURE__ */ jsx(Row, { children: /* @__PURE__ */ jsx(Button, { size: "sm", variant: "outline", icon: "add", onPress: openMcpServerForm, children: M.mcp.add.open }) });
+  }
+  const taken = new Set(
+    props.rows.mcp.filter((row) => row.source !== "new" || row.on).map((row) => row.name)
+  );
+  return /* @__PURE__ */ jsx(McpServerForm, { form, takenNames: taken });
 }
 
 // fork-plugins/agent-profile-editor/src/panel-weight.tsx
@@ -1543,7 +2058,7 @@ function Editor() {
   const editability = entry?.editability ?? { kind: "editable" };
   const editable = editability.kind === "editable";
   const { reading, known } = weightReadingOf(state);
-  const rows = profileEditorSwitchRows(stored.draft, reading);
+  const rows = profileEditorSwitchRows(stored.draft, reading, workspaceCwdOf(state));
   const bar = state.weights.status === "ready" ? profileWeightBar(stored.draft, reading) : null;
   const usage = read(usageState);
   const tips = usage !== null && usage !== "loading" && usage.status === "ready" ? unusedPluginTips(

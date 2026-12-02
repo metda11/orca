@@ -1,4 +1,6 @@
+import { randomUUID } from 'node:crypto'
 import { parseExecutionHostId } from '../../../shared/execution-host/execution-host'
+import { makePaneKey } from '../../../shared/workspace-layout/stable-pane-id'
 import {
   AGENT_PROFILE_REFUSAL_MESSAGES,
   agentProfileRefusalMessage
@@ -76,8 +78,9 @@ export async function resolveMapWorkspace(
 
 /**
  * Starts Claude with a profile in a workspace the map named, the way an automation run does:
- * the same file materialization and preflight, then a terminal with the resolved profile. Every
- * refusal happens before anything is written, and no path starts Claude without the profile.
+ * the same file materialization and preflight, then a terminal with the resolved profile in a new
+ * tab whose pane the run record names, selected while the window still shows that workspace.
+ * Every refusal happens before anything is written, and no path starts Claude without the profile.
  */
 export async function startProfileFromMap(
   runtime: ProfileStartRuntime,
@@ -106,6 +109,10 @@ export async function startProfileFromMap(
     return refused(decision.code)
   }
 
+  // Why minted here: the run record must name its pane before the spawn, as a start from the
+  // window does, or the header chip and the session binding never find the run.
+  const tabId = randomUUID()
+  const leafId = randomUUID()
   try {
     const agentProfile = await resolveAgentProfileLaunchRequest({
       profileId: request.profileId,
@@ -117,12 +124,22 @@ export async function startProfileFromMap(
       },
       cwd: scope.path,
       settings: store.getSettings(),
+      paneKey: makePaneKey(tabId, leafId),
       ...(options.userDataDir ? { userDataDir: options.userDataDir } : {})
     })
     await runtime.createTerminal(selector, {
       startupAgent: 'claude',
       agentProfile,
       title: agentProfile.profile?.name ?? request.profileId,
+      tabId,
+      leafId,
+      // A live pane under this key would be attached, not started in: the runtime refuses that.
+      requireFreshPane: true,
+      // The person pressed Start: the new tab comes to the front, like a launch from the window.
+      presentation: 'focused',
+      // Why not the plain focused reveal: it pulls the window back to this workspace, even when the
+      // person moved on during the start. Select the tab only while the window still shows it.
+      agentLaunchViewer: () => 'focus-in-workspace',
       // The person pressed Start: a stopped WSL distro may be woken, like an agent launch from the window.
       wslUserAct: true
     })

@@ -34,7 +34,8 @@ import {
   saveState,
   storedDraft,
   usageState,
-  weightReadingOf
+  weightReadingOf,
+  workspaceCwdOf
 } from './panel-state'
 import { McpSwitches, PluginSwitches } from './panel-switches'
 import { WeightSection } from './panel-weight'
@@ -88,7 +89,7 @@ function Editor() {
   const editability = entry?.editability ?? { kind: 'editable' as const }
   const editable = editability.kind === 'editable'
   const { reading, known } = weightReadingOf(state)
-  const rows = profileEditorSwitchRows(stored.draft, reading)
+  const rows = profileEditorSwitchRows(stored.draft, reading, workspaceCwdOf(state))
   const bar = state.weights.status === 'ready' ? profileWeightBar(stored.draft, reading) : null
   const usage = read(usageState)
   const tips =
