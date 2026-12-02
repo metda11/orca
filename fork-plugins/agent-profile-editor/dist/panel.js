@@ -565,7 +565,11 @@ function strictMcpServerCandidates(draft, reading, workspaceCwd) {
   );
   const taken = new Set(draft.profileMcpServerNames);
   const candidates = [];
-  for (const candidate of [...picks.filter((pick) => pick.source.kind === "new"), ...offered, ...picks]) {
+  for (const candidate of [
+    ...picks.filter((pick) => pick.source.kind === "new"),
+    ...offered,
+    ...picks
+  ]) {
     if (!taken.has(candidate.name)) {
       taken.add(candidate.name);
       candidates.push(candidate);
@@ -1705,24 +1709,35 @@ function McpServerForm(props) {
   const stdio = form.type === "stdio";
   return /* @__PURE__ */ jsxs(Stack, { gap: "sm", children: [
     /* @__PURE__ */ jsx(Heading, { level: 3, children: M.mcp.add.title }),
-    /* @__PURE__ */ jsx(Field, { label: M.mcp.add.name, description: M.mcp.add.nameHint, error: nameProblem(problems.name), children: /* @__PURE__ */ jsx(
-      Input,
+    /* @__PURE__ */ jsx(
+      Field,
       {
         label: M.mcp.add.name,
-        labelHidden: true,
-        value: form.name,
-        placeholder: PLACEHOLDER.name,
-        maxLength: 64,
-        invalid: problems.name !== void 0,
-        onChange: (name) => editMcpServerForm({ name })
+        description: M.mcp.add.nameHint,
+        error: nameProblem(problems.name),
+        children: /* @__PURE__ */ jsx(
+          Input,
+          {
+            label: M.mcp.add.name,
+            labelHidden: true,
+            value: form.name,
+            placeholder: PLACEHOLDER.name,
+            maxLength: 64,
+            invalid: problems.name !== void 0,
+            onChange: (name) => editMcpServerForm({ name })
+          }
+        )
       }
-    ) }),
+    ),
     /* @__PURE__ */ jsx(
       Select,
       {
         label: M.mcp.add.type,
         value: form.type,
-        options: NEW_MCP_SERVER_TYPES.map((type) => ({ value: type, label: M.mcp.add.types[type] })),
+        options: NEW_MCP_SERVER_TYPES.map((type) => ({
+          value: type,
+          label: M.mcp.add.types[type]
+        })),
         onChange: (type) => isServerType(type) ? editMcpServerForm({ type }) : void 0
       }
     ),
@@ -1747,25 +1762,18 @@ function McpServerForm(props) {
           onChange: (args) => editMcpServerForm({ args })
         }
       ),
-      /* @__PURE__ */ jsx(
-        Field,
+      /* @__PURE__ */ jsx(Field, { label: M.mcp.add.env, error: problems.env ? M.mcp.add.problems.env : void 0, children: /* @__PURE__ */ jsx(
+        Textarea,
         {
           label: M.mcp.add.env,
-          error: problems.env ? M.mcp.add.problems.env : void 0,
-          children: /* @__PURE__ */ jsx(
-            Textarea,
-            {
-              label: M.mcp.add.env,
-              labelHidden: true,
-              value: form.env,
-              placeholder: PLACEHOLDER.env,
-              rows: 2,
-              invalid: problems.env !== void 0,
-              onChange: (env2) => editMcpServerForm({ env: env2 })
-            }
-          )
+          labelHidden: true,
+          value: form.env,
+          placeholder: PLACEHOLDER.env,
+          rows: 2,
+          invalid: problems.env !== void 0,
+          onChange: (env2) => editMcpServerForm({ env: env2 })
         }
-      )
+      ) })
     ] }) : /* @__PURE__ */ jsxs(Stack, { gap: "sm", children: [
       /* @__PURE__ */ jsx(Field, { label: M.mcp.add.url, error: urlProblem2(problems.url), children: /* @__PURE__ */ jsx(
         Input,
