@@ -36,7 +36,7 @@ function PluginRow(props: {
   const { row, tip } = props
   return (
     <Stack gap="xs">
-      <Row justify="between" align="center" gap="sm">
+      <Row justify="between" align="center" gap="sm" wrap>
         <Switch
           label={row.name}
           checked={row.on}
@@ -140,7 +140,8 @@ export function McpSwitches(props: {
       ) : null}
       {rows.mcp.length > 0 ? <Separator /> : null}
       {rows.mcp.map((row) => (
-        <Row key={`${row.source}:${row.name}`} justify="between" align="center" gap="sm">
+        // Note under the switch, like the plugin rows: side by side they overlap in a 320 px sidebar (#107).
+        <Stack key={`${row.source}:${row.name}`} gap="xs">
           <Switch
             label={row.name}
             checked={row.on}
@@ -158,7 +159,7 @@ export function McpSwitches(props: {
               .filter((part): part is string => part !== null)
               .join(' · ')}
           </Text>
-        </Row>
+        </Stack>
       ))}
       <Text size="xs" muted>
         {M.mcp.readOnlyNote}
