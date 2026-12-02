@@ -37,7 +37,8 @@ async function main() {
   }
   const startedAt = performance.now()
   const server = await ensureFixtureServer({
-    onStart: () => console.error('[fixtures] starting server (first run takes a few seconds)…')
+    onStart: () => console.error('[fixtures] starting server (a cold start can take minutes)…'),
+    onBusy: (pid) => console.error(`[fixtures] server ${pid} is still busy, waiting…`)
   })
   if (values.list) {
     const { fixtures } = await callFixtureServer(server.url, 'list')

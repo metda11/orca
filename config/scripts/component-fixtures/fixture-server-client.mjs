@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process'
-import { closeSync, openSync, readFileSync, statSync, unlinkSync } from 'node:fs'
+import { closeSync, openSync, readFileSync, unlinkSync } from 'node:fs'
 import { mkdir } from 'node:fs/promises'
 import { setTimeout as delay } from 'node:timers/promises'
 import {
@@ -11,9 +11,18 @@ import {
   serverScriptPath,
   serverStatePath
 } from './fixture-paths.mjs'
+import {
+  isRecordedServerBusy,
+  isStartLockFileStale,
+  recordStartLockOwner,
+  waitForBusyServer,
+  waitForProcessExit
+} from './fixture-server-liveness.mjs'
 
-const STARTUP_TIMEOUT_MS = 120_000
+// Why: a cold start on Windows (Vite dependency scan, Tailwind source scan, first page load) took up to 14 minutes.
+const STARTUP_TIMEOUT_MS = 30 * 60_000
 const STALE_LOCK_MS = 150_000
+const STOP_TIMEOUT_MS = 15_000
 
 function readServerState() {
   try {
@@ -48,7 +57,7 @@ function tryAcquireStartLock() {
     return true
   } catch {
     try {
-      if (Date.now() - statSync(serverLockPath).mtimeMs > STALE_LOCK_MS) {
+      if (isStartLockFileStale(serverLockPath, STALE_LOCK_MS, STARTUP_TIMEOUT_MS)) {
         unlinkSync(serverLockPath)
         return tryAcquireStartLock()
       }
@@ -82,21 +91,27 @@ function readLogTail() {
 }
 
 /** Returns the running fixture server, starting a detached one if needed. */
-export async function ensureFixtureServer({ onStart } = {}) {
+export async function ensureFixtureServer({ onStart, onBusy } = {}) {
   const existing = readServerState()
-  const health = await readServerHealth(existing)
+  let health = await readServerHealth(existing)
+  if (!health && (await isRecordedServerBusy(existing))) {
+    onBusy?.(existing.pid)
+    health = await waitForBusyServer(existing, readServerHealth, STARTUP_TIMEOUT_MS)
+  }
   if (health && health.pid === existing?.pid) {
     if (health.codeStamp === fixtureServerCodeStamp()) {
       return { url: existing.url, started: false }
     }
     await callFixtureServer(existing.url, 'stop', {}).catch(() => {})
-    await delay(300)
+    await waitForProcessExit(existing.pid, STOP_TIMEOUT_MS)
   }
   await mkdir(fixtureCacheDir, { recursive: true })
   let exited = false
   if (tryAcquireStartLock()) {
     onStart?.()
-    startServerProcess().once('exit', () => {
+    const child = startServerProcess()
+    recordStartLockOwner(serverLockPath, child.pid)
+    child.once('exit', () => {
       exited = true
     })
   }

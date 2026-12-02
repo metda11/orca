@@ -1,6 +1,8 @@
 import { fixtureScreenshotPath } from './fixture-paths.mjs'
 
 const FIXTURE_TIMEOUT_MS = 60_000
+// Why: a cold load waits for Vite's dependency bundle and Tailwind's source scan; stays below fetch's 300 s.
+const PAGE_LOAD_TIMEOUT_MS = 240_000
 
 // Reuse a page per device scale, reloading after source changes so shots reflect disk.
 export function createFixturePageRunner(baseUrl, browserPromise) {
@@ -40,7 +42,9 @@ export function createFixturePageRunner(baseUrl, browserPromise) {
     worker.pageErrors = []
     if (worker.revision !== sourceRevision) {
       const revision = sourceRevision
-      await worker.page.goto(`${baseUrl}/fixtures.html?worker=1`)
+      await worker.page.goto(`${baseUrl}/fixtures.html?worker=1`, {
+        timeout: PAGE_LOAD_TIMEOUT_MS
+      })
       await worker.page.waitForFunction(
         () => Boolean(window.__orcaComponentFixtureHost),
         undefined,
@@ -116,5 +120,19 @@ export function createFixturePageRunner(baseUrl, browserPromise) {
     sourceRevision += 1
   }
 
-  return { listFixtures, screenshotFixture, markSourceChanged }
+  // Why retry: a blocked event loop fires the load timeout late, while each attempt keeps Vite's finished transforms.
+  async function warmUp(timeoutMs) {
+    const deadline = Date.now() + timeoutMs
+    for (;;) {
+      try {
+        return await serialize(() => readyWorker(1))
+      } catch (error) {
+        if (error?.name !== 'TimeoutError' || Date.now() > deadline) {
+          throw error
+        }
+      }
+    }
+  }
+
+  return { listFixtures, screenshotFixture, markSourceChanged, warmUp }
 }
