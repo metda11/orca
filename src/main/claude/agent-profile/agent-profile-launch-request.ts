@@ -29,6 +29,8 @@ export async function resolveAgentProfileLaunchRequest(args: {
       >
     | undefined
   userDataDir?: string
+  /** The pane the agent will start in; its run record names it, so the header chip and the session binding find the run. */
+  paneKey?: string
 }): Promise<AgentProfileLaunchRequest> {
   const { profileId, repo, cwd } = args
   const rootDir = args.userDataDir ?? join(getAppEnvironment().getPath('userData'))
@@ -43,6 +45,7 @@ export async function resolveAgentProfileLaunchRequest(args: {
   const profile = await prepareAgentProfileForPtySpawn({
     profileId,
     cwd,
+    ...(args.paneKey ? { paneKey: args.paneKey } : {}),
     settings: { agentProfiles: catalog.entries.map((entry) => entry.profile) },
     userDataDir: rootDir
   })

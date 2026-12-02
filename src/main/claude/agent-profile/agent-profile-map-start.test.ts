@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { ClaudeAgentProfile } from '../../../shared/agent-profile/agent-profile-types'
 import { AgentProfileLaunchError } from '../../../shared/agent-profile/claude-profile-startup-args'
+import { parsePaneKey } from '../../../shared/workspace-layout/stable-pane-id'
 import { agentProfileDigest } from './agent-profile-catalog-service'
 import { resolveAgentProfileLaunchRequest } from './agent-profile-launch-request'
 import { startProfileFromMap, type ProfileStartRuntime } from './agent-profile-map-start'
@@ -59,7 +60,7 @@ const request = (profile: ClaudeAgentProfile) => ({
 })
 
 describe('startProfileFromMap', () => {
-  it('starts Claude with the resolved profile and names the terminal after it', async () => {
+  it('starts Claude with the resolved profile in a new focused tab named after it', async () => {
     const launchRequest = { id: 'worker', rootDir: '/data', profile: worker }
     resolveRequest.mockResolvedValueOnce(launchRequest)
     const { runtime, createTerminal } = setup()
@@ -73,8 +74,35 @@ describe('startProfileFromMap', () => {
       startupAgent: 'claude',
       agentProfile: launchRequest,
       title: 'Worker',
+      tabId: expect.any(String),
+      leafId: expect.any(String),
+      requireFreshPane: true,
+      presentation: 'focused',
+      agentLaunchViewer: expect.any(Function),
       wslUserAct: true
     })
+    // A person who switched workspace during the start stays there: the tab is selected only
+    // while the window still shows its workspace (see map-start-tab-viewer.test.ts).
+    expect(createTerminal.mock.calls[0][1].agentLaunchViewer()).toBe('focus-in-workspace')
+  })
+
+  it('names the pane the terminal opens in on the run record, so its chip and session binding find it', async () => {
+    resolveRequest.mockClear()
+    resolveRequest.mockResolvedValue({ id: 'worker', rootDir: '/data', profile: worker })
+    const { runtime, createTerminal } = setup()
+
+    await startProfileFromMap(runtime, request(worker))
+    await startProfileFromMap(runtime, request(worker))
+
+    const paneKeys = resolveRequest.mock.calls.map(([args]) => args.paneKey)
+    const panes = createTerminal.mock.calls.map(([, opts]) => `${opts.tabId}:${opts.leafId}`)
+    expect(paneKeys).toEqual(panes)
+    for (const paneKey of paneKeys) {
+      expect(parsePaneKey(paneKey ?? '')).not.toBeNull()
+    }
+    // Every start gets a pane of its own; a second start must not land in the first one's pane.
+    expect(new Set(paneKeys).size).toBe(2)
+    resolveRequest.mockReset()
   })
 
   it("passes the workspace's own repo to the resolver, or builds one from the folder when there is none", async () => {
