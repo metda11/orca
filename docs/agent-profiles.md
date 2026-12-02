@@ -281,7 +281,9 @@ zeigt dasselbe Gewicht wie der Picker. CLI: `orca automations create|edit --agen
 (`--agent-profile=` entfernt es). Jeder Lauf schreibt die Profil-Dateien und startet mit den
 Profil-Argumenten; kann das Ziel das Profil nicht tragen oder scheitert der Preflight, schlägt der
 Lauf mit Grund fehl, statt ohne Profil zu starten. Angeboten nur für Claude-Terminal-Läufe ohne Bot
-und ohne Session-Wiederverwendung.
+und ohne Session-Wiederverwendung. Das Terminal des Laufs (im bestehenden Workspace wie im je Lauf neu
+angelegten) zeigt den **Profil-Chip** wie nach einem Start aus dem Picker, und der Lauf steht mit
+seinem Pane in `runs.json`.
 
 ## Soll gegen Ist: Stats & Usage
 
