@@ -90,6 +90,7 @@ export async function runClaudeProfilePreflight(args: {
       id: plugin.id,
       name: plugin.name,
       ...(plugin.problem ? { problem: plugin.problem } : {}),
+      ...(plugin.scope === 'synced' ? { synced: true } : {}),
       agents: plugin.agents,
       mcpServers: plugin.mcpServers
     })),

@@ -38,4 +38,29 @@ describe('evaluateClaudeProfilePreflight', () => {
     )
     expect(findings).toMatchObject([{ code: 'mcp_server_invalid', subject: 'broken' }])
   })
+
+  it('counts the agents of an org-synced plugin the profile does not list, since it stays on', () => {
+    const plugin = (id: string, synced: boolean) => ({
+      id,
+      name: id.slice(0, id.indexOf('@')),
+      ...(synced ? { synced } : {}),
+      agents: ['helper'],
+      mcpServers: []
+    })
+    const check = (agentName: string) =>
+      evaluateClaudeProfilePreflight(
+        { id: 'p', name: 'P', enabledPlugins: ['lean@m'] },
+        {
+          plugins: [plugin('lean@m', false), plugin('off@m', false), plugin('org@synced', true)],
+          workspaceMcpServers: [],
+          folderAgents: [],
+          agentName,
+          isEnvSet: () => true,
+          existingPaths: new Set(),
+          sideloadDisabled: false
+        }
+      )
+    expect(check('org:helper')).toEqual([])
+    expect(check('off:helper')).toMatchObject([{ code: 'agent_unknown', subject: 'off:helper' }])
+  })
 })

@@ -78,6 +78,10 @@ Ein Profil ist JSON. Jedes weggelassene Feld heißt „Claude-Standard beibehalt
 Die Profil-Dateien (`--settings`, `--mcp-config`) schreibt Orca direkt vor dem Start nach
 `<userData>/agent-profiles/<id>/`.
 
+Org-synchronisierte Plugins (`<name>@synced`) trägt die `settings.json` eines Profils nie mit `false`
+ein: Über sie entscheiden Claudes eigene Einstellungen, wie ohne Profil. Nur wenn ein Profil eines
+ausdrücklich nennt, steht es dort auf `true`. Der Preflight zählt ihre Agents darum als ladbar.
+
 ### Drei Herkünfte
 
 - **Lokal**: in deinen Orca-Settings. Nur diese bearbeitet der Editor.

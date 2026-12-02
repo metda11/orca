@@ -1,4 +1,5 @@
 import type { ClaudeAgentProfile } from './agent-profile-types'
+import type { InstalledPluginRef } from './loadout/claude-profile-soll'
 
 export type ClaudeProfileLaunchFiles = {
   /** Where the caller writes `settings.content`; Claude reads it through `--settings`. */
@@ -19,7 +20,7 @@ export type ClaudeProfileLaunch = {
  */
 export function buildClaudeProfileLaunch(
   profile: ClaudeAgentProfile,
-  options: { installedPluginIds: readonly string[]; files: ClaudeProfileLaunchFiles }
+  options: { installedPlugins: readonly InstalledPluginRef[]; files: ClaudeProfileLaunchFiles }
 ): ClaudeProfileLaunch {
   const argv: string[] = []
 
@@ -27,8 +28,12 @@ export function buildClaudeProfileLaunch(
   if (profile.enabledPlugins) {
     const enabled = new Set(profile.enabledPlugins)
     const enabledPlugins: Record<string, boolean> = {}
-    for (const id of options.installedPluginIds) {
-      enabledPlugins[id] = enabled.has(id)
+    for (const plugin of options.installedPlugins) {
+      // Why: editor, picker and map show org-synced plugins as loading in every profile, so a profile
+      // never writes one off; Claude's own settings decide about it, as they do without a profile.
+      if (plugin.scope !== 'synced') {
+        enabledPlugins[plugin.id] = enabled.has(plugin.id)
+      }
     }
     for (const id of enabled) {
       enabledPlugins[id] = true
