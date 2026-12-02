@@ -164,4 +164,10 @@ of date (`check.ps1` runs it). The Orca-runtime client and the code the panel an
 `src/cli/agent-profile-editor-client/` and `src/shared/agent-profile/editor/` with their tests (the repo's vitest collects them; not `orca plugin test`); types: `npx tsc -p fork-plugins/agent-profile-editor --noEmit`;
 scenarios: `orca plugin check fork-plugins/agent-profile-editor`.
 
+The plugin's own tests in `test/` run with `npx vitest run --root fork-plugins/agent-profile-editor`
+(`check.ps1` does). Its `vitest.config.mts` resolves `orca`, `orca/jsx-runtime` and `orca/testing` to
+the runtime and test kit in `resources/plugins/declarative/`, so a test can `mount` a panel with a
+scenario from `src/panel.check.ts` (`test/panel-narrow-layout.test.ts` pins the rows that must wrap in a
+320 px sidebar). Not `orca plugin test`: its Node runner refuses the panel's imports from `src/shared/`.
+
 Fork rules and the upstream sync checklist: [CLAUDE.md](../../CLAUDE.md#profil-editor-orca-plugin).

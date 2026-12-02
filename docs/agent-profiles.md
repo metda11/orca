@@ -78,6 +78,11 @@ Ein Profil ist JSON. Jedes weggelassene Feld heißt „Claude-Standard beibehalt
 Die Profil-Dateien (`--settings`, `--mcp-config`) schreibt Orca direkt vor dem Start nach
 `<userData>/agent-profiles/<id>/`.
 
+Org-synchronisierte Plugins (`<name>@synced`) trägt die `settings.json` eines Profils nie mit `false`
+ein: Über sie entscheiden Claudes eigene Einstellungen, wie ohne Profil. Nur wenn ein Profil eines
+ausdrücklich nennt, steht es dort auf `true`. Der Preflight zählt ihre Agents darum als ladbar,
+außer Claudes eigene Einstellungen schalten das Plugin ab.
+
 ### Drei Herkünfte
 
 - **Lokal**: in deinen Orca-Settings. Nur diese bearbeitet der Editor.
@@ -210,7 +215,7 @@ flowchart LR
   `${VARIABLE}`-Verweise (beim Header auch `Bearer ${VARIABLE}`), ebenso ein Token nach `--api-key`
   o. ä. in den Argumenten oder als Query-Parameter wie `api_key` in der URL; das prüft das Panel und
   noch einmal Main, und das Formular selbst wird nicht gespeichert.
-- **Schalterliste**: Neben jedem Plugin- und MCP-Schalter steht das Gewicht, das er hinzufügt. Die
+- **Schalterliste**: Unter jedem Plugin- und MCP-Schalter steht das Gewicht, das er hinzufügt. Die
   **Gesamtleiste** oben wandert bei jedem Schalter sofort mit (ohne Anfrage an Orca).
 - **Tipp**: „In den letzten N Läufen nie benutzt“ erscheint je Plugin, wenn mindestens 3 Läufe des
   Profils (oder des Profils, von dem es kopiert ist) vorliegen. Slash-Commands und Hooks hinterlassen
@@ -237,6 +242,10 @@ Kontextgewicht.**
 - **Klick auf ein Profil** öffnet den Steckbrief mit **Start in <Workspace>** (gleiche Dateien und
   gleicher Preflight wie bei einer Automation) und **Open in editor** (bei zentralen und
   Vorlagen-Profilen **View in editor**; ungespeicherte Änderungen im Editor werden vorher abgefragt).
+  Start öffnet einen neuen Tab und holt ihn nach vorn, solange das Fenster noch diesen Workspace
+  zeigt; wer während des Starts in einen anderen Workspace wechselt, bleibt dort (der Tab entsteht
+  trotzdem im Start-Workspace). Seine Kopfzeile zeigt den **Profil-Chip** wie nach einem Start aus
+  dem Picker, und der Lauf steht mit seinem Pane in `runs.json`.
 - Beim Öffnen des Steckbriefs läuft der **Preflight vorab** (`profilePreflight`, schreibt und startet
   nichts). Solange er läuft oder einen Fehler findet, ist Start gesperrt; die Befunde stehen da, mit
   **Check again**. Warnungen lassen Start offen. Kann die Prüfung nicht laufen, bleibt Start offen und

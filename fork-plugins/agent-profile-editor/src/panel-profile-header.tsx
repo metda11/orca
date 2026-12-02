@@ -205,7 +205,7 @@ export function ProfileFields(props: { stored: StoredDraft; editable: boolean })
 
 export function PluginModeRow(props: { custom: boolean; editable: boolean }) {
   return (
-    <Row justify="between" align="center">
+    <Row justify="between" align="center" gap="xs" wrap>
       <Badge tone={props.custom ? 'accent' : 'neutral'}>
         {props.custom ? M.plugins.mode.custom : M.plugins.mode.default}
       </Badge>

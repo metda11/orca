@@ -1684,7 +1684,7 @@ function ProfileFields(props) {
   ] });
 }
 function PluginModeRow(props) {
-  return /* @__PURE__ */ jsxs(Row, { justify: "between", align: "center", children: [
+  return /* @__PURE__ */ jsxs(Row, { justify: "between", align: "center", gap: "xs", wrap: true, children: [
     /* @__PURE__ */ jsx(Badge, { tone: props.custom ? "accent" : "neutral", children: props.custom ? M.plugins.mode.custom : M.plugins.mode.default }),
     props.custom ? /* @__PURE__ */ jsx(Button, { size: "sm", variant: "ghost", disabled: !props.editable, onPress: backToClaudeDefault, children: M.plugins.backToDefault }) : null
   ] });
@@ -1866,7 +1866,7 @@ function pluginDelta(row, locale) {
 function PluginRow(props) {
   const { row, tip } = props;
   return /* @__PURE__ */ jsxs(Stack, { gap: "xs", children: [
-    /* @__PURE__ */ jsxs(Row, { justify: "between", align: "center", gap: "sm", children: [
+    /* @__PURE__ */ jsxs(Row, { justify: "between", align: "center", gap: "sm", wrap: true, children: [
       /* @__PURE__ */ jsx(
         Switch,
         {

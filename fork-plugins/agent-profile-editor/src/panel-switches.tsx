@@ -48,7 +48,7 @@ function PluginRow(props: {
   const { row, tip } = props
   return (
     <Stack gap="xs">
-      <Row justify="between" align="center" gap="sm">
+      <Row justify="between" align="center" gap="sm" wrap>
         <Switch
           label={row.name}
           checked={row.on}
