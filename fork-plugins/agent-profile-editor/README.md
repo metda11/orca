@@ -185,16 +185,29 @@ orca plugin shot fork-plugins/agent-profile-editor --panel universe --scenario t
   "shot --scenario draws its preview inside Orca's window, so it needs the window hidden or minimized").
 - Pass the plugin folder. The plugin need not be loaded or approved: the CLI runs the scenario itself,
   as `orca plugin check` does, and Orca only draws the tree it is sent, without looking up the plugin.
+  That run is not sandboxed: the panel and the worker run on this machine with your user's access, and
+  the worker reaches the running Orca through `orca-runtime.json` for any request the scenario does not
+  stub (see the last point under [Look at every image](#look-at-every-image)).
+- It shoots what is in `dist/`: the built panels and, for `universe`, the scenarios bundled in
+  `dist/universe-panel.check.ts` (the editor's `dist/panel.check.ts` points at `src/panel.check.ts`).
+  After changing `src/` run the [rebuild](#rebuild) first, or the image shows the old panel and a new
+  `universe` scenario is unknown.
 - Components panels only, so not `solar`. An unknown scenario name fails and lists the panel's scenarios.
 - `--theme` always applies here and changes no setting. Without `--out` the PNG lands in the plugin
   folder's `.orca/shots/` (git-ignored).
 - Without `--scenario`, `orca plugin shot <plugin-key> --panel <id>` shoots the live panel with your
   real profiles (also `solar`); the plugin must then be loaded and approved (see [Load it](#load-it)).
+  Orca does not refuse it with the window on screen, but then it opens the right sidebar there, switches
+  it to the panel and leaves it there (`--width` resizes it while it shoots), and `--theme` does not apply
+  (`themeApplied: false` with a `themeReason`). So minimize the window by hand for this shot too. Its
+  images show real profile, plugin and MCP server names and paths: check them for customer and personal
+  data before posting them in this public repository.
 
 ### Look at every image
 
 A scenario shot can return an old frame of Orca's window instead of the preview without noticing:
-the command still answers `settled: true`, `themeApplied: true` and no `errors`. The PNG then shows
+the command still answers `settled: true` (always, for a scenario shot), no `errors` and, with
+`--theme`, `themeApplied: true`. The PNG then shows
 Orca's left sidebar (logo, search, projects; at 480 px also the start of the tab bar) in the theme
 the window last had. On 2026-12-01 this happened to 4 of 6 shots in a dev Orca on `main` 0b46dc0c75
 (branch `evidence/91-live`; the 480 px shots without a theme and with `--theme dark` of the same run
@@ -203,7 +216,11 @@ were right). The 8 shots of 2026-12-02 in the installed Orca 1.4.287 were all ri
 
 - Look at each PNG before using it: it must show the panel, e.g. its heading "Profile universe".
 - Two shots that differ only in `--theme` but are byte-identical are an old frame.
-- Shoot again. A scenario shot changes nothing in Orca, the plugin or its data.
+- Shoot again. A `universe` scenario stubs every request and changes nothing in Orca, the plugin or
+  its data. An `editor` scenario (and `orca plugin check`, which `check.ps1` runs) does not stub
+  `editor.takeTarget`: the panel asks for it when it mounts, so the worker takes a profile that Orca holds
+  for the editor after the start picker's "Edit profiles" (one minute, handed out once), and the real
+  editor then does not jump to it.
 
 Why, read from the code (the shot code is the same in Orca 1.4.287 and in this fork, unchanged
 upstream as of 2026-12-02): Orca draws the preview over everything at the window's top-left corner
@@ -214,7 +231,8 @@ capture (`capturePage(rect, { stayHidden: true })` in `src/main/plugins/view/plu
 then gets the last frame the window composited; if the minimized window has not composited since
 the preview appeared, that is the old window content (the old images of 2026-12-01 show earlier
 relative times in the sidebar, and the 320 px light and dark ones are byte-identical). Its only retry is for a near-empty frame
-(`looksBlank`), and `themeApplied` and `settled` come from the DOM, not from the image.
+(`looksBlank`). Neither flag looks at the image: `settled` is always `true` for a scenario shot, and
+`themeApplied` (only with `--theme`) reads the theme class in the DOM.
 
 Not the cause: a missing plugin approval (the replay never looks the plugin up, and the right shots
 of 2026-12-01 came from the same run, where `orca plugin dev load` still answered
