@@ -27,6 +27,7 @@ import {
   nameLocalTypedLineShell
 } from '../../terminal/launch/agent-launch-typed-line-shell'
 import { assertAgentProfileHostIsLocal } from '../../../claude/agent-profile/agent-profile-host-check'
+import { resolveAgentStartupPlanInputsWithProfile } from '../../../../shared/agent-profile/claude-profile-startup-args'
 import { detectAgentsOnHost } from '../../../preflight/workspace-agent-detection'
 import { agentCommandOverrideDetectionOptions } from '../../../preflight/installed-agent-detection'
 import type { RuntimeStore } from '../../construction/runtime-store-contract'
@@ -199,7 +200,7 @@ export async function buildWorktreeStartupForAgent(
   if (environment.agentProfile) {
     assertAgentProfileHostIsLocal({ cwd: repo.path, runtime: launchRuntime })
   }
-  const resolvedInputs = resolveAgentStartupPlanInputs({
+  const resolvedInputs = resolveAgentStartupPlanInputsWithProfile({
     agent,
     settings,
     platform,

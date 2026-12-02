@@ -4,6 +4,8 @@ import { runtimeEnvironmentIdOrLocalUnlessTwin } from '@/lib/workspace/ownership
 import { worktreeUsesWslPath } from '@/store/terminals/tabs/creation/terminal-workspace-routing'
 import type { AppState } from '@/store/types'
 import type { AgentProfileLaunchRequest } from '../../../../../../shared/agent-profile/claude-profile-startup-args'
+import type { ClaudeAgentProfile } from '../../../../../../shared/agent-profile/agent-profile-types'
+import { withAgentProfileSpawnEnv } from '../../../../../../shared/agent-profile/agent-profile-spawn-carrier'
 import { readEffectiveAgentProfiles } from '@/lib/agent-session/launch/profile/effective-agent-profiles'
 import { resolveAgentProfileLaunchRequest } from '@/lib/agent-session/launch/profile/agent-profile-launch-request'
 import type { LaunchAgentInNewTabArgs } from './launch-agent-in-new-tab-args'
@@ -13,9 +15,18 @@ import { refuseAgentTabLaunch } from './launch-agent-tab-refusal'
 const CHAT_MESSAGE = 'Agent profiles only start in a terminal.'
 const PROMPT_WAIT_MESSAGE = 'Agent profiles cannot start with a prompt that waits for the agent.'
 
-export type NewTabAgentProfilePlan =
-  | { request: AgentProfileLaunchRequest | undefined }
-  | { refused: AgentTabLaunchOutcome }
+export type NewTabAgentProfileStart = {
+  request: AgentProfileLaunchRequest | undefined
+  /** The list the request was resolved against (central profiles included), for the startup plan. */
+  profiles?: ClaudeAgentProfile[]
+  /**
+   * The tab startup's env with the profile id main's `pty:spawn` takes out (see
+   * `agent-profile-spawn-carrier.ts`); spread after the plan's own `env`, never into `launchConfig`.
+   */
+  spawnEnv: (env: Record<string, string> | undefined) => { env?: Record<string, string> }
+}
+
+export type NewTabAgentProfilePlan = NewTabAgentProfileStart | { refused: AgentTabLaunchOutcome }
 
 /** Starts that cannot carry a profile refuse it rather than start without it. */
 export function refuseAgentProfileStart(
@@ -46,6 +57,17 @@ export function agentProfileHostIsLocal(
   )
 }
 
+function profileStart(
+  request: AgentProfileLaunchRequest | undefined,
+  profiles?: ClaudeAgentProfile[]
+): NewTabAgentProfileStart {
+  return {
+    request,
+    ...(profiles ? { profiles } : {}),
+    spawnEnv: (env) => withAgentProfileSpawnEnv(env, request)
+  }
+}
+
 /** Resolve the request a terminal tab start applies, or the refusal that replaces a start without it. */
 export function planNewTabAgentProfile(
   args: LaunchAgentInNewTabArgs,
@@ -53,19 +75,20 @@ export function planNewTabAgentProfile(
 ): NewTabAgentProfilePlan {
   const { store, isRemote, notifyFailure } = context
   if (!args.agentProfileId) {
-    return { request: undefined }
+    return profileStart(undefined)
   }
   // Why: a prompt that waits for the agent starts through the host route, which does not carry a profile.
   if (args.prompt?.trim() && args.promptDelivery === 'submit-after-ready') {
     return { refused: refuseAgentProfileStart(args, PROMPT_WAIT_MESSAGE, notifyFailure) }
   }
+  const profiles = readEffectiveAgentProfiles(store.settings?.agentProfiles)
   const resolved = resolveAgentProfileLaunchRequest({
     agent: args.agent,
     profileId: args.agentProfileId,
-    profiles: readEffectiveAgentProfiles(store.settings?.agentProfiles),
+    profiles,
     hostIsLocal: agentProfileHostIsLocal(store, args.worktreeId, isRemote)
   })
   return resolved.ok
-    ? { request: resolved.request }
+    ? profileStart(resolved.request, profiles)
     : { refused: refuseAgentProfileStart(args, resolved.message, notifyFailure) }
 }

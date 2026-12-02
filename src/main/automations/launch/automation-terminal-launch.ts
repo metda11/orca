@@ -99,8 +99,7 @@ export async function launchAutomationTerminalAgent(
         const { startupPrompt: _prompt, ...create } = buildAutomationWorktreeCreateArgs({
           automation,
           run,
-          repo: target.repo,
-          ...(agentProfile ? { agentProfile } : {})
+          repo: target.repo
         })
         let startupTerminalCreation: RuntimeTerminalCreate | undefined
         const created = await runtime.createManagedWorktree({
@@ -108,6 +107,7 @@ export async function launchAutomationTerminalAgent(
             startupTerminalCreation = terminal
           },
           ...create,
+          ...(agentProfile ? { startupAgentProfile: agentProfile } : {}),
           startupAgent,
           ...(startupPrompt ? { startupPrompt } : {})
         })

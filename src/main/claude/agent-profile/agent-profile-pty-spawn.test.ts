@@ -1,0 +1,179 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { AGENT_PROFILE_SPAWN_ENV } from '../../../shared/agent-profile/agent-profile-spawn-carrier'
+import type { PtySpawnIpcArgs, PtySpawnIpcDeps } from '../../ipc/pty/ipc/spawn-types'
+import type * as SpawnPreparation from './agent-profile-spawn-preparation'
+
+// Wiring of the profile step into upstream's `runPtyIpcSpawn`: every other spawn step is a double
+// that records what it saw, so the test pins order and what the marker reaches.
+
+const K = AGENT_PROFILE_SPAWN_ENV
+
+const seen = vi.hoisted(() => ({
+  steps: [] as string[],
+  hookEnv: undefined as Record<string, string> | undefined,
+  assembledEnv: undefined as Record<string, string> | undefined,
+  stableOwner: null as unknown
+}))
+
+vi.mock('../../ipc/pty/spawn/spawn-operation', () => ({
+  normalizePtySpawnSessionId: (id: unknown) => id,
+  runPtySpawn: async (op: { admission?: Promise<void>; prepare: () => Promise<void> }) => {
+    await op.admission
+    await op.prepare()
+    seen.steps.push('spawn')
+    return { result: { id: 'pty-1' } }
+  }
+}))
+vi.mock('../../ipc/pty/spawn/spawn-outcome', () => ({ requireAcceptedSpawn: vi.fn() }))
+vi.mock('../../ipc/pty/ipc/spawn-state', () => ({
+  createPtyIpcSpawnState: (deps: unknown, args: unknown) => ({ deps, args })
+}))
+vi.mock('../../ipc/pty/ipc/spawn-begin', () => ({
+  checkPtyIpcLaunchPane: async () => undefined,
+  resolveEarlyPaneKey: (args: { tabId?: string; leafId?: string }) =>
+    args.tabId && args.leafId ? `${args.tabId}:${args.leafId}` : null
+}))
+vi.mock('../../ipc/pty/ipc/spawn-push-target-materialization', () => ({
+  triggerPtySpawnPushTargetMaterialization: vi.fn()
+}))
+vi.mock('../../ipc/pty/pane/stable-owner', () => ({
+  resolveStablePaneOwner: () => seen.stableOwner
+}))
+vi.mock('../../ipc/pty/pane/replaced-pane-owner', () => ({
+  excludeReplacedPaneOwner: (owner: unknown) => owner
+}))
+vi.mock('../../ipc/pty/pane/pane-owner-replacement', () => ({ stopReplacedPaneOwner: vi.fn() }))
+vi.mock('../../ipc/pty/ipc/spawn-absent-binding-swap', () => ({
+  keepAbsentBindingForSwap: vi.fn()
+}))
+vi.mock('../../ipc/pty/ipc/spawn-agent-launch', () => ({ planPaneAgentLaunch: vi.fn() }))
+vi.mock('../../ipc/pty/ipc/spawn-agent-launch-end', () => ({ endPaneAgentLaunch: vi.fn() }))
+vi.mock('../../ipc/pty/spawn/spawn-agent-launch-plugin-hook', () => ({
+  applyAgentLaunchPluginHook: async (args: { env?: Record<string, string> }) => {
+    seen.steps.push('hook')
+    seen.hookEnv = args.env
+    return args
+  }
+}))
+vi.mock('../../ipc/pty/ipc/spawn-preflight', () => ({
+  preparePtyIpcSpawnPreflight: async () => {
+    seen.steps.push('preflight')
+  }
+}))
+vi.mock('../../ipc/pty/ipc/spawn-env', () => ({
+  assemblePtyIpcSpawnEnv: async (ctx: { args: { env?: Record<string, string> } }) => {
+    seen.steps.push('env')
+    seen.assembledEnv = ctx.args.env
+  }
+}))
+vi.mock('../../ipc/pty/ipc/spawn-qoder-command', () => ({ preparePtyIpcQoderCommand: vi.fn() }))
+vi.mock('../../ipc/pty/ipc/spawn-options', () => ({ buildPtyIpcSpawnOptions: vi.fn() }))
+vi.mock('../../ipc/pty/ipc/spawn-commit', () => ({ commitPtyIpcSpawn: vi.fn() }))
+vi.mock('../../ipc/pty/pane/attach-only-view', () => ({ attachOnlyViewOf: () => undefined }))
+vi.mock('../../ipc/pty/ipc/closed-pane-spawn-refusal', () => ({ refuseClosedPaneSpawn: vi.fn() }))
+vi.mock('./agent-profile-catalog-service', () => ({
+  loadAgentProfileCatalog: async () => ({
+    entries: [{ profile: { id: 'p1', name: 'P', mcpServers: { s: { command: 'x' } } } }]
+  })
+}))
+vi.mock('./agent-profile-spawn-preparation', async (importOriginal) => {
+  const actual = await importOriginal<typeof SpawnPreparation>()
+  return {
+    prepareAgentProfileForPtySpawn: vi.fn(
+      async (args: { profileId: unknown; connectionId?: string | null }) => {
+        seen.steps.push('profile')
+        if (args.profileId === 'p1' && !args.connectionId) {
+          return { id: 'p1' }
+        }
+        // Refusals run the real checks, which throw before anything touches disk.
+        return actual.prepareAgentProfileForPtySpawn(args as never)
+      }
+    ),
+    detachAgentProfileFromPane: vi.fn(() => {
+      seen.steps.push('detach')
+    })
+  }
+})
+
+import { runPtyIpcSpawn } from '../../ipc/pty/ipc/spawn-run'
+import {
+  detachAgentProfileFromPane,
+  prepareAgentProfileForPtySpawn
+} from './agent-profile-spawn-preparation'
+
+const deps = { store: {} } as unknown as PtySpawnIpcDeps
+
+function request(env: Record<string, string>, extra: Partial<PtySpawnIpcArgs> = {}) {
+  return {
+    cols: 80,
+    rows: 24,
+    cwd: '/work',
+    worktreeId: 'wt-1',
+    tabId: 'tab-1',
+    leafId: 'leaf-1',
+    command: 'claude --settings x',
+    launchAgent: 'claude',
+    env: { ORCA_PANE_KEY: 'tab-1:leaf-1', ...env },
+    ...extra
+  } as PtySpawnIpcArgs
+}
+
+beforeEach(() => {
+  seen.steps = []
+  seen.hookEnv = undefined
+  seen.assembledEnv = undefined
+  seen.stableOwner = null
+  vi.mocked(prepareAgentProfileForPtySpawn).mockClear()
+  vi.mocked(detachAgentProfileFromPane).mockClear()
+})
+
+describe('runPtyIpcSpawn with the profile marker', () => {
+  it('prepares the profile once, before preflight, and no later step sees the marker', async () => {
+    const ipc = request({ [K]: 'p1' })
+    await runPtyIpcSpawn(deps, ipc)
+    expect(prepareAgentProfileForPtySpawn).toHaveBeenCalledTimes(1)
+    expect(prepareAgentProfileForPtySpawn).toHaveBeenCalledWith({
+      profileId: 'p1',
+      connectionId: undefined,
+      cwd: '/work',
+      paneKey: 'tab-1:leaf-1',
+      settings: { agentProfiles: [{ id: 'p1', name: 'P', mcpServers: { s: { command: 'x' } } }] }
+    })
+    expect(seen.steps).toEqual(['hook', 'profile', 'preflight', 'env', 'spawn'])
+    expect(seen.hookEnv).toEqual({ ORCA_PANE_KEY: 'tab-1:leaf-1' })
+    expect(seen.assembledEnv).toEqual({ ORCA_PANE_KEY: 'tab-1:leaf-1' })
+    expect(detachAgentProfileFromPane).not.toHaveBeenCalled()
+    // The IPC args stay as the window sent them.
+    expect(ipc.env?.[K]).toBe('p1')
+  })
+
+  it('refuses a remote pane before anything spawns', async () => {
+    await expect(
+      runPtyIpcSpawn(deps, request({ [K]: 'p1' }, { connectionId: 'ssh-1' }))
+    ).rejects.toThrow('agent_profile_host_unsupported')
+    expect(seen.steps).not.toContain('preflight')
+    expect(seen.steps).not.toContain('spawn')
+  })
+
+  it('refuses an empty id instead of treating it as a start without a profile', async () => {
+    await expect(runPtyIpcSpawn(deps, request({ [K]: '' }))).rejects.toThrow(
+      'agent_profile_id_invalid'
+    )
+    expect(detachAgentProfileFromPane).not.toHaveBeenCalled()
+    expect(seen.steps).not.toContain('spawn')
+  })
+
+  it('releases the pane when a start without a profile takes it over', async () => {
+    await runPtyIpcSpawn(deps, request({}))
+    expect(prepareAgentProfileForPtySpawn).not.toHaveBeenCalled()
+    expect(detachAgentProfileFromPane).toHaveBeenCalledWith('tab-1:leaf-1')
+  })
+
+  it('leaves a pane that already has a live owner alone', async () => {
+    seen.stableOwner = { ptyId: 'pty-0' }
+    await runPtyIpcSpawn(deps, request({ [K]: 'p1' }))
+    expect(prepareAgentProfileForPtySpawn).not.toHaveBeenCalled()
+    expect(detachAgentProfileFromPane).not.toHaveBeenCalled()
+    expect(seen.assembledEnv).not.toHaveProperty(K)
+  })
+})

@@ -23,10 +23,3 @@ export function readEffectiveAgentProfiles(
 ): ClaudeAgentProfile[] | undefined {
   return effectiveProfiles ?? settingsProfiles
 }
-
-/** Settings as the startup planner should see them for a profile start. */
-export function withEffectiveAgentProfiles<T extends { agentProfiles?: ClaudeAgentProfile[] }>(
-  settings: T
-): T {
-  return { ...settings, agentProfiles: readEffectiveAgentProfiles(settings.agentProfiles) }
-}

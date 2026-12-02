@@ -1,6 +1,11 @@
 import type { TuiAgent } from '../agent-launch/catalog/tui-agent'
 import {
+  resolveAgentStartupPlanInputs,
+  type AgentStartupPlanInputs
+} from '../agent-launch/startup/agent-startup-plan-inputs'
+import {
   quoteStartupArg,
+  resolveStartupShell,
   type AgentStartupShell
 } from '../agent-launch/startup/tui-agent-startup-shell'
 import type { ClaudeAgentProfile } from './agent-profile-types'
@@ -79,4 +84,54 @@ export function resolveClaudeProfileStartupArgs(args: {
   // The argv does not depend on installed plugins; only the settings file content does.
   const { argv } = buildClaudeProfileLaunch(profile, { installedPluginIds: [], files })
   return argv.map((arg) => (PLAIN_ARG.test(arg) ? arg : quoteStartupArg(arg, args.shell))).join(' ')
+}
+
+/**
+ * A startup plan with the profile's argv in front of its args; without a request, the plan as it was.
+ * It runs after `resolveAgentStartupPlanInputs`, so the shared upstream planner stays untouched.
+ * Throws `AgentProfileLaunchError` where the profile cannot apply.
+ */
+export function withAgentProfileStartupArgs(
+  inputs: AgentStartupPlanInputs,
+  profile: {
+    request: AgentProfileLaunchRequest | undefined
+    /** The profiles a start may name: settings plus central ones the host already knows. */
+    profiles: readonly ClaudeAgentProfile[] | undefined
+  }
+): AgentStartupPlanInputs {
+  if (!profile.request) {
+    return inputs
+  }
+  const profileArgs = resolveClaudeProfileStartupArgs({
+    agent: inputs.agent,
+    profiles: profile.profiles,
+    request: profile.request,
+    // The shell the plan quotes its own args for, so both halves parse the same way.
+    shell: resolveStartupShell(inputs.platform, inputs.shell),
+    isRemote: inputs.isRemote
+  })
+  // Why first: later flags win, so an explicit model or permission pick still overrides the profile.
+  const agentArgs = [profileArgs, inputs.agentArgs?.trim() ?? ''].filter(Boolean).join(' ')
+  return { ...inputs, agentArgs: agentArgs || (inputs.agentArgs ?? null) }
+}
+
+/**
+ * Drop-in for `resolveAgentStartupPlanInputs` at the hosts that start a profile: the same plan, then
+ * `withAgentProfileStartupArgs`. Why a drop-in: the host's call keeps its shape (a name and the
+ * profile fields change), so a sync merges no re-indented upstream block.
+ */
+export function resolveAgentStartupPlanInputsWithProfile(
+  args: Parameters<typeof resolveAgentStartupPlanInputs>[0] & {
+    agentProfile?: AgentProfileLaunchRequest
+    /** The profiles the start may name; without it, the settings' own list (main's hosts pass the whole row). */
+    agentProfiles?: readonly ClaudeAgentProfile[]
+  }
+): AgentStartupPlanInputs {
+  const { agentProfile, agentProfiles, ...plan } = args
+  const settingsProfiles = (plan.settings as { agentProfiles?: readonly ClaudeAgentProfile[] })
+    .agentProfiles
+  return withAgentProfileStartupArgs(resolveAgentStartupPlanInputs(plan), {
+    request: agentProfile,
+    profiles: agentProfiles ?? settingsProfiles
+  })
 }

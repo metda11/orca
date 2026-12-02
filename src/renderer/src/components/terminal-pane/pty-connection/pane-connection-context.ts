@@ -6,6 +6,7 @@ import { FLOATING_TERMINAL_WORKTREE_ID } from '../../../../../shared/workspace/i
 import { isEphemeralSetupTerminalWorktreeId } from '../../../../../shared/workspace-setup/ephemeral-setup-terminal-worktree-id'
 import { isLocalExecutionHost } from '../../../../../shared/execution-host/execution-host'
 import { settleTerminalPaneRecovery } from '../render-health/recovery/terminal-pane-recovery'
+import { agentProfileSpawnEnvOf } from '../../../../../shared/agent-profile/agent-profile-spawn-carrier'
 import type { ConnectPanePtySession } from './connect-pane-pty-session'
 
 export function initializePaneConnectionContext(session: ConnectPanePtySession): void {
@@ -38,6 +39,8 @@ export function initializePaneConnectionContext(session: ConnectPanePtySession):
     ORCA_PANE_KEY: session.cacheKey,
     ORCA_TAB_ID: session.deps.tabId,
     ORCA_WORKTREE_ID: session.deps.worktreeId,
+    // Fork: a profile start's later spawns in this session (restart, wake, cold restore) keep its profile.
+    ...agentProfileSpawnEnvOf(session.paneStartup?.env),
     ...(session.launchToken ? { ORCA_AGENT_LAUNCH_TOKEN: session.launchToken } : {})
   }
   session.paneEnv = {

@@ -6,7 +6,6 @@ import {
 import type { LaunchAgentInNewTabArgs } from '@/lib/agent-session/launch/new-tab/launch-agent-in-new-tab-args'
 import { useAppStore } from '@/store/index'
 import { toast } from 'sonner'
-import { withEffectiveAgentProfiles } from '@/lib/agent-session/launch/profile/effective-agent-profiles'
 import { invalidTerminalArgsMessage } from '../../../workspace/creation/work-item/launch-work-item-direct-messages'
 import {
   agentLaunchCheckSettingsMessage,
@@ -22,7 +21,7 @@ import { runtimeEnvironmentIdOrLocalUnlessTwin } from '@/lib/workspace/ownership
 import { snapshotAgentTabLaunchArgs } from '@/lib/agent-session/launch/new-tab/launch-agent-in-new-tab-args'
 import { isWebRuntimeSessionActive } from '@/runtime/web-session-tabs-sync/identity/web-runtime-session-environment'
 import { launchAgentInWebHostTab } from '@/lib/agent-session/launch/new-tab/launch-agent-web-host-tab'
-import { resolveAgentStartupPlanInputs } from '../../../../../../shared/agent-launch/startup/agent-startup-plan-inputs'
+import { resolveAgentStartupPlanInputsWithProfile } from '../../../../../../shared/agent-profile/claude-profile-startup-args'
 import { readAgentLaunchPreferencesForWorktree } from '@/runtime/agent-launch-settings/use-host-agent-launch-preferences'
 import { TUI_AGENT_CONFIG } from '../../../../../../shared/agent-launch/catalog/tui-agent-config'
 import {
@@ -171,16 +170,17 @@ function openAgentInNewTab(
     agentLaunchChoices = readAgentLaunchPreferencesForWorktree(store, worktreeId).agentLaunchChoices
   ) =>
     planLaunchAgentStartupPrompt({
-      base: resolveAgentStartupPlanInputs({
+      base: resolveAgentStartupPlanInputsWithProfile({
         agent,
-        settings: withEffectiveAgentProfiles({ ...store.settings, agentLaunchChoices }),
+        settings: { ...store.settings, agentLaunchChoices },
         agentArgs,
         sessionOptions,
         sessionOptionsYieldToAgentArgs: args.sessionOptionsYieldToAgentArgs,
         platform: resolvedLaunchPlatform,
         shell: queuedShell,
         isRemote,
-        agentProfile: profilePlan.request
+        agentProfile: profilePlan.request,
+        agentProfiles: profilePlan.profiles
       }),
       prompt: trimmedPrompt,
       promptDelivery,
@@ -265,9 +265,9 @@ function openAgentInNewTab(
     ...(activate === false ? { activate: false } : {}),
     pendingStartup: {
       ...(trustWorktreeId ? { trustWorktreeId } : {}),
-      ...(profilePlan.request ? { agentProfileId: profilePlan.request.id } : {}),
       command: startupPlan.launchCommand,
       ...(startupPlan.env ? { env: startupPlan.env } : {}),
+      ...profilePlan.spawnEnv(startupPlan.env),
       launchConfig: startupPlan.launchConfig,
       launchAgent: agent,
       ...(agentArgs !== undefined ? { agentArgsOverride: agentArgs } : {}),
