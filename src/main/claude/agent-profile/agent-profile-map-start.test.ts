@@ -78,8 +78,12 @@ describe('startProfileFromMap', () => {
       leafId: expect.any(String),
       requireFreshPane: true,
       presentation: 'focused',
+      agentLaunchViewer: expect.any(Function),
       wslUserAct: true
     })
+    // A person who switched workspace during the start stays there: the tab is selected only
+    // while the window still shows its workspace (see map-start-tab-viewer.test.ts).
+    expect(createTerminal.mock.calls[0][1].agentLaunchViewer()).toBe('focus-in-workspace')
   })
 
   it('names the pane the terminal opens in on the run record, so its chip and session binding find it', async () => {

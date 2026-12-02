@@ -78,9 +78,9 @@ export async function resolveMapWorkspace(
 
 /**
  * Starts Claude with a profile in a workspace the map named, the way an automation run does:
- * the same file materialization and preflight, then a terminal with the resolved profile in a new,
- * focused tab whose pane the run record names. Every refusal happens before anything is written,
- * and no path starts Claude without the profile.
+ * the same file materialization and preflight, then a terminal with the resolved profile in a new
+ * tab whose pane the run record names, selected while the window still shows that workspace.
+ * Every refusal happens before anything is written, and no path starts Claude without the profile.
  */
 export async function startProfileFromMap(
   runtime: ProfileStartRuntime,
@@ -137,6 +137,9 @@ export async function startProfileFromMap(
       requireFreshPane: true,
       // The person pressed Start: the new tab comes to the front, like a launch from the window.
       presentation: 'focused',
+      // Why not the plain focused reveal: it pulls the window back to this workspace, even when the
+      // person moved on during the start. Select the tab only while the window still shows it.
+      agentLaunchViewer: () => 'focus-in-workspace',
       // The person pressed Start: a stopped WSL distro may be woken, like an agent launch from the window.
       wslUserAct: true
     })
