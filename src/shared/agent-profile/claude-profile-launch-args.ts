@@ -1,5 +1,16 @@
-import type { ClaudeAgentProfile } from './agent-profile-types'
+import type { ClaudeAgentProfile, ClaudeProfilePermissionMode } from './agent-profile-types'
 import type { InstalledPluginRef } from './loadout/claude-profile-soll'
+
+/**
+ * The permission mode a profile states, `default` included. Such a profile replaces Orca's own
+ * permission for its start (#84), so the mode always reaches Claude as `--permission-mode`: left
+ * out, `default` would fall to Claude's own `defaultMode` setting instead of what the profile says.
+ */
+export function statedPermissionMode(
+  profile: Pick<ClaudeAgentProfile, 'permissionMode'>
+): ClaudeProfilePermissionMode | undefined {
+  return profile.permissionMode || undefined
+}
 
 export type ClaudeProfileLaunchFiles = {
   /** Where the caller writes `settings.content`; Claude reads it through `--settings`. */
@@ -54,8 +65,9 @@ export function buildClaudeProfileLaunch(
   if (profile.model) {
     argv.push('--model', profile.model)
   }
-  if (profile.permissionMode && profile.permissionMode !== 'default') {
-    argv.push('--permission-mode', profile.permissionMode)
+  const permissionMode = statedPermissionMode(profile)
+  if (permissionMode) {
+    argv.push('--permission-mode', permissionMode)
   }
   if (profile.allowedTools?.length) {
     argv.push('--allowedTools', profile.allowedTools.join(','))

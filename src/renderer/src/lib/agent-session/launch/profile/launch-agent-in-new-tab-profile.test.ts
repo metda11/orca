@@ -168,6 +168,26 @@ describe('profile start through launchAgentInNewTab', () => {
     expect(startupNeedsWindowSpawn(startup as never)).toBe(true)
   })
 
+  it("starts a profile with a permission mode without Orca's skip-permissions (#84)", () => {
+    const planOnly: ClaudeAgentProfile = { id: 'plan', name: 'Plan only', permissionMode: 'plan' }
+    const commandFor = (agentProfileId?: string) => {
+      const next = freshStore()
+      Object.assign(next.settings, {
+        agentPermissionDefault: 'full-access',
+        agentProfiles: [profile, planOnly]
+      })
+      hoisted.store = next
+      // A menu start passes no args, so the permission from Settings applies.
+      launch({ agent: 'claude', worktreeId: 'wt-1', ...(agentProfileId ? { agentProfileId } : {}) })
+      return pendingStartup(next).command
+    }
+    expect(commandFor()).toContain('--dangerously-skip-permissions')
+    expect(commandFor('p1')).toContain('--dangerously-skip-permissions')
+    const plan = commandFor('plan')
+    expect(plan).toMatch(/--permission-mode'? '?plan/)
+    expect(plan).not.toContain('--dangerously-skip-permissions')
+  })
+
   it('leaves a start without a profile free of the marker', () => {
     launch({ agent: 'claude', worktreeId: 'wt-1' })
     const startup = pendingStartup(store)
