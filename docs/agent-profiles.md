@@ -224,6 +224,8 @@ Kontextgewicht.**
 - **Klick auf ein Profil** öffnet den Steckbrief mit **Start in <Workspace>** (gleiche Dateien und
   gleicher Preflight wie bei einer Automation) und **Open in editor** (bei zentralen und
   Vorlagen-Profilen **View in editor**; ungespeicherte Änderungen im Editor werden vorher abgefragt).
+  Start öffnet einen neuen Tab und holt ihn nach vorn; seine Kopfzeile zeigt den **Profil-Chip** wie
+  nach einem Start aus dem Picker, und der Lauf steht mit seinem Pane in `runs.json`.
 - Beim Öffnen des Steckbriefs läuft der **Preflight vorab** (`profilePreflight`, schreibt und startet
   nichts). Solange er läuft oder einen Fehler findet, ist Start gesperrt; die Befunde stehen da, mit
   **Check again**. Warnungen lassen Start offen. Kann die Prüfung nicht laufen, bleibt Start offen und

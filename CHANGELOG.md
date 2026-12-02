@@ -6,6 +6,7 @@ Fork-specific changes on top of stablyai/orca. Format: [Keep a Changelog](https:
 
 ### Fixed
 
+- A start from the profile universe or the solar system shows the profile chip in the new pane's header and brings the new tab to the front (#110). Before, `claudePlugins.profileStart` wrote the run to `runs.json` without `paneKey` (the terminal's pane was only minted inside `createTerminal`), so neither the chip nor the session binding found the run, and the tab opened without being activated. The start now mints `tabId`/`leafId` itself, passes the `paneKey` through `resolveAgentProfileLaunchRequest` (new optional argument) to the run record, and creates the terminal with those ids, `requireFreshPane` and `presentation: 'focused'`. Fork files only; automation runs still record no pane (#116).
 - Profile editor panel: the context-weight numbers (total, measured, estimated) stay on one line in a narrow sidebar. Before, at 320 px the KeyValue value column left them a few pixels, so `24,000` stood one digit per line; now the label wraps and the number keeps its width (`panel-weight.tsx`, `WeightLine`).
 
 ### Security
