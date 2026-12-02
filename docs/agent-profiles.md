@@ -222,10 +222,13 @@ flowchart LR
   deinen Claude-Einstellungen (`~/.claude/settings.json` bzw. `$CLAUDE_CONFIG_DIR/settings.json`), in den
   verwalteten Einstellungen (`managed-settings.json`, Kopie der Server-Einstellungen
   `remote-settings.json`) oder in der `.claude/settings.local.json` des Arbeitsbereichs, die Claudes
-  Rückfrage schreibt; diese nur, solange git sie nicht versioniert und `.claude` kein Link ist. Die
+  Rückfrage schreibt; diese nur, solange git sie nicht versioniert (in keiner Schreibweise des Namens,
+  auch nicht in einem `.claude`-Submodul) und `.claude` ein echter Ordner ist, kein Link. Die
   geteilte `.claude/settings.json` des Repositorys gibt nie frei, ein Repository kann sich also nicht
   selbst freigeben. `disabledMcpjsonServers` in irgendeiner dieser Dateien sperrt den Server, ebenso
-  `enableAllProjectMcpServers: false` irgendwo die Freigabe für alle. Main prüft beim Speichern selbst
+  `enableAllProjectMcpServers: false` irgendwo die Freigabe für alle. Eine Freigabe in deinen eigenen
+  oder den verwalteten Einstellungen gilt wie in Claude für jedes Repository; übernimm darum nur Server
+  aus Repositorys, denen du vertraust (das Panel sagt es auch). Main prüft beim Speichern selbst
   und lehnt sonst mit `unapproved_mcp_server` ab (`agent-profile-mcp-approval.ts`, Regel in
   `claude-mcpjson-approval.ts`). Quelle der Schlüssel: code.claude.com/docs/en/settings-reference.
 - **Schalterliste**: Unter jedem Plugin- und MCP-Schalter steht das Gewicht, das er hinzufügt. Die
@@ -321,7 +324,10 @@ Daraus speist sich auch der Nie-benutzt-Tipp im Editor.
   freigegeben hast (siehe Profil-Editor). Eine Freigabe, die erst später entzogen wird, erreicht die
   Kopie nicht.
 - Die Freigabe liest der Editor nur aus den Dateien oben, nicht aus MDM- oder Registry-Richtlinien und
-  nicht aus `~/.claude.json`. Unter macOS und Linux legt Claude die `settings.local.json` in einem
+  nicht aus `~/.claude.json`. Eine Ablehnung dort wirkt darum nicht: Gibt eine gelesene Datei den Server
+  frei, lässt der Editor ihn kopieren, auch wenn er dort abgelehnt ist (hier kann das Ergebnis lockerer
+  sein als in Claude).
+  Unter macOS und Linux legt Claude die `settings.local.json` in einem
   Repository an dessen Wurzel ab (bei einem Worktree im Haupt-Checkout): Startet der Arbeitsbereich in
   einem Unterordner oder Worktree, sieht der Editor diese Freigabe nicht und bietet den Server nicht an.
   Eine versionierte `settings.local.json` erkennt erst Main beim Speichern; das Panel bietet ihren

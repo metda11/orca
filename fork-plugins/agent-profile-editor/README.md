@@ -32,9 +32,11 @@ with every switch, and a plugin your recent runs never called gets a tip.
   earlier pick can only be switched off. Approval is `enabledMcpjsonServers` or
   `enableAllProjectMcpServers: true` in your Claude settings (`settings.json` in the config folder), in
   managed settings (`managed-settings.json`, the cached `remote-settings.json`) or in the workspace's
-  `.claude/settings.local.json` that Claude's prompt writes, the latter only while git does not track it.
-  The repository's shared `.claude/settings.json` never approves; `disabledMcpjsonServers` anywhere locks
-  the server. Main checks again on save (refusal `unapproved_mcp_server`). Details:
+  `.claude/settings.local.json` that Claude's prompt writes, the latter only while git does not track it
+  (in any case of its name, nor in a `.claude` submodule) and `.claude` is a real folder. The
+  repository's shared `.claude/settings.json` never approves; `disabledMcpjsonServers` anywhere locks
+  the server. An approval in your own or managed settings covers every repository, as in Claude, so copy
+  only from repositories you trust. Main checks again on save (refusal `unapproved_mcp_server`). Details:
   [docs/agent-profiles.md](../../docs/agent-profiles.md#profil-editor).
 - Weights: measured (plugins, `claude plugin details`) and estimated (MCP, a flat 3,000 tokens per
   server) are shown apart. A switch recomputes the bar in the panel, without a request.
@@ -131,7 +133,10 @@ organization, a dashed one still measuring or not measured.
   the profile starts in, and before the copy the panel shows only its name, not its command, which is why
   only servers you approved in Claude for the folder can be copied. Withdrawing the approval later does
   not reach a copy.
-- The approval is read from the files above only, not from MDM or registry policies. On macOS and Linux
+- The approval is read from the files above only, not from MDM or registry policies nor from
+  `~/.claude.json`, so a rejection there does not count: when a file above approves the server, the
+  editor copies it although it is rejected there (which can come out looser than Claude). On macOS and
+  Linux
   Claude keeps `settings.local.json` at the repository root (for a worktree in the main checkout): a
   workspace in a subfolder or worktree then shows the server as not approved.
 - A token in a new server's arguments or URL is recognised by its name only: the value after `--token`,

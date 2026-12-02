@@ -62,6 +62,7 @@ export async function assembleClaudePluginInventory(args: {
   const [user = null, project = null, local = null] = sources.settings
   const approvedWorkspaceMcpServers = approvedMcpjsonServers(workspaceMcpServers, [
     { text: user, canApprove: true },
+    ...(sources.managedSettings ?? []).map((text) => ({ text, canApprove: true })),
     { text: project, canApprove: false },
     { text: local, canApprove: true }
   ])

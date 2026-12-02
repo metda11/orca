@@ -120,7 +120,7 @@ export const MESSAGES_DE: Messages = {
     readOnlyNote:
       'Server aus Plugins und dem Arbeitsbereich folgen den Plugin-Schaltern. Schalte „Nur Profil-Server laden“ ein, um sie einzeln zu wählen.',
     copyNote:
-      'Beim Speichern kopiert Orca die Konfiguration eines Arbeitsbereichs- oder Plugin-Servers ins Profil. Spätere Änderungen an der .mcp.json oder ein Plugin-Update erreichen die Kopie nicht; die Startprüfung meldet ein verschobenes Skript. Ein kopierter Server aus dem Arbeitsbereich startet danach in jedem Arbeitsbereich, in dem dieses Profil startet. Darum lassen sich nur Server kopieren, die du in Claude für diesen Ordner freigegeben hast: in Claudes Rückfrage oder per enabledMcpjsonServers in deinen eigenen Einstellungen. Die .claude/settings.json des Repositorys zählt nicht.',
+      'Beim Speichern kopiert Orca die Konfiguration eines Arbeitsbereichs- oder Plugin-Servers ins Profil. Spätere Änderungen an der .mcp.json oder ein Plugin-Update erreichen die Kopie nicht; die Startprüfung meldet ein verschobenes Skript. Ein kopierter Server aus dem Arbeitsbereich startet danach in jedem Arbeitsbereich, in dem dieses Profil startet. Darum lassen sich nur Server kopieren, die du in Claude für diesen Ordner freigegeben hast: in Claudes Rückfrage oder per enabledMcpjsonServers in deinen eigenen Einstellungen. Die .claude/settings.json des Repositorys zählt nicht. Eine Freigabe in deinen eigenen oder verwalteten Einstellungen gilt für jedes Repository: Kopiere nur aus einem Repository, dem du vertraust.',
     switchLabel: (name: string) => `MCP-Server ${name}`,
     add: {
       open: 'Server hinzufügen',

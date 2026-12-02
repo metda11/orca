@@ -11,8 +11,9 @@ import { claudeManagedSettingsFile } from '../configuration/claude-managed-setti
 import { approvedMcpjsonServers } from '../plugin-inventory/claude-mcpjson-approval'
 import { accountConfigDir } from '../plugin-inventory/claude-plugin-inventory'
 
-// Git takes `/` in a pathspec on every platform.
-const LOCAL_SETTINGS = '.claude/settings.local.json'
+const LOCAL_SETTINGS = join('.claude', 'settings.local.json')
+// Relative to `.claude`, in any case: Windows and macOS read `.Claude/Settings.Local.json` as this file.
+const LOCAL_SETTINGS_PATHSPEC = ':(icase)settings.local.json'
 
 export type McpApprovalDeps = {
   /** A settings file's text; null when it is missing or unreadable. */
@@ -22,12 +23,14 @@ export type McpApprovalDeps = {
   /** Claude's machine-wide `managed-settings.json`. */
   managedSettingsFile: () => string
   /**
-   * Whether `<cwd>/.claude/settings.local.json` is the user's own file: git does not track it and
-   * `.claude` is no link. Claude treats a tracked one as supplied by the repository.
+   * Whether `<cwd>/.claude/settings.local.json` is the user's own file: git does not track it (in
+   * any case of its name, nor in a `.claude` submodule) and `.claude` is a real folder. Claude
+   * treats a tracked one as supplied by the repository.
    */
   localSettingsAreOwn: (cwd: string) => Promise<boolean>
 }
 
+// The English text is safe to match: gitExecFileAsync pins git's output to English (nonInteractiveGitEnv).
 const isNotARepository = (error: unknown): boolean => {
   const { message, stderr } = (error ?? {}) as {
     message?: unknown
@@ -36,19 +39,22 @@ const isNotARepository = (error: unknown): boolean => {
   return /not a git repository/i.test(`${String(message ?? '')}\n${String(stderr ?? '')}`)
 }
 
-/** Untracked, or no repository at all; any other git failure answers false. */
+/**
+ * Untracked, or no repository at all; a missing or linked `.claude` and any other git failure answer
+ * false. Git runs inside `.claude`, so a `.claude` submodule answers for its own files, which the
+ * parent's index does not list. On a case-sensitive disk a tracked `Settings.Local.json` makes the
+ * user's file count as the repository's too: stricter, never looser.
+ */
 export async function localSettingsAreOwn(cwd: string): Promise<boolean> {
-  const linked = await lstat(join(cwd, '.claude')).then(
-    (entry) => entry.isSymbolicLink(),
-    () => false
-  )
-  if (linked) {
+  const folder = join(cwd, '.claude')
+  const entry = await lstat(folder).catch(() => null)
+  if (!entry?.isDirectory()) {
     return false
   }
   try {
     const { stdout } = await gitExecFileAsync(
-      ['ls-files', '--', LOCAL_SETTINGS],
-      gitReadOptionsForWorktree(cwd)
+      ['ls-files', '--', LOCAL_SETTINGS_PATHSPEC],
+      gitReadOptionsForWorktree(folder)
     )
     return stdout.trim() === ''
   } catch (error) {

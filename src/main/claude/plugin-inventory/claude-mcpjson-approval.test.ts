@@ -121,4 +121,27 @@ describe('assembleClaudePluginInventory', () => {
     expect(inventory.workspaceMcpServers).toEqual(['docs', 'repo', 'shell'])
     expect(inventory.approvedWorkspaceMcpServers).toEqual(['repo'])
   })
+
+  it('takes approvals and rejections of managed settings, as main’s save check does', async () => {
+    const inventory = await assembleClaudePluginInventory({
+      sources: {
+        configDir: '/home/u/.claude',
+        installedPlugins: null,
+        settings: [null, null, null],
+        managedSettings: [
+          JSON.stringify({ enableAllProjectMcpServers: true }),
+          JSON.stringify({ disabledMcpjsonServers: ['shell'] })
+        ],
+        globalConfig: null,
+        synced: null
+      },
+      cwd: '/work/app',
+      fs: fs({
+        '/work/app/.mcp.json': JSON.stringify({
+          mcpServers: { repo: { command: 'a' }, shell: { command: 'c' } }
+        })
+      })
+    })
+    expect(inventory.approvedWorkspaceMcpServers).toEqual(['repo'])
+  })
 })

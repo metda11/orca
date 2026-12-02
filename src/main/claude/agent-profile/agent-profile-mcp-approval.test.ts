@@ -93,11 +93,12 @@ describe('isWorkspaceMcpServerApproved', () => {
   })
 })
 
-describe('localSettingsAreOwn', () => {
+// Real git calls; on a busy Windows host each one can take seconds.
+describe('localSettingsAreOwn', { timeout: 90_000 }, () => {
   let base: string | null = null
   afterEach(async () => {
     if (base) {
-      await rm(base, { recursive: true, force: true })
+      await rm(base, { recursive: true, force: true, maxRetries: 3 })
       base = null
     }
   })
@@ -107,10 +108,10 @@ describe('localSettingsAreOwn', () => {
     expect(result.status, result.stderr).toBe(0)
   }
 
-  async function folderWithLocalSettings(): Promise<string> {
+  async function folderWithLocalSettings(folder = '.claude', file = 'settings.local.json') {
     base = await mkdtemp(join(tmpdir(), 'orca-mcp-approval-'))
-    await mkdir(join(base, '.claude'))
-    await writeFile(join(base, '.claude', 'settings.local.json'), '{}')
+    await mkdir(join(base, folder))
+    await writeFile(join(base, folder, file), '{}')
     return base
   }
 
@@ -124,5 +125,33 @@ describe('localSettingsAreOwn', () => {
     expect(await localSettingsAreOwn(folder)).toBe(true)
     git(folder, 'add', '-f', '.claude/settings.local.json')
     expect(await localSettingsAreOwn(folder)).toBe(false)
+  })
+
+  // Windows and macOS read `.Claude/Settings.Local.json` as `.claude/settings.local.json`.
+  it.each([
+    ['.claude', 'Settings.Local.json'],
+    ['.CLAUDE', 'settings.local.json']
+  ])('counts a file git tracks as %s/%s as the repository’s', async (dir, file) => {
+    const folder = await folderWithLocalSettings(dir, file)
+    git(folder, 'init', '-q')
+    git(folder, 'add', '-f', `${dir}/${file}`)
+    expect(await localSettingsAreOwn(folder)).toBe(false)
+  })
+
+  // Laid out like a checked-out submodule (`.claude/.git` is a file naming the git folder), without
+  // the clone `submodule add` needs; the parent's index does not list the file.
+  it('counts the file of a `.claude` submodule as the repository’s', async () => {
+    const folder = await folderWithLocalSettings()
+    git(folder, 'init', '-q')
+    git(join(folder, '.claude'), 'init', '-q', '--separate-git-dir', join(folder, 'claude-git'))
+    git(join(folder, '.claude'), 'add', '-f', 'settings.local.json')
+    expect(await localSettingsAreOwn(folder)).toBe(false)
+  })
+
+  it('counts nothing as the user’s when `.claude` is missing or no folder', async () => {
+    base = await mkdtemp(join(tmpdir(), 'orca-mcp-approval-'))
+    expect(await localSettingsAreOwn(base)).toBe(false)
+    await writeFile(join(base, '.claude'), '{}')
+    expect(await localSettingsAreOwn(base)).toBe(false)
   })
 })
