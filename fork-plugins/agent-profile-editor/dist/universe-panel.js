@@ -1196,6 +1196,15 @@ async function openInEditor(profileId) {
 // fork-plugins/agent-profile-editor/src/jsx-runtime.ts
 import { Fragment, jsx, jsxs } from "orca/jsx-runtime";
 
+// fork-plugins/agent-profile-editor/src/panel-weight.tsx
+function WeightLine(props) {
+  const weight = props.strong ? "semibold" : "regular";
+  return /* @__PURE__ */ jsxs(Box, { direction: "row", justify: "between", align: "start", gap: "sm", children: [
+    /* @__PURE__ */ jsx(Box, { grow: true, shrink: true, children: /* @__PURE__ */ jsx(Text, { weight, muted: !props.strong, children: props.label }) }),
+    /* @__PURE__ */ jsx(Box, { shrink: false, children: /* @__PURE__ */ jsx(Text, { weight, children: props.value }) })
+  ] });
+}
+
 // fork-plugins/agent-profile-editor/src/universe-card.tsx
 function PluginLine(props) {
   const { plugin: plugin2 } = props;
@@ -1335,26 +1344,30 @@ function UniverseCard(props) {
     ] }),
     profile.origin === "central" ? /* @__PURE__ */ jsx(CentralWarnings, { warnings: view.warnings }) : null,
     /* @__PURE__ */ jsx(Separator, {}),
-    /* @__PURE__ */ jsx(
-      KeyValue,
-      {
-        label: U.card.weight,
-        items: profile.tokens === null ? [{ label: U.card.weight, value: U.unknownWeight }] : [
-          {
-            label: U.card.weight,
-            value: `${prefix}${formatTokens(profile.tokens.total, locale)}`
-          },
-          {
-            label: U.card.measured,
-            value: `${prefix}${formatTokens(profile.tokens.measured, locale)}`
-          },
-          {
-            label: U.card.estimated,
-            value: formatTokens(profile.tokens.estimated, locale)
-          }
-        ]
-      }
-    ),
+    profile.tokens === null ? /* @__PURE__ */ jsx(WeightLine, { label: U.card.weight, value: U.unknownWeight }) : /* @__PURE__ */ jsxs(Stack, { gap: "xs", children: [
+      /* @__PURE__ */ jsx(
+        WeightLine,
+        {
+          label: U.card.weight,
+          value: `${prefix}${formatTokens(profile.tokens.total, locale)}`,
+          strong: true
+        }
+      ),
+      /* @__PURE__ */ jsx(
+        WeightLine,
+        {
+          label: U.card.measured,
+          value: `${prefix}${formatTokens(profile.tokens.measured, locale)}`
+        }
+      ),
+      /* @__PURE__ */ jsx(
+        WeightLine,
+        {
+          label: U.card.estimated,
+          value: formatTokens(profile.tokens.estimated, locale)
+        }
+      )
+    ] }),
     /* @__PURE__ */ jsxs(Stack, { gap: "xs", children: [
       /* @__PURE__ */ jsx(Heading, { level: 3, children: U.card.brings }),
       profile.implicitPlugins && profile.plugins.length === 0 ? /* @__PURE__ */ jsx(Text, { size: "sm", muted: true, children: U.card.implicitPlugins }) : profile.plugins.length === 0 ? /* @__PURE__ */ jsx(Text, { size: "sm", muted: true, children: U.card.noPlugins }) : profile.plugins.map((plugin2) => /* @__PURE__ */ jsxs(Stack, { gap: "none", children: [
