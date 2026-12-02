@@ -79,9 +79,10 @@ Ein Profil ist JSON. Jedes weggelassene Feld heißt „Claude-Standard beibehalt
 **Rechte:** Nennt ein Profil `permissionMode`, hängt Orca für diesen Start keine eigene Berechtigung an:
 weder `--dangerously-skip-permissions` noch das `--permission-mode` aus den Settings (für alle Agents,
 nur für Claude oder für diesen Start gewählt). Claude bekommt nur den Modus des Profils, auf jedem Startweg
-(Picker, Schnellstart, Karte, Sonnensystem, Automation). Eigene Argumente aus den Agent-Settings bleiben
-hinter dem Profil stehen. Profile ohne `permissionMode` und „No profile“ starten mit Orcas Berechtigung
-wie bisher.
+(Picker, auch mit im Picker-Panel bearbeiteten Argumenten, Schnellstart, Karte, Sonnensystem, Automation).
+Eigene Argumente aus den Agent-Settings oder dem Picker-Panel bleiben hinter dem Profil stehen; ein
+Rechte-Flag, das dort selbst eingetragen ist, gewinnt also. Profile ohne `permissionMode` und „No profile“
+starten mit Orcas Berechtigung wie bisher.
 
 Die Profil-Dateien (`--settings`, `--mcp-config`) schreibt Orca direkt vor dem Start nach
 `<userData>/agent-profiles/<id>/`.
