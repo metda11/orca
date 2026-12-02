@@ -1323,7 +1323,7 @@ function ProfileFields(props) {
   ] });
 }
 function PluginModeRow(props) {
-  return /* @__PURE__ */ jsxs(Row, { justify: "between", align: "center", children: [
+  return /* @__PURE__ */ jsxs(Row, { justify: "between", align: "center", gap: "xs", wrap: true, children: [
     /* @__PURE__ */ jsx(Badge, { tone: props.custom ? "accent" : "neutral", children: props.custom ? M.plugins.mode.custom : M.plugins.mode.default }),
     props.custom ? /* @__PURE__ */ jsx(Button, { size: "sm", variant: "ghost", disabled: !props.editable, onPress: backToClaudeDefault, children: M.plugins.backToDefault }) : null
   ] });
@@ -1368,7 +1368,7 @@ function pluginDelta(row, locale) {
 function PluginRow(props) {
   const { row, tip } = props;
   return /* @__PURE__ */ jsxs(Stack, { gap: "xs", children: [
-    /* @__PURE__ */ jsxs(Row, { justify: "between", align: "center", gap: "sm", children: [
+    /* @__PURE__ */ jsxs(Row, { justify: "between", align: "center", gap: "sm", wrap: true, children: [
       /* @__PURE__ */ jsx(
         Switch,
         {
@@ -1437,22 +1437,25 @@ function McpSwitches(props) {
     ] }),
     stored.draft.profileMcpServerNames.length === 0 && strict ? /* @__PURE__ */ jsx(Callout, { tone: "neutral", children: M.mcp.noProfileServers }) : null,
     rows.mcp.length > 0 ? /* @__PURE__ */ jsx(Separator, {}) : null,
-    rows.mcp.map((row) => /* @__PURE__ */ jsxs(Row, { justify: "between", align: "center", gap: "sm", children: [
-      /* @__PURE__ */ jsx(
-        Switch,
-        {
-          label: row.name,
-          checked: row.on,
-          disabled: !editable || !row.switchable,
-          onChange: (on2) => toggleMcp(row.name, on2)
-        }
-      ),
-      /* @__PURE__ */ jsx(Text, { size: "xs", muted: true, children: [
-        mcpNote(row),
-        !row.on && row.source !== "profile" ? M.mcp.notLoaded : null,
-        props.weightsKnown && row.estimatedDelta > 0 ? M.delta.estimated(formatTokens(row.estimatedDelta, locale)) : null
-      ].filter((part) => part !== null).join(" \xB7 ") })
-    ] }, `${row.source}:${row.name}`)),
+    rows.mcp.map((row) => (
+      // Note under the switch, like the plugin rows: side by side they overlap in a 320 px sidebar (#107).
+      /* @__PURE__ */ jsxs(Stack, { gap: "xs", children: [
+        /* @__PURE__ */ jsx(
+          Switch,
+          {
+            label: row.name,
+            checked: row.on,
+            disabled: !editable || !row.switchable,
+            onChange: (on2) => toggleMcp(row.name, on2)
+          }
+        ),
+        /* @__PURE__ */ jsx(Text, { size: "xs", muted: true, children: [
+          mcpNote(row),
+          !row.on && row.source !== "profile" ? M.mcp.notLoaded : null,
+          props.weightsKnown && row.estimatedDelta > 0 ? M.delta.estimated(formatTokens(row.estimatedDelta, locale)) : null
+        ].filter((part) => part !== null).join(" \xB7 ") })
+      ] }, `${row.source}:${row.name}`)
+    )),
     /* @__PURE__ */ jsx(Text, { size: "xs", muted: true, children: M.mcp.readOnlyNote })
   ] });
 }

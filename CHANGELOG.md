@@ -6,6 +6,7 @@ Fork-specific changes on top of stablyai/orca. Format: [Keep a Changelog](https:
 
 ### Fixed
 
+- Profile editor panel at 320 px (#107): an MCP server row puts its note (source, not loaded, estimate) under the switch like the plugin rows, instead of beside it where it ran over the switch and gave the panel a horizontal scrollbar; the plugin header row (mode badge, **Back to Claude default**) and a plugin's switch row with its badges may wrap (`panel-switches.tsx`, `panel-profile-header.tsx`).
 - Profile editor panel: the context-weight numbers (total, measured, estimated) stay on one line in a narrow sidebar. Before, at 320 px the KeyValue value column left them a few pixels, so `24,000` stood one digit per line; now the label wraps and the number keeps its width (`panel-weight.tsx`, `WeightLine`).
 
 ### Security
