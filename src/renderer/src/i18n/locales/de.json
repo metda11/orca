@@ -30741,6 +30741,16 @@
       "mcpToolOutOfScope": "Tool {{tool}} nennt MCP-Server {{server}}, den der strikte MCP-Umfang dieses Profils nicht lädt.",
       "agentUnknown": "--agent {{agent}} nennt keinen Agenten, den dieser Start laden kann.",
       "sideloadDisabled": "Die verwalteten Einstellungen deiner Organisation (disableSideloadFlags) lassen Claude {{flags}} verwerfen."
+    },
+    "refusal": {
+      "agentUnsupported": "Agent-Profile gelten nur für Claude.",
+      "hostUnsupported": "Agent-Profile starten nur auf diesem Computer, nicht auf einem Remote-Host, in WSL oder im Web-Client.",
+      "unknown": "Das Agent-Profil gibt es nicht mehr.",
+      "accountUnsupported": "Agent-Profile mit einem Claude-Konto können noch nicht starten.",
+      "idInvalid": "Die ID des Agent-Profils ist ungültig.",
+      "preflightFailed": "Das Agent-Profil hat die Vorabprüfung nicht bestanden.",
+      "chatOnly": "Agent-Profile starten nur in einem Terminal.",
+      "promptWait": "Agent-Profile können nicht mit einem Prompt starten, der auf den Agenten wartet."
     }
   },
   "remoteHostBrowserControl": {

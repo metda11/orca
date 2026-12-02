@@ -19,7 +19,13 @@ import type { UniverseView } from '../../../src/shared/agent-profile/universe/un
 import type { AgentProfileCatalogWarning } from '../../../src/shared/agent-profile/agent-profile-catalog'
 import type { AgentProfilePreflightFinding } from '../../../src/shared/agent-profile/agent-profile-preflight'
 import { preflightVerdict } from '../../../src/shared/agent-profile/universe/profile-preflight-answer'
-import { centralWarningText, findingText, formatTokens, U } from './universe-messages'
+import {
+  centralWarningText,
+  findingText,
+  formatTokens,
+  startFailureText,
+  U
+} from './universe-messages'
 import { checkPreflight, openInEditor, selectProfile, startProfile } from './universe-actions'
 import {
   editorHint,
@@ -165,12 +171,7 @@ function StartResult(props: { start: UniverseStart; profileId: string }) {
     return null
   }
   const { answer } = start
-  const text =
-    answer.code === 'runtime_failed'
-      ? U.start.runtime[answer.error.kind]
-      : answer.code === 'preflight_failed' && answer.findings?.length
-        ? U.start.preflightFailed
-        : answer.message || U.start.runtime.failed
+  const text = startFailureText(answer)
   const findings = 'findings' in answer ? (answer.findings ?? []) : []
   return (
     <Callout tone="danger" title={U.start.failedTitle}>

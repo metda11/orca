@@ -122,6 +122,11 @@ Sonnensystem zeigen die Befunde in Orcas UI-Sprache; im Lauf-Protokoll einer Aut
 Fehlermeldung beim Start bleiben sie englisch. Kein Startweg
 startet Claude stillschweigend ohne Profil: Was nicht geht, wird mit Grund abgelehnt.
 
+Auch der Grund einer Ablehnung ohne Befund (anderer Agent, Remote-Host, ungültige oder unbekannte ID,
+Konto-Profil, Chat, wartender Prompt) steht im Picker, in der Meldung beim Terminal-Start, auf der Karte
+und im Sonnensystem in Orcas UI-Sprache. Scheitert der Start selbst, nennt die Karte Orcas Fehlertext
+dahinter unübersetzt. Automations behalten ihre englischen Gründe im Lauf-Protokoll und beim Speichern.
+
 Abgelehnt werden immer: andere Agents als Claude, Chats, Remote-/WSL-/Web-Hosts, Prompts, die auf
 den Agent warten, Profile mit `accountId`, unbekannte IDs.
 
@@ -312,8 +317,9 @@ Daraus speist sich auch der Nie-benutzt-Tipp im Editor.
   URL-Pfad oder unter einem anderen Namen wird gespeichert, wie es getippt ist.
 - Texte folgen Orcas UI-Sprache (Deutsch für `de`, sonst Englisch), im Sonnensystem über
   `window.orca.locale`. Englisch bleiben die Panel-Titel in der Activity-Bar (das Manifest kennt keine
-  Übersetzung), das Suffix „ (copy)“ und die Preflight-Befunde im Lauf-Protokoll einer Automation und in
-  der Fehlermeldung beim Start.
+  Übersetzung), das Suffix „ (copy)“, die Preflight-Befunde und Ablehnungsgründe im Lauf-Protokoll
+  einer Automation und in der Fehlermeldung beim Start sowie Orcas Fehlertext hinter einem gescheiterten
+  Kartenstart.
 - Der Start aus der Karte läuft über einen anderen Weg als der Picker; die Vereinheitlichung ist
   offen.
 

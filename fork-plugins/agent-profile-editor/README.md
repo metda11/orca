@@ -38,7 +38,11 @@ with every switch, and a plugin your recent runs never called gets a tip.
   system, an HTML panel, from `window.orca.locale` (`src/solar-catalogs.ts`), for its own texts and the
   ones it shares with the map. The panel titles in the right activity bar come from the manifest and stay
   English. Preflight findings are worded here from their code and values (`finding` in the universe
-  catalogs); a finding from an older Orca without those values keeps main's English text.
+  catalogs); a finding from an older Orca without those values keeps main's English text. A refused
+  start is worded from its code as well (`start` in the universe catalogs, rule
+  `src/shared/agent-profile/universe/profile-start-failure-text.ts`): only a code this build does not
+  know shows main's English `message`, and a failed launch puts Orca's own error text, which has no
+  translation, behind a localized lead-in.
 
 ## Profile universe
 

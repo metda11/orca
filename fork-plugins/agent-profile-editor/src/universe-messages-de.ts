@@ -93,6 +93,13 @@ export const UNIVERSE_DE: UniverseMessages = {
     failedTitle: 'Nicht gestartet',
     findings: 'Die Vorabprüfung hat gefunden:',
     preflightFailed: 'Das Profil hat die Prüfung auf diesem Computer nicht bestanden.',
+    agentUnsupported: 'Profile gelten nur für Claude.',
+    idInvalid: 'Die Profil-ID ist ungültig.',
+    // The detail is Orca's own error text, which has no translation.
+    launchFailed: (detail: string) => `Der Start ist fehlgeschlagen: ${detail}`,
+    workspaceChanged:
+      'Inzwischen ist ein anderer Arbeitsbereich im Fokus. Die Karte wird für ihn neu gezeichnet; danach erneut starten.',
+    inProgress: 'Dieses Profil wird bereits gestartet.',
     refused: {
       no_workspace: 'Öffne einen Arbeitsbereich, um ein Profil darin zu starten.',
       unknown: 'Das Profil gibt es nicht mehr.',

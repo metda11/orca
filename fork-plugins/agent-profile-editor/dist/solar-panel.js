@@ -276,6 +276,38 @@ function agentProfilePreflightText(finding, texts) {
   return texts[finding.code](finding.subject, server ?? "", (flags ?? []).join(", "));
 }
 
+// src/shared/agent-profile/universe/profile-start-failure-text.ts
+function profileStartFailureText(answer, texts) {
+  switch (answer.code) {
+    case "no_workspace":
+    case "unknown":
+    case "stale":
+    case "host_unsupported":
+    case "account_unsupported":
+      return texts.refused[answer.code];
+    case "agent_unsupported":
+      return texts.agentUnsupported;
+    case "id_invalid":
+      return texts.idInvalid;
+    case "preflight_failed":
+      return texts.preflightFailed;
+    case "launch_failed":
+      return answer.message ? texts.launchFailed(answer.message) : texts.runtime.failed;
+    case "workspace_changed":
+      return texts.workspaceChanged;
+    case "start_in_progress":
+      return texts.inProgress;
+    case "runtime_failed":
+      return texts.runtime[answer.error.kind];
+    default:
+      return unknownCodeText(answer, texts);
+  }
+}
+function unknownCodeText(answer, texts) {
+  const message = typeof answer === "object" && answer !== null && "message" in answer ? answer.message : void 0;
+  return typeof message === "string" && message ? message : texts.runtime.failed;
+}
+
 // fork-plugins/agent-profile-editor/src/locale.ts
 function catalogLocale(tag) {
   return typeof tag === "string" && /^de(?:[-_]|$)/i.test(tag) ? "de" : "en";
@@ -794,6 +826,12 @@ var UNIVERSE_DE = {
     failedTitle: "Nicht gestartet",
     findings: "Die Vorabpr\xFCfung hat gefunden:",
     preflightFailed: "Das Profil hat die Pr\xFCfung auf diesem Computer nicht bestanden.",
+    agentUnsupported: "Profile gelten nur f\xFCr Claude.",
+    idInvalid: "Die Profil-ID ist ung\xFCltig.",
+    // The detail is Orca's own error text, which has no translation.
+    launchFailed: (detail) => `Der Start ist fehlgeschlagen: ${detail}`,
+    workspaceChanged: "Inzwischen ist ein anderer Arbeitsbereich im Fokus. Die Karte wird f\xFCr ihn neu gezeichnet; danach erneut starten.",
+    inProgress: "Dieses Profil wird bereits gestartet.",
     refused: {
       no_workspace: "\xD6ffne einen Arbeitsbereich, um ein Profil darin zu starten.",
       unknown: "Das Profil gibt es nicht mehr.",
@@ -927,6 +965,12 @@ var UNIVERSE_EN = {
     failedTitle: "Not started",
     findings: "Preflight found:",
     preflightFailed: "The profile failed its check on this computer.",
+    // Why a start did not happen, by code (profile-start-failure-text.ts); main's English stays in its logs.
+    agentUnsupported: "Profiles only apply to Claude.",
+    idInvalid: "The profile id is invalid.",
+    launchFailed: (detail) => `The start failed: ${detail}`,
+    workspaceChanged: "Another workspace is focused now. The map is redrawn for it; start again.",
+    inProgress: "This profile is already starting.",
     refused: {
       no_workspace: "Open a workspace to start a profile in it.",
       unknown: "The profile no longer exists.",
@@ -990,6 +1034,7 @@ var U = localizedCatalog(
   frameLocale
 );
 var findingText = (finding) => agentProfilePreflightText(finding, U.finding);
+var startFailureText = (answer) => profileStartFailureText(answer, U.start);
 
 // fork-plugins/agent-profile-editor/src/solar-store.ts
 var READ_TIMEOUT_MS = 45e3;
@@ -1399,7 +1444,7 @@ function startResult(profileId) {
     return null;
   }
   const { answer } = start;
-  const text = answer.code === "runtime_failed" ? U.start.runtime[answer.error.kind] : answer.code === "preflight_failed" && answer.findings?.length ? U.start.preflightFailed : answer.message || U.start.runtime.failed;
+  const text = startFailureText(answer);
   const findings = "findings" in answer ? answer.findings ?? [] : [];
   return el(
     "div",
