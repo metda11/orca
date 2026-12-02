@@ -220,6 +220,28 @@ describe('buildProfileUniverse', () => {
     expect(universe.sharedPlugins.map((x) => x.id)).toEqual(['a@m'])
   })
 
+  it('leaves out a synced plugin Claude’s own settings switch off, in its tiles and its weight', () => {
+    const base = withSynced()
+    const orgOff: ProfileWeightReading = {
+      ...base,
+      inventory: {
+        ...base.inventory,
+        plugins: base.inventory.plugins.map((p) =>
+          p.scope === 'synced' ? { ...p, enabled: false } : p
+        )
+      }
+    }
+    const universe = buildProfileUniverse({
+      entries: [entry('p', { plugins: ['a@m'] }), entry('implicit', { plugins: null })],
+      reading: orgOff
+    })
+    const [p, implicit] = profilesOf(universe)
+    expect(p.plugins.map((x) => x.id)).toEqual(['a@m'])
+    expect(p.tokens?.measured).toBe(100)
+    expect(implicit.plugins.map((x) => x.id)).toEqual(['a@m', 'b@m', 'c@m'])
+    expect(implicit.tokens?.measured).toBe(600)
+  })
+
   it('marks central and default profiles read-only and passes shadowsLocal through', () => {
     const universe = buildProfileUniverse({
       entries: [

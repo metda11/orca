@@ -1,5 +1,6 @@
 import {
   ESTIMATED_TOKENS_PER_MCP_SERVER,
+  profileLoadsPlugin,
   weighProfileContext,
   type ProfileContextWeight
 } from '../profile-context-weight'
@@ -17,8 +18,13 @@ export type PluginSwitchRow = {
   id: string
   name: string
   on: boolean
-  /** Organization-synced: loads whatever the profile says, so the switch cannot move. */
+  /**
+   * Organization-synced: a profile leaves it to Claude's own settings, so the switch cannot move;
+   * `on` is false while those settings switch it off (it then adds nothing).
+   */
   locked: boolean
+  /** Locked and switched off in Claude's own settings, but on because this profile names it. */
+  onByProfile: boolean
   notInstalled: boolean
   status: PluginMeasurementStatus
   /** Tokens the plugin adds when on; null while it is not measured, which is not the same as 0. */
@@ -71,11 +77,25 @@ function withStrict(draft: AgentProfileDraft, strict: boolean): AgentProfileDraf
 
 function pluginRows(draft: AgentProfileDraft, reading: ProfileWeightReading): PluginSwitchRow[] {
   const { plugins } = reading.inventory
+  const chosen = draft.enabledPlugins ? new Set(draft.enabledPlugins) : null
   const rows = plugins.map((plugin): PluginSwitchRow => {
     const status = pluginMeasurementStatus(plugin.id, reading)
     const locked = plugin.scope === 'synced'
-    const chosen = draft.enabledPlugins
-    const on = locked || (chosen ? chosen.includes(plugin.id) : plugin.enabled)
+    const on = profileLoadsPlugin(chosen, plugin)
+    const onByProfile = locked && on && !plugin.enabled
+    const row = {
+      id: plugin.id,
+      name: plugin.name,
+      on,
+      locked,
+      onByProfile,
+      notInstalled: false,
+      status
+    }
+    // Switched off in Claude's own settings: the profile leaves it there, so it adds nothing.
+    if (locked && !on) {
+      return { ...row, measuredDelta: 0, estimatedDelta: 0 }
+    }
     const withPlugin = weigh(
       togglePluginInDraft(draft, reading.inventory, plugin.id, true),
       reading
@@ -88,12 +108,7 @@ function pluginRows(draft: AgentProfileDraft, reading: ProfileWeightReading): Pl
     const deltaOf = (pick: (weight: ProfileContextWeight) => number): number =>
       without ? pick(withPlugin) - pick(without) : 0
     return {
-      id: plugin.id,
-      name: plugin.name,
-      on,
-      locked,
-      notInstalled: false,
-      status,
+      ...row,
       measuredDelta:
         status !== 'measured'
           ? null
@@ -115,6 +130,7 @@ function pluginRows(draft: AgentProfileDraft, reading: ProfileWeightReading): Pl
         name: id,
         on: true,
         locked: false,
+        onByProfile: false,
         notInstalled: true,
         status: 'none',
         measuredDelta: 0,
