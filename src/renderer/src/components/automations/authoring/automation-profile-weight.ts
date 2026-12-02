@@ -1,10 +1,17 @@
+import { uiNumberFormat } from '@/i18n/ui-intl-formatters'
 import type { ProfileContextWeight } from '../../../../../shared/agent-profile/profile-context-weight'
 
 export const PROFILE_WEIGHT_POLL_MS = 3000
 
-/** Whole tokens for the line under the picker; the numbers are projections, not exact counts. */
-export function formatWeightTokens(tokens: number): string {
-  return tokens.toLocaleString('en-US')
+// uiNumberFormat caches by option identity, so this must stay a module constant.
+const WHOLE_TOKENS: Intl.NumberFormatOptions = { maximumFractionDigits: 0 }
+
+/**
+ * Whole tokens in the UI language (24.637 in German), like the editor and map panels; the numbers
+ * are projections, not exact counts. Components pass useIntlLocale() so a language switch re-renders.
+ */
+export function formatWeightTokens(tokens: number, intlLocale?: string): string {
+  return uiNumberFormat(WHOLE_TOKENS, intlLocale).format(Math.round(tokens))
 }
 
 /**

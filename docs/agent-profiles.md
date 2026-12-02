@@ -78,6 +78,11 @@ Ein Profil ist JSON. Jedes weggelassene Feld heißt „Claude-Standard beibehalt
 Die Profil-Dateien (`--settings`, `--mcp-config`) schreibt Orca direkt vor dem Start nach
 `<userData>/agent-profiles/<id>/`.
 
+Org-synchronisierte Plugins (`<name>@synced`) trägt die `settings.json` eines Profils nie mit `false`
+ein: Über sie entscheiden Claudes eigene Einstellungen, wie ohne Profil. Nur wenn ein Profil eines
+ausdrücklich nennt, steht es dort auf `true`. Der Preflight zählt ihre Agents darum als ladbar,
+außer Claudes eigene Einstellungen schalten das Plugin ab.
+
 ### Drei Herkünfte
 
 - **Lokal**: in deinen Orca-Settings. Nur diese bearbeitet der Editor.
@@ -97,6 +102,8 @@ CLI keine Zahl her, daher **geschätzt** pauschal 3.000 Tokens je Server, immer 
 
 - Die Anzeige wartet nie auf die Messung: Noch nicht gemessene Plugins stehen als „wird gemessen“
   (`…`), die Oberfläche fragt alle 3 s nach, solange etwas aussteht.
+- Zahlen stehen im Format von Orcas UI-Sprache (Deutsch `24.637`, Englisch `24,637`), im Picker
+  genauso wie in Editor, Karte und Sonnensystem.
 - Gilt für das Konto des Rechners. Bei SSH-, WSL- oder Paired-Workspaces werden nur die Plugins des
   Kontos gewogen; die Oberfläche sagt das dazu.
 
@@ -224,6 +231,10 @@ Kontextgewicht.**
 - **Klick auf ein Profil** öffnet den Steckbrief mit **Start in <Workspace>** (gleiche Dateien und
   gleicher Preflight wie bei einer Automation) und **Open in editor** (bei zentralen und
   Vorlagen-Profilen **View in editor**; ungespeicherte Änderungen im Editor werden vorher abgefragt).
+  Start öffnet einen neuen Tab und holt ihn nach vorn, solange das Fenster noch diesen Workspace
+  zeigt; wer während des Starts in einen anderen Workspace wechselt, bleibt dort (der Tab entsteht
+  trotzdem im Start-Workspace). Seine Kopfzeile zeigt den **Profil-Chip** wie nach einem Start aus
+  dem Picker, und der Lauf steht mit seinem Pane in `runs.json`.
 - Beim Öffnen des Steckbriefs läuft der **Preflight vorab** (`profilePreflight`, schreibt und startet
   nichts). Solange er läuft oder einen Fehler findet, ist Start gesperrt; die Befunde stehen da, mit
   **Check again**. Warnungen lassen Start offen. Kann die Prüfung nicht laufen, bleibt Start offen und
