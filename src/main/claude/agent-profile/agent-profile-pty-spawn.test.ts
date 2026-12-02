@@ -155,6 +155,34 @@ describe('runPtyIpcSpawn with the profile marker', () => {
     expect(seen.steps).not.toContain('spawn')
   })
 
+  it('refuses a WSL shell on a Windows path before any profile file is written (#122)', async () => {
+    await expect(
+      runPtyIpcSpawn(deps, request({ [K]: 'p1' }, { cwd: 'C:\\repo', shellOverride: 'wsl.exe' }))
+    ).rejects.toThrow('agent_profile_host_unsupported')
+    // The preparation writes the files; it never ran, and neither did preflight or the PTY.
+    expect(prepareAgentProfileForPtySpawn).not.toHaveBeenCalled()
+    expect(seen.steps).toEqual(['hook'])
+  })
+
+  it('refuses the wsl.exe Windows shell setting the preflight would pick (#122)', async () => {
+    const platform = Object.getOwnPropertyDescriptor(process, 'platform')!
+    // Why stubbed: the Windows shell setting only applies on a Windows host; every OS runs this test.
+    Object.defineProperty(process, 'platform', { value: 'win32' })
+    try {
+      const wslDeps = {
+        store: {},
+        getSettings: () => ({ terminalWindowsShell: 'wsl.exe' })
+      } as unknown as PtySpawnIpcDeps
+      await expect(
+        runPtyIpcSpawn(wslDeps, request({ [K]: 'p1' }, { cwd: 'C:\\repo' }))
+      ).rejects.toThrow('agent_profile_host_unsupported')
+      expect(prepareAgentProfileForPtySpawn).not.toHaveBeenCalled()
+      expect(seen.steps).not.toContain('spawn')
+    } finally {
+      Object.defineProperty(process, 'platform', platform)
+    }
+  })
+
   it('refuses an empty id instead of treating it as a start without a profile', async () => {
     await expect(runPtyIpcSpawn(deps, request({ [K]: '' }))).rejects.toThrow(
       'agent_profile_id_invalid'

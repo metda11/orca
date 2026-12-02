@@ -51,6 +51,7 @@ export async function prepareAgentProfileForPtySpawn(args: {
     throw new AgentProfileLaunchError('agent_profile_id_invalid')
   }
   // Why: a remote host cannot read this machine's userData, and the profile argv would point there.
+  // A local WSL shell or runtime is checked by the window spawn before this (`applyAgentProfileToPtySpawn`).
   if (args.connectionId) {
     throw new AgentProfileLaunchError('agent_profile_host_unsupported')
   }
