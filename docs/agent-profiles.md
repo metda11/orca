@@ -80,7 +80,8 @@ Die Profil-Dateien (`--settings`, `--mcp-config`) schreibt Orca direkt vor dem S
 
 Org-synchronisierte Plugins (`<name>@synced`) trägt die `settings.json` eines Profils nie mit `false`
 ein: Über sie entscheiden Claudes eigene Einstellungen, wie ohne Profil. Nur wenn ein Profil eines
-ausdrücklich nennt, steht es dort auf `true`. Der Preflight zählt ihre Agents darum als ladbar.
+ausdrücklich nennt, steht es dort auf `true`. Der Preflight zählt ihre Agents darum als ladbar,
+außer Claudes eigene Einstellungen schalten das Plugin ab.
 
 ### Drei Herkünfte
 

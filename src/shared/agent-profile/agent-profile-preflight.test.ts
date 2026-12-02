@@ -40,10 +40,10 @@ describe('evaluateClaudeProfilePreflight', () => {
   })
 
   it('counts the agents of an org-synced plugin the profile does not list, since it stays on', () => {
-    const plugin = (id: string, synced: boolean) => ({
+    const plugin = (id: string, orgSyncedOn: boolean) => ({
       id,
       name: id.slice(0, id.indexOf('@')),
-      ...(synced ? { synced } : {}),
+      ...(orgSyncedOn ? { orgSyncedOn } : {}),
       agents: ['helper'],
       mcpServers: []
     })
