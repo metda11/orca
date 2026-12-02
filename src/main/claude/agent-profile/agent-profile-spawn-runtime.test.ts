@@ -104,7 +104,7 @@ describe('resolveAgentProfileSpawnRuntime with the host check', () => {
     expect(refuses({ cwd: 'C:\\repo' }, undefined)).toBe(false)
   })
 
-  it('leaves a runtime that needs repair to the preflight, which fails the spawn', () => {
+  it('returns the error the preflight fails a runtime that needs repair with', () => {
     onWindows()
     const runtime = resolveAgentProfileSpawnRuntime({
       spawn: {
@@ -122,5 +122,6 @@ describe('resolveAgentProfileSpawnRuntime with the host check', () => {
       settings: {}
     })
     expect(runtime).toBeInstanceOf(Error)
+    expect((runtime as Error).message).toMatch(/requires repair before terminal spawn/)
   })
 })

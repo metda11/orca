@@ -127,7 +127,9 @@ den Agent warten, Profile mit `accountId`, unbekannte IDs. WSL heißt auch: ein 
 Windows-Pfad, dessen Terminal in WSL läuft (Windows-Shell `wsl.exe` in den Einstellungen,
 Shell-Override `wsl.exe` oder Projekt-Runtime WSL). Claude in WSL liest die Profildateien unter dem
 Windows-Pfad von Orcas userData nicht. Der Picker sieht dort nur den Pfad und erscheint; Main lehnt
-den Start beim Öffnen des Terminals ab, bevor Profildateien geschrieben werden (#122).
+den Start beim Öffnen des Terminals ab, bevor Profildateien geschrieben werden (#122). Braucht die
+Projekt-Runtime eine Reparatur, scheitert der Start mit derselben Meldung wie ohne Profil, ebenfalls
+bevor Profildateien oder ein Lauf geschrieben werden (kein Profil-Chip ohne laufendes Claude).
 
 ## Start-Picker
 

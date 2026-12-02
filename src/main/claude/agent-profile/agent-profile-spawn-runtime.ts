@@ -13,7 +13,8 @@ import {
  * (`resolvePtySpawnStartupTarget` with the sent project runtime). Why ahead of it: the profile step
  * runs before that preflight, and a local Windows path can still run in WSL (`shellOverride`,
  * the `terminalWindowsShell` setting or a WSL project runtime), where Claude cannot read the
- * profile files in this machine's userData.
+ * profile files in this machine's userData. Not mirrored: a planned launch's `plannedPty` (the host
+ * route carries no profile marker) and a settings change between this and the preflight (#143).
  */
 export function resolveAgentProfileSpawnRuntime(args: {
   spawn: {
@@ -35,7 +36,7 @@ export function resolveAgentProfileSpawnRuntime(args: {
       )
     }
   } catch (error) {
-    // A runtime that needs repair throws here and again in the preflight, which fails the spawn.
+    // A runtime that needs repair throws here as in the preflight; the profile step fails the spawn with it.
     return error instanceof Error ? error : new Error(String(error))
   }
 }

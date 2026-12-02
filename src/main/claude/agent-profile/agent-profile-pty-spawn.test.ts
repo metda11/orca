@@ -1,5 +1,6 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AGENT_PROFILE_SPAWN_ENV } from '../../../shared/agent-profile/agent-profile-spawn-carrier'
+import type { ProjectExecutionRuntimeResolution } from '../../../shared/execution-host/project-execution-runtime'
 import type { PtySpawnIpcArgs, PtySpawnIpcDeps } from '../../ipc/pty/ipc/spawn-types'
 import type * as SpawnPreparation from './agent-profile-spawn-preparation'
 
@@ -118,6 +119,39 @@ function request(env: Record<string, string>, extra: Partial<PtySpawnIpcArgs> = 
   } as PtySpawnIpcArgs
 }
 
+const originalPlatform = Object.getOwnPropertyDescriptor(process, 'platform')!
+
+function onWindows(): void {
+  // Why stubbed: the Windows shell settings and project runtimes only apply on a Windows host;
+  // every OS runs this test.
+  Object.defineProperty(process, 'platform', { value: 'win32' })
+}
+
+function projectRuntime(kind: 'wsl' | 'repair'): ProjectExecutionRuntimeResolution {
+  return kind === 'wsl'
+    ? {
+        status: 'resolved',
+        runtime: {
+          kind: 'wsl',
+          hostPlatform: 'wsl',
+          projectId: 'p',
+          distro: 'Ubuntu',
+          reason: 'global-default',
+          cacheKey: 'p:wsl:Ubuntu'
+        }
+      }
+    : {
+        status: 'repair-required',
+        repair: {
+          projectId: 'p',
+          preferredRuntime: { kind: 'wsl', distro: null },
+          reason: 'wsl-unavailable',
+          source: 'global-default',
+          cacheKey: 'p:repair'
+        }
+      }
+}
+
 beforeEach(() => {
   seen.steps = []
   seen.hookEnv = undefined
@@ -125,6 +159,10 @@ beforeEach(() => {
   seen.stableOwner = null
   vi.mocked(prepareAgentProfileForPtySpawn).mockClear()
   vi.mocked(detachAgentProfileFromPane).mockClear()
+})
+
+afterEach(() => {
+  Object.defineProperty(process, 'platform', originalPlatform)
 })
 
 describe('runPtyIpcSpawn with the profile marker', () => {
@@ -165,22 +203,41 @@ describe('runPtyIpcSpawn with the profile marker', () => {
   })
 
   it('refuses the wsl.exe Windows shell setting the preflight would pick (#122)', async () => {
-    const platform = Object.getOwnPropertyDescriptor(process, 'platform')!
-    // Why stubbed: the Windows shell setting only applies on a Windows host; every OS runs this test.
-    Object.defineProperty(process, 'platform', { value: 'win32' })
-    try {
-      const wslDeps = {
-        store: {},
-        getSettings: () => ({ terminalWindowsShell: 'wsl.exe' })
-      } as unknown as PtySpawnIpcDeps
-      await expect(
-        runPtyIpcSpawn(wslDeps, request({ [K]: 'p1' }, { cwd: 'C:\\repo' }))
-      ).rejects.toThrow('agent_profile_host_unsupported')
-      expect(prepareAgentProfileForPtySpawn).not.toHaveBeenCalled()
-      expect(seen.steps).not.toContain('spawn')
-    } finally {
-      Object.defineProperty(process, 'platform', platform)
-    }
+    onWindows()
+    const wslDeps = {
+      store: {},
+      getSettings: () => ({ terminalWindowsShell: 'wsl.exe' })
+    } as unknown as PtySpawnIpcDeps
+    await expect(
+      runPtyIpcSpawn(wslDeps, request({ [K]: 'p1' }, { cwd: 'C:\\repo' }))
+    ).rejects.toThrow('agent_profile_host_unsupported')
+    expect(prepareAgentProfileForPtySpawn).not.toHaveBeenCalled()
+    expect(seen.steps).toEqual(['hook'])
+  })
+
+  it('refuses the WSL project runtime the window sent with a Windows path (#122)', async () => {
+    onWindows()
+    await expect(
+      runPtyIpcSpawn(
+        deps,
+        request({ [K]: 'p1' }, { cwd: 'C:\\repo', projectRuntime: projectRuntime('wsl') })
+      )
+    ).rejects.toThrow('agent_profile_host_unsupported')
+    expect(prepareAgentProfileForPtySpawn).not.toHaveBeenCalled()
+    expect(seen.steps).toEqual(['hook'])
+  })
+
+  it('fails a project runtime that needs repair before any profile file or run is written', async () => {
+    onWindows()
+    await expect(
+      runPtyIpcSpawn(
+        deps,
+        request({ [K]: 'p1' }, { cwd: 'C:\\repo', projectRuntime: projectRuntime('repair') })
+      )
+    ).rejects.toThrow(/requires repair before terminal spawn/)
+    // The error the preflight would throw, only before the preparation writes files and the run.
+    expect(prepareAgentProfileForPtySpawn).not.toHaveBeenCalled()
+    expect(seen.steps).toEqual(['hook'])
   })
 
   it('refuses an empty id instead of treating it as a start without a profile', async () => {

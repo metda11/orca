@@ -42,10 +42,13 @@ export async function applyAgentProfileToPtySpawn(args: {
   // profile paths. Same check as main's own starts, before any profile file is written (#122).
   // A remote spawn is refused by the preparation; this machine's shell settings do not describe it.
   if (!spawn.connectionId) {
-    assertAgentProfileHostIsLocal({
-      cwd: spawn.cwd,
-      runtime: resolveAgentProfileSpawnRuntime({ spawn, settings: deps.getSettings?.() })
-    })
+    const runtime = resolveAgentProfileSpawnRuntime({ spawn, settings: deps.getSettings?.() })
+    // Why thrown here: the preflight resolves the same runtime and fails the spawn with this error;
+    // failing first keeps the files and the pane's run record (its chip) from a PTY that never starts.
+    if (runtime instanceof Error) {
+      throw runtime
+    }
+    assertAgentProfileHostIsLocal({ cwd: spawn.cwd, runtime })
   }
   await prepareAgentProfileForPtySpawn({
     profileId: args.profileId,
