@@ -261,6 +261,37 @@ function failureFromRuntimeError(error) {
   }
 }
 
+// src/shared/agent-profile/editor/agent-profile-mcp-sources.ts
+function mcpSourceFolders(sources) {
+  const folders = /* @__PURE__ */ new Set();
+  for (const source of Object.values(sources)) {
+    if (source.kind !== "new" && source.cwd !== null) {
+      folders.add(source.cwd);
+    }
+  }
+  return [...folders];
+}
+
+// src/cli/agent-profile-editor-client/editor-save-request.ts
+function readableWorkspaceFolders(workspaces) {
+  const folders = /* @__PURE__ */ new Set();
+  for (const workspace of workspaces) {
+    const target = profileWeightsTarget(workspace);
+    if ("cwd" in target.params) {
+      folders.add(target.params.cwd);
+    }
+  }
+  return folders;
+}
+async function refuseForeignMcpFolders(request, listWorkspaces) {
+  const folders = mcpSourceFolders(request.fields.mcpServerSources ?? {});
+  if (folders.length === 0) {
+    return null;
+  }
+  const readable = readableWorkspaceFolders(await listWorkspaces().catch(() => []));
+  return folders.every((folder) => readable.has(folder)) ? null : { ok: false, reason: "unknown_mcp_server" };
+}
+
 // src/shared/agent-profile/universe/profile-editor-plugin-key.ts
 var PROFILE_EDITOR_PLUGIN_ID = "agent-profile-editor";
 var PROFILE_EDITOR_PANEL_ID = "editor";
@@ -855,6 +886,13 @@ function activate(orca) {
   });
   orca.panels.handle("editor.save", async (request) => {
     try {
+      const refused = await refuseForeignMcpFolders(
+        request,
+        async () => (await orca.host.call("workspace.list")).workspaces
+      );
+      if (refused) {
+        return { ok: true, result: refused };
+      }
       const result = await callRuntime(
         "claudePlugins.profileEditorSave",
         request,

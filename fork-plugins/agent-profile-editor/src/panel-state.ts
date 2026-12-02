@@ -7,6 +7,7 @@ import type {
   ProfileWeightReading
 } from '../../../src/shared/agent-profile/editor/agent-profile-editor-types'
 import { isAgentProfileDraftDirty } from '../../../src/shared/agent-profile/editor/agent-profile-draft'
+import type { NewMcpServerForm } from '../../../src/shared/agent-profile/editor/agent-profile-new-mcp-server'
 import type { EditorFailure } from '../../../src/shared/agent-profile/editor/editor-failure'
 import type { EditorSnapshot } from './protocol'
 
@@ -58,6 +59,11 @@ export const saveState = atom<SaveState>('save', { status: 'idle' })
 export const usageState = atom<ProfileLoadoutUsage | 'loading' | null>('usage', null)
 /** A switch that would drop unsaved changes waits here for the person's answer. */
 export const pendingSwitch = atom<PendingSwitch>('pendingSwitch', null)
+/**
+ * The open "new MCP server" form. Not persisted: whatever is typed here (a pasted token too) is
+ * gone when the panel closes; only a checked server with `${VAR}` references enters the draft.
+ */
+export const mcpServerForm = atom<NewMcpServerForm | null>('mcpServerForm', null)
 
 export const entryOf = (
   entries: readonly AgentProfileEditorEntry[],
@@ -84,6 +90,15 @@ export function weightReadingOf(state: LoadState): {
     },
     known: false
   }
+}
+
+/** The folder the weights were read for: the focused workspace on this machine, or null. */
+export function workspaceCwdOf(state: LoadState): string | null {
+  if (state.status !== 'ready') {
+    return null
+  }
+  const { params } = state.weights.target
+  return 'cwd' in params ? params.cwd : null
 }
 
 export function loadedState() {

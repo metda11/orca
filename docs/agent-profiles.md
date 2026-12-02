@@ -190,7 +190,8 @@ flowchart LR
 ```
 
 - Die Panels sehen von MCP-Configs nur die **Namen**; Configs mit Tokens verlassen den Hauptprozess
-  nie. Der Auth-Token der Runtime bleibt im Worker.
+  nie. Beim Übernehmen eines Arbeitsbereichs- oder Plugin-Servers schickt das Panel nur Name und Quelle,
+  Main liest und kopiert die Config. Der Auth-Token der Runtime bleibt im Worker.
 - Das Panel bekommt nie die rohe Workspace-ID, nur einen Fingerabdruck. Beim Start prüft der Worker
   neu und startet nur im noch fokussierten Workspace.
 - Ein Entwurf bleibt beim Schließen des Panels im Plugin-Speicher erhalten.
@@ -204,6 +205,16 @@ flowchart LR
   (eine Kopie verliert die Bindung).
 - Bearbeitbar sind Name, Rolle, Beschreibung, Rechte-Hinweis, Plugin-Liste und MCP-Scope. Modell,
   Rechte, Tools und System-Prompt bleiben, wie sie sind.
+- **MCP-Server**: Mit „Nur Profil-Server laden“ ist jeder Server einzeln schaltbar: die eigenen des
+  Profils, die des Arbeitsbereichs (`.mcp.json` des fokussierten Arbeitsbereichs) und die aller
+  installierten Plugins. Beim Speichern kopiert Orca die Config eines Arbeitsbereichs- oder
+  Plugin-Servers ins Profil (Schnappschuss). Ein Plugin-Server heißt im Profil
+  `plugin_<plugin>_<server>`, damit seine Tools dieselben Namen tragen wie beim Laden über das Plugin;
+  `${CLAUDE_PLUGIN_ROOT}` wird durch den Plugin-Ordner ersetzt. **Server hinzufügen** legt einen neuen
+  an (stdio: Befehl und Argumente; HTTP/SSE: URL). Werte für Umgebung und Header sind nur
+  `${VARIABLE}`-Verweise (beim Header auch `Bearer ${VARIABLE}`), ebenso ein Token nach `--api-key`
+  o. ä. in den Argumenten oder als Query-Parameter wie `api_key` in der URL; das prüft das Panel und
+  noch einmal Main, und das Formular selbst wird nicht gespeichert.
 - **Schalterliste**: Unter jedem Plugin- und MCP-Schalter steht das Gewicht, das er hinzufügt. Die
   **Gesamtleiste** oben wandert bei jedem Schalter sofort mit (ohne Anfrage an Orca).
 - **Tipp**: „In den letzten N Läufen nie benutzt“ erscheint je Plugin, wenn mindestens 3 Läufe des
@@ -286,8 +297,19 @@ Daraus speist sich auch der Nie-benutzt-Tipp im Editor.
   Sidebar beitragen.
 - Das Sonnensystem ist bisher nur gegen eine nachgebaute Orca-Schnittstelle im Browser geprüft, noch
   nicht in einer laufenden Orca-App.
-- MCP im Editor: schaltbar sind Plugins, der strikte Scope und die eigenen Server des Profils.
-  Workspace- und Plugin-Server stehen nur als Name da; neue Server-Configs lassen sich nicht anlegen.
+- Ein übernommener Arbeitsbereichs- oder Plugin-Server ist ein Schnappschuss: Änderungen an der
+  `.mcp.json`, ein Plugin-Update oder ein neuer Generationsordner eines synchronisierten Plugins (`~gN`)
+  erreichen ihn nicht; die Startprüfung meldet dann das verschobene Skript. Neu kopieren: Server
+  ausschalten und speichern, dann den wieder angebotenen Server einschalten und speichern. Relative Pfade
+  einer Arbeitsbereichs-Config bleiben relativ zum Startordner.
+- Ein übernommener Arbeitsbereichs-Server ist kein Projekt-Server des Repositorys mehr: Er startet in
+  jedem Arbeitsbereich, in dem das Profil startet, und das Panel zeigt vor dem Kopieren nur seinen Namen,
+  nicht seinen Befehl. Claudes Freigabe für Server aus der `.mcp.json` gilt der Datei im Repository,
+  nicht der Kopie im Profil. Übernimm darum nur Server aus Repositorys, denen du vertraust.
+- Ein Token in Argumenten oder URL eines neuen Servers erkennt Orca nur am Namen: Der Wert nach
+  `--token`, `--api-key` und ähnlichen Optionen und ein Query-Parameter wie `api_key` oder
+  `access_token` müssen `${VARIABLE}`-Verweise sein (Claude füllt sie auch dort). Ein Token mitten im
+  URL-Pfad oder unter einem anderen Namen wird gespeichert, wie es getippt ist.
 - Texte folgen Orcas UI-Sprache (Deutsch für `de`, sonst Englisch), im Sonnensystem über
   `window.orca.locale`. Englisch bleiben die Panel-Titel in der Activity-Bar (das Manifest kennt keine
   Übersetzung), das Suffix „ (copy)“ und die Preflight-Befunde im Lauf-Protokoll einer Automation und in

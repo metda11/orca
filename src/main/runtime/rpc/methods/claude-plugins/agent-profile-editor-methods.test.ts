@@ -53,6 +53,56 @@ describe('profile editor RPC methods', () => {
     expect(saveMethod.params.safeParse({ ...base, baseDigest: 'not-hex' }).success).toBe(false)
   })
 
+  it('takes a source per server name, but no config of a workspace or plugin server', () => {
+    const base = { mode: 'create', id: 'x', fields: { ...fields, mcpServerNames: ['repo', 'new'] } }
+    const sources = {
+      repo: { kind: 'workspace', cwd: '/w', name: 'repo' },
+      new: { kind: 'new', config: { type: 'stdio', command: 'x', args: [], env: {} } }
+    }
+    const withSources = (value: unknown) => ({
+      ...base,
+      fields: { ...base.fields, mcpServerSources: value }
+    })
+    expect(saveMethod.params.safeParse(withSources(sources)).success).toBe(true)
+    expect(
+      saveMethod.params.safeParse(
+        withSources({ repo: { ...sources.repo, config: { command: 'x' } } })
+      ).success
+    ).toBe(false)
+    expect(
+      saveMethod.params.safeParse(
+        withSources({ new: { kind: 'new', config: { command: 'x', env: { T: 's3cret' } } } })
+      ).success
+    ).toBe(false)
+  })
+
+  it('copies a new server into the profile and answers with its name only', async () => {
+    const { ctx, settings } = fakeContext([SECRET])
+    const saved = await saveMethod.handler(
+      saveMethod.params.parse({
+        mode: 'create',
+        id: 'fresh',
+        fields: {
+          name: 'Fresh',
+          enabledPlugins: null,
+          mcpServerNames: ['tool'],
+          mcpServerSources: {
+            tool: {
+              kind: 'new',
+              config: { type: 'stdio', command: 'tool-server', args: [], env: { T: '${T}' } }
+            }
+          }
+        }
+      }),
+      ctx
+    )
+    expect(saved).toMatchObject({ ok: true, profile: { mcpServerNames: ['tool'] } })
+    expect(JSON.stringify(saved)).not.toContain('tool-server')
+    expect(settings().agentProfiles.find((profile) => profile.id === 'fresh')?.mcpServers).toEqual({
+      tool: { command: 'tool-server', env: { T: '${T}' } }
+    })
+  })
+
   it('never returns an MCP config, neither in the catalog nor after a save, but stores it', async () => {
     const { ctx, settings } = fakeContext([SECRET])
     const catalog = await catalogMethod.handler(catalogMethod.params.parse({}), ctx)

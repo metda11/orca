@@ -26,10 +26,10 @@ export async function assembleClaudePluginInventory(args: {
         const sourceRead = plugin.sourceFolder
           ? await readClaudePluginFolder(plugin.sourceFolder, fs)
           : null
-        const folder =
-          sourceRead && sourceRead.problem !== 'missing-folder'
-            ? sourceRead
-            : await readClaudePluginFolder(plugin.installPath, fs)
+        const fromSource = sourceRead !== null && sourceRead.problem !== 'missing-folder'
+        const folder = fromSource
+          ? sourceRead
+          : await readClaudePluginFolder(plugin.installPath, fs)
         const manifest = folder.manifest
         const manifestName =
           typeof manifest?.name === 'string' && manifest.name ? manifest.name : null
@@ -42,6 +42,7 @@ export async function assembleClaudePluginInventory(args: {
           scope: plugin.scope,
           enabled: plugin.enabled,
           installPath: plugin.installPath,
+          ...(fromSource && plugin.sourceFolder ? { sourceFolder: plugin.sourceFolder } : {}),
           ...(version ? { version } : {}),
           ...(typeof manifest?.description === 'string'
             ? { description: manifest.description }

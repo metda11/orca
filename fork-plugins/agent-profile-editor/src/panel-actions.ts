@@ -21,6 +21,7 @@ import {
   isDraftDirty,
   loadedState,
   loadState,
+  mcpServerForm,
   pendingSwitch,
   saveState,
   storedDraft,
@@ -84,6 +85,7 @@ function adopt(stored: StoredDraft | null): void {
   set(storedDraft, stored)
   set(draftNotice, null)
   set(pendingSwitch, null)
+  set(mcpServerForm, null)
   set(saveState, { status: 'idle' })
 }
 

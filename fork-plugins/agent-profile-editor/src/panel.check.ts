@@ -2,6 +2,7 @@
 // Every request is stubbed, so nothing reaches a real runtime.
 import { defineCheck } from 'orca/testing'
 import type {
+  AgentProfileDraft,
   AgentProfileEditorEntry,
   ProfileLoadoutUsage,
   ProfileWeightReading
@@ -160,6 +161,44 @@ const staleDraft = (): StoredDraft => {
   }
 }
 
+// Strict scope with a workspace server, a plugin server and a new server picked, none saved yet.
+const strictDraft = (): StoredDraft => {
+  const initial: AgentProfileDraft = {
+    id: 'lean-dev',
+    name: 'Lean dev',
+    enabledPlugins: ['lean@m', 'docs@m'],
+    mcpServerNames: null,
+    pluginDirs: [],
+    profileMcpServerNames: []
+  }
+  const draft: AgentProfileDraft = {
+    ...initial,
+    mcpServerNames: ['repo', 'plugin_fat_db', 'tracker'],
+    mcpServerSources: {
+      repo: { kind: 'workspace', cwd: '/work/repo', name: 'repo' },
+      plugin_fat_db: { kind: 'plugin', cwd: '/work/repo', pluginId: 'fat@m', server: 'db' },
+      tracker: {
+        kind: 'new',
+        config: {
+          type: 'http',
+          url: 'https://mcp.example.com/mcp',
+          headers: { Authorization: 'Bearer ${TRACKER_TOKEN}' }
+        }
+      }
+    }
+  }
+  return {
+    draft,
+    initial,
+    mode: 'update',
+    baseId: 'lean-dev',
+    baseDigest: 'digest-lean-dev',
+    stash: null,
+    idTouched: true,
+    pluginListNoted: true
+  }
+}
+
 export default defineCheck({
   measured: stubs('lean-dev'),
   measuring: stubs('lean-dev', {
@@ -188,6 +227,7 @@ export default defineCheck({
   'default-edited': stubs('review-mine'),
   account: stubs('linked'),
   conflict: { ...stubs('lean-dev'), persisted: { plugin: { draft: staleDraft() } } },
+  'mcp-strict-picks': { ...stubs('lean-dev'), persisted: { plugin: { draft: strictDraft() } } },
   'no-runs': stubs('lean-dev', { usage: usage([]) }),
   'never-used-tip': stubs('lean-dev', {
     usage: usage([

@@ -1,4 +1,4 @@
-import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
@@ -308,6 +308,150 @@ describe('saveLocalAgentProfile', () => {
     ])
   })
 })
+
+describe('saveLocalAgentProfile with MCP sources', () => {
+  async function workspace(): Promise<string> {
+    const dir = await mkdtemp(join(tmpdir(), 'orca-editor-workspace-'))
+    dirs.push(dir)
+    await writeFile(
+      join(dir, '.mcp.json'),
+      JSON.stringify({ mcpServers: { repo: { command: 'repo-server', env: { TOKEN: 's3cret' } } } })
+    )
+    return dir
+  }
+
+  it('copies a workspace server into the profile and answers with its name only', async () => {
+    const { store, snapshot } = makeStore(seeded())
+    const cwd = await workspace()
+    const result = await saveLocalAgentProfile(
+      store,
+      {
+        ...update,
+        fields: {
+          ...fields,
+          mcpServerNames: ['web', 'repo'],
+          mcpServerSources: { repo: { kind: 'workspace', cwd, name: 'repo' } }
+        }
+      },
+      deps
+    )
+    expect(snapshot().agentProfiles![0].mcpServers).toEqual({
+      web: { url: 'https://w' },
+      repo: { command: 'repo-server', env: { TOKEN: 's3cret' } }
+    })
+    expect(result.ok).toBe(true)
+  })
+
+  it('stores a new server with its ${VAR} references', async () => {
+    const { store, snapshot } = makeStore(seeded())
+    await saveLocalAgentProfile(
+      store,
+      {
+        mode: 'create',
+        id: 'fresh',
+        fields: {
+          name: 'Fresh',
+          enabledPlugins: null,
+          mcpServerNames: ['tracker'],
+          mcpServerSources: {
+            tracker: {
+              kind: 'new',
+              config: {
+                type: 'http',
+                url: 'https://t.test/mcp',
+                headers: { Authorization: 'Bearer ${TRACKER_TOKEN}' }
+              }
+            }
+          }
+        }
+      },
+      deps
+    )
+    expect(snapshot().agentProfiles![3]).toEqual({
+      id: 'fresh',
+      name: 'Fresh',
+      mcpServers: {
+        tracker: {
+          type: 'http',
+          url: 'https://t.test/mcp',
+          headers: { Authorization: 'Bearer ${TRACKER_TOKEN}' }
+        }
+      }
+    })
+  })
+
+  it('refuses a new server with a value written out, and a pick that is gone, without a write', async () => {
+    const leaky = {
+      kind: 'new' as const,
+      config: { type: 'stdio' as const, command: 'x', args: [], env: { TOKEN: 'ghp_s3cret' } }
+    }
+    await refusedWith(
+      (s) =>
+        saveLocalAgentProfile(
+          s,
+          {
+            ...update,
+            fields: { ...fields, mcpServerNames: ['leak'], mcpServerSources: { leak: leaky } }
+          },
+          deps
+        ),
+      'invalid_mcp_server'
+    )
+    const cwd = await workspace()
+    await mkdir(join(cwd, 'sub'))
+    await refusedWith(
+      (s) =>
+        saveLocalAgentProfile(
+          s,
+          {
+            ...update,
+            fields: {
+              ...fields,
+              mcpServerNames: ['repo'],
+              mcpServerSources: { repo: { kind: 'workspace', cwd: join(cwd, 'sub'), name: 'repo' } }
+            }
+          },
+          deps
+        ),
+      'unknown_mcp_server'
+    )
+  })
+
+  it('reads no source while the MCP scope stays at Claude’s default', async () => {
+    const { store } = makeStore(seeded())
+    let asked = 0
+    await saveLocalAgentProfile(
+      store,
+      {
+        ...update,
+        fields: {
+          ...fields,
+          mcpServerNames: null,
+          mcpServerSources: { repo: { kind: 'workspace', cwd: '/w', name: 'repo' } }
+        }
+      },
+      {
+        ...deps,
+        resolveMcpSources: async (sources) => {
+          asked += Object.keys(sources).length
+          return {}
+        }
+      }
+    )
+    expect(asked).toBe(0)
+  })
+})
+
+async function refusedWith(
+  run: (store: AgentProfileSettingsStore) => ReturnType<typeof saveLocalAgentProfile>,
+  reason: string
+): Promise<void> {
+  const { store, snapshot, writes } = makeStore(seeded())
+  const before = snapshot()
+  expect(await run(store)).toEqual({ ok: false, reason })
+  expect(snapshot()).toEqual(before)
+  expect(writes()).toBe(0)
+}
 
 describe('loadAgentProfileEditorCatalog', () => {
   it('hands out digests that save, and one that conflicts once someone else changed the profile', async () => {

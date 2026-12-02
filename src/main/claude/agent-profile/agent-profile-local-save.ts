@@ -1,12 +1,20 @@
 import type { ClaudeAgentProfile } from '../../../shared/agent-profile/agent-profile-types'
 import { DEFAULT_AGENT_PROFILES } from '../../../shared/agent-profile/default-agent-profiles'
-import { applyEditorFieldsToProfile } from '../../../shared/agent-profile/editor/agent-profile-draft'
+import {
+  applyEditorFieldsToProfile,
+  normalizeEditorFields
+} from '../../../shared/agent-profile/editor/agent-profile-draft'
 import type {
   AgentProfileEditorFields,
   AgentProfileSaveRefusal,
   AgentProfileSaveRequest
 } from '../../../shared/agent-profile/editor/agent-profile-editor-types'
+import {
+  parseMcpServerSource,
+  type McpServerSource
+} from '../../../shared/agent-profile/editor/agent-profile-mcp-sources'
 import { agentProfileDigest, type AgentProfileSettingsStore } from './agent-profile-catalog-service'
+import { resolveMcpServerSources } from './agent-profile-mcp-copy'
 import {
   parseCentralAgentProfile,
   readCentralAgentProfileFolder,
@@ -16,6 +24,7 @@ import {
 export type LocalSaveDeps = {
   readCentral?: (dir: string) => Promise<Pick<CentralAgentProfileRead, 'profiles'>>
   templates?: readonly ClaudeAgentProfile[]
+  resolveMcpSources?: typeof resolveMcpServerSources
 }
 
 export type LocalSaveResult =
@@ -31,14 +40,14 @@ const isStringList = (value: unknown): value is string[] =>
 function checkFields(
   id: string,
   fields: AgentProfileEditorFields
-): 'account_profile' | 'invalid_profile' | null {
+): 'account_profile' | 'invalid_profile' | 'invalid_mcp_server' | null {
   if (typeof fields !== 'object' || fields === null) {
     return 'invalid_profile'
   }
   if (Object.hasOwn(fields, 'accountId')) {
     return 'account_profile'
   }
-  const { mcpServerNames, enabledPlugins, ...visible } = fields
+  const { mcpServerNames, enabledPlugins, mcpServerSources, ...visible } = fields
   const candidate = { id, ...visible, ...(enabledPlugins === null ? {} : { enabledPlugins }) }
   if (
     parseCentralAgentProfile(candidate) === null ||
@@ -46,7 +55,27 @@ function checkFields(
   ) {
     return 'invalid_profile'
   }
-  return null
+  if (mcpServerSources === undefined) {
+    return null
+  }
+  if (typeof mcpServerSources !== 'object' || mcpServerSources === null) {
+    return 'invalid_profile'
+  }
+  // Main checks a new server's config itself: a token typed as text never gets stored.
+  return Object.values(mcpServerSources).every((source) => parseMcpServerSource(source) !== null)
+    ? null
+    : 'invalid_mcp_server'
+}
+
+function sourcesOf(fields: AgentProfileEditorFields): Record<string, McpServerSource> {
+  const sources: Record<string, McpServerSource> = {}
+  for (const [name, raw] of Object.entries(normalizeEditorFields(fields).mcpServerSources ?? {})) {
+    const source = parseMcpServerSource(raw)
+    if (source) {
+      sources[name] = source
+    }
+  }
+  return sources
 }
 
 /**
@@ -67,7 +96,12 @@ export async function saveLocalAgentProfile(
   }
   const readCentral = deps.readCentral ?? readCentralAgentProfileFolder
   const centralDir = store.getSettings().agentProfileCentralDir?.trim()
-  const central = centralDir ? await readCentral(centralDir) : { profiles: [] }
+  // Read before the settings: a source the base profile already covers is read for nothing, but no
+  // await may come between reading `agentProfiles` and writing it back.
+  const [central, resolved] = await Promise.all([
+    centralDir ? readCentral(centralDir) : { profiles: [] },
+    (deps.resolveMcpSources ?? resolveMcpServerSources)(sourcesOf(fields))
+  ])
 
   // No await below: settings are read and replaced in the same tick.
   const settings = store.getSettings()
@@ -115,7 +149,7 @@ export async function saveLocalAgentProfile(
     }
   }
 
-  const applied = applyEditorFieldsToProfile(base, id, fields)
+  const applied = applyEditorFieldsToProfile(base, id, fields, resolved)
   if (!applied.ok) {
     return refuse(applied.reason)
   }
