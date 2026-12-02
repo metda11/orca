@@ -33,10 +33,12 @@ with every switch, and a plugin your recent runs never called gets a tip.
   the profile (or the profile it was copied from) and usage tracking. Slash commands and hooks leave no
   trace, so it is a hint, not proof.
 - Panel texts follow Orca's UI language: German for `de` (`de-DE`, `de-AT`, `de-CH`), English otherwise
-  (`src/messages-en.ts`/`-de.ts`, `src/universe-messages-en.ts`/`-de.ts`). The panel titles in the right
-  activity bar come from the manifest and stay English. Preflight findings are worded here from their
-  code and values (`finding` in the universe catalogs); a finding from an older Orca without those values
-  keeps main's English text.
+  (`src/messages-en.ts`/`-de.ts`, `src/universe-messages-en.ts`/`-de.ts`,
+  `src/solar-messages-en.ts`/`-de.ts`). The editor and the universe read it from `env.locale`; the solar
+  system, an HTML panel, from `window.orca.locale` (`src/solar-catalogs.ts`), for its own texts and the
+  ones it shares with the map. The panel titles in the right activity bar come from the manifest and stay
+  English. Preflight findings are worded here from their code and values (`finding` in the universe
+  catalogs); a finding from an older Orca without those values keeps main's English text.
 
 ## Profile universe
 
@@ -101,7 +103,7 @@ organization, a dashed one still measuring or not measured.
   variables; every text goes in as text, never as markup.
 - Geometry: `layoutSolarSystem` in `src/shared/agent-profile/universe/profile-solar-layout.ts` (pure,
   tested). The page is `src/solar-panel.html` (copied to `dist/` by the build), the script
-  `src/solar-panel.ts`, its own texts `src/solar-messages.ts`.
+  `src/solar-panel.ts`, its own texts `src/solar-messages-en.ts`/`-de.ts`.
 
 ## Limits (as a plugin)
 
@@ -125,7 +127,6 @@ organization, a dashed one still measuring or not measured.
   `${VARIABLE}` references (Claude fills them there too), and the URL holds no user or password. A token
   in the URL path or under another name is stored as typed.
 - Workspace servers can only be picked in a workspace on this machine (not SSH, WSL or a paired runtime).
-- A default profile whose template changed cannot be reset here (the panel only copies it).
 - The panel needs an open workspace and the desktop app. For SSH, WSL or paired-runtime workspaces only
   the account's plugins are weighed.
 - It is not offered as a bundled Orca plugin (Orca bundles only its own publisher's), so it is loaded

@@ -1,10 +1,9 @@
-// Texts only the solar-system panel shows. Everything it shares with the area map (start, badges,
-// card labels) comes from universe-messages.ts, so both panels say the same thing the same way.
-// English only, like the other panels.
+// English texts only the solar-system panel shows. Everything it shares with the area map (start,
+// badges, card labels) comes from the universe catalogs, so both panels say the same thing the same
+// way. solar-catalogs.ts picks this catalog or solar-messages-de.ts by `window.orca.locale`.
+import { plural } from './locale'
 
-const plural = (count: number, one: string, many: string): string => (count === 1 ? one : many)
-
-export const S = {
+export const SOLAR_EN = {
   title: 'Profile solar system',
   svgLabel: 'Profile solar system: roles as sectors, profiles as planets, plugins as satellites',
   sun: {
@@ -30,4 +29,6 @@ export const S = {
     role: 'Role'
   },
   noFrame: 'This panel needs the Orca desktop app.'
-} as const
+}
+
+export type SolarMessages = typeof SOLAR_EN

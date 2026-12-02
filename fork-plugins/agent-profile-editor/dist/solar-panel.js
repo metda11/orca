@@ -1,35 +1,5 @@
 // Built from src/solar-panel.ts by build.mjs. Do not edit.
 
-// fork-plugins/agent-profile-editor/src/solar-messages.ts
-var plural = (count, one, many) => count === 1 ? one : many;
-var S = {
-  title: "Profile solar system",
-  svgLabel: "Profile solar system: roles as sectors, profiles as planets, plugins as satellites",
-  sun: {
-    profiles: (n) => `${n} ${plural(n, "profile", "profiles")}`,
-    hint: "Pick a planet"
-  },
-  planetLabel: (name, role, weight) => `${name}, ${role}, ${weight}`,
-  satellites: {
-    more: (n) => `+${n} more`
-  },
-  legend: {
-    title: "How to read it",
-    area: "Planet and satellite area is context weight.",
-    roles: "Each role is a coloured sector around the sun.",
-    shared: "Ringed satellite: a plugin shared by two or more profiles.",
-    synced: "Grey satellite: synced by your organization into every profile.",
-    mcp: "Amber satellite: MCP servers, a flat estimate.",
-    pending: "Dashed satellite: still measuring or not measured."
-  },
-  list: "Profiles",
-  card: {
-    close: "Close",
-    role: "Role"
-  },
-  noFrame: "This panel needs the Orca desktop app."
-};
-
 // fork-plugins/agent-profile-editor/src/solar-dom.ts
 var SVG_NS = "http://www.w3.org/2000/svg";
 var ROLE_COLOURS = 5;
@@ -310,7 +280,7 @@ function agentProfilePreflightText(finding, texts) {
 function catalogLocale(tag) {
   return typeof tag === "string" && /^de(?:[-_]|$)/i.test(tag) ? "de" : "en";
 }
-var plural2 = (count, one, many) => count === 1 ? one : many;
+var plural = (count, one, many) => count === 1 ? one : many;
 function localizedCatalog(catalogs, readLocale) {
   return new Proxy(catalogs.en, {
     get: (_target, key) => Reflect.get(catalogs[catalogLocale(readLocale())], key)
@@ -371,10 +341,10 @@ var MESSAGES_DE = {
     measured: "Gemessen (Plugins)",
     estimated: "Gesch\xE4tzt (MCP, etwa 3.000 je Server)",
     atLeast: "mindestens",
-    measuring: (n) => `${n} ${plural2(n, "Plugin wird", "Plugins werden")} gemessen`,
-    failed: (n) => `${n} ${plural2(n, "Messung ist", "Messungen sind")} fehlgeschlagen und nicht mitgez\xE4hlt`,
-    unknown: (n) => `${n} ${plural2(n, "Plugin ist", "Plugins sind")} nicht installiert und nicht mitgez\xE4hlt`,
-    dirs: (n) => `${n} ${plural2(n, "Plugin-Ordner l\xE4sst", "Plugin-Ordner lassen")} sich nicht messen und ${plural2(n, "ist", "sind")} nicht mitgez\xE4hlt`,
+    measuring: (n) => `${n} ${plural(n, "Plugin wird", "Plugins werden")} gemessen`,
+    failed: (n) => `${n} ${plural(n, "Messung ist", "Messungen sind")} fehlgeschlagen und nicht mitgez\xE4hlt`,
+    unknown: (n) => `${n} ${plural(n, "Plugin ist", "Plugins sind")} nicht installiert und nicht mitgez\xE4hlt`,
+    dirs: (n) => `${n} ${plural(n, "Plugin-Ordner l\xE4sst", "Plugin-Ordner lassen")} sich nicht messen und ${plural(n, "ist", "sind")} nicht mitgez\xE4hlt`,
     unavailableTitle: "Gewichte nicht verf\xFCgbar",
     unavailable: {
       runtime_unavailable: "Orca war nicht erreichbar, daher werden keine Gewichte angezeigt.",
@@ -554,10 +524,10 @@ var MESSAGES_EN = {
     measured: "Measured (plugins)",
     estimated: "Estimated (MCP, about 3,000 per server)",
     atLeast: "at least",
-    measuring: (n) => `${n} ${plural2(n, "plugin is", "plugins are")} being measured`,
-    failed: (n) => `${n} ${plural2(n, "measurement", "measurements")} failed and not counted`,
-    unknown: (n) => `${n} ${plural2(n, "plugin is", "plugins are")} not installed and not counted`,
-    dirs: (n) => `${n} plugin ${plural2(n, "folder", "folders")} cannot be measured and not counted`,
+    measuring: (n) => `${n} ${plural(n, "plugin is", "plugins are")} being measured`,
+    failed: (n) => `${n} ${plural(n, "measurement", "measurements")} failed and not counted`,
+    unknown: (n) => `${n} ${plural(n, "plugin is", "plugins are")} not installed and not counted`,
+    dirs: (n) => `${n} plugin ${plural(n, "folder", "folders")} cannot be measured and not counted`,
     unavailableTitle: "Weights unavailable",
     unavailable: {
       runtime_unavailable: "Orca could not be reached, so no weights are shown.",
@@ -683,6 +653,64 @@ var MESSAGES_EN = {
   usageUnavailable: "Usage tips are not available: usage tracking is off or has no runs yet."
 };
 
+// fork-plugins/agent-profile-editor/src/solar-messages-de.ts
+var SOLAR_DE = {
+  title: "Profil-Sonnensystem",
+  svgLabel: "Profil-Sonnensystem: Rollen als Sektoren, Profile als Planeten, Plugins als Monde",
+  sun: {
+    profiles: (n) => `${n} ${plural(n, "Profil", "Profile")}`,
+    hint: "Planet ausw\xE4hlen"
+  },
+  planetLabel: (name, role, weight) => `${name}, ${role}, ${weight}`,
+  satellites: {
+    more: (n) => `+${n} weitere`
+  },
+  legend: {
+    title: "So liest du die Grafik",
+    area: "Die Fl\xE4che von Planet und Mond ist das Kontextgewicht.",
+    roles: "Jede Rolle ist ein farbiger Sektor um die Sonne.",
+    shared: "Mond mit Ring: ein Plugin, das zwei oder mehr Profile teilen.",
+    synced: "Grauer Mond: von deiner Organisation in jedes Profil synchronisiert.",
+    mcp: "Bernsteinfarbener Mond: MCP-Server, ein Pauschalwert.",
+    pending: "Gestrichelter Mond: wird noch gemessen oder ist nicht gemessen."
+  },
+  list: "Profile",
+  card: {
+    close: "Schlie\xDFen",
+    role: "Rolle"
+  },
+  noFrame: "Dieses Panel braucht die Orca-Desktop-App."
+};
+
+// fork-plugins/agent-profile-editor/src/solar-messages-en.ts
+var SOLAR_EN = {
+  title: "Profile solar system",
+  svgLabel: "Profile solar system: roles as sectors, profiles as planets, plugins as satellites",
+  sun: {
+    profiles: (n) => `${n} ${plural(n, "profile", "profiles")}`,
+    hint: "Pick a planet"
+  },
+  planetLabel: (name, role, weight) => `${name}, ${role}, ${weight}`,
+  satellites: {
+    more: (n) => `+${n} more`
+  },
+  legend: {
+    title: "How to read it",
+    area: "Planet and satellite area is context weight.",
+    roles: "Each role is a coloured sector around the sun.",
+    shared: "Ringed satellite: a plugin shared by two or more profiles.",
+    synced: "Grey satellite: synced by your organization into every profile.",
+    mcp: "Amber satellite: MCP servers, a flat estimate.",
+    pending: "Dashed satellite: still measuring or not measured."
+  },
+  list: "Profiles",
+  card: {
+    close: "Close",
+    role: "Role"
+  },
+  noFrame: "This panel needs the Orca desktop app."
+};
+
 // fork-plugins/agent-profile-editor/src/universe-messages-de.ts
 var UNIVERSE_DE = {
   title: "Profil-Universum",
@@ -698,7 +726,7 @@ var UNIVERSE_DE = {
   tokens: (formatted) => `${formatted} Token`,
   atLeast: "mindestens",
   more: {
-    profiles: (n) => `+${n} ${plural2(n, "weiteres Profil", "weitere Profile")} in der Tabelle`,
+    profiles: (n) => `+${n} ${plural(n, "weiteres Profil", "weitere Profile")} in der Tabelle`,
     plugins: (n) => `+${n}`
   },
   unknownWeight: "Gewicht unbekannt",
@@ -748,10 +776,10 @@ var UNIVERSE_DE = {
     permissions: "Berechtigungen",
     toolsAllowed: (n) => `${n} erlaubt`,
     toolsDenied: (n) => `${n} gesperrt`,
-    unmeasured: (n) => `${n} ${plural2(n, "Plugin ist", "Plugins sind")} nicht gemessen und nicht mitgez\xE4hlt`,
-    unknown: (n) => `${n} ${plural2(n, "Plugin ist", "Plugins sind")} nicht installiert und nicht mitgez\xE4hlt`,
-    dirs: (n) => `${n} ${plural2(n, "Plugin-Ordner l\xE4sst", "Plugin-Ordner lassen")} sich nicht messen und ${plural2(n, "ist", "sind")} nicht mitgez\xE4hlt`,
-    sharedWith: (n) => `auch in ${n} ${plural2(n, "anderen Profil", "anderen Profilen")}`
+    unmeasured: (n) => `${n} ${plural(n, "Plugin ist", "Plugins sind")} nicht gemessen und nicht mitgez\xE4hlt`,
+    unknown: (n) => `${n} ${plural(n, "Plugin ist", "Plugins sind")} nicht installiert und nicht mitgez\xE4hlt`,
+    dirs: (n) => `${n} ${plural(n, "Plugin-Ordner l\xE4sst", "Plugin-Ordner lassen")} sich nicht messen und ${plural(n, "ist", "sind")} nicht mitgez\xE4hlt`,
+    sharedWith: (n) => `auch in ${n} ${plural(n, "anderen Profil", "anderen Profilen")}`
   },
   editor: {
     open: "Im Editor \xF6ffnen",
@@ -832,7 +860,7 @@ var UNIVERSE_EN = {
   tokens: (formatted) => `${formatted} tokens`,
   atLeast: "at least",
   more: {
-    profiles: (n) => `+${n} more ${plural2(n, "profile", "profiles")} in the table`,
+    profiles: (n) => `+${n} more ${plural(n, "profile", "profiles")} in the table`,
     plugins: (n) => `+${n}`
   },
   unknownWeight: "weight unknown",
@@ -874,7 +902,7 @@ var UNIVERSE_EN = {
     implicitPlugins: "Loads whatever your account has enabled. Open the editor to see the list.",
     switchesOff: "Switches off",
     nothingOff: "Nothing",
-    mcpEstimated: (count, formatted) => `${count} MCP ${plural2(count, "server", "servers")}, about ${formatted} tokens (estimated)`,
+    mcpEstimated: (count, formatted) => `${count} MCP ${plural(count, "server", "servers")}, about ${formatted} tokens (estimated)`,
     weight: "Weight",
     measured: "Measured (plugins)",
     estimated: "Estimated (MCP)",
@@ -882,10 +910,10 @@ var UNIVERSE_EN = {
     permissions: "Permissions",
     toolsAllowed: (n) => `${n} allowed`,
     toolsDenied: (n) => `${n} denied`,
-    unmeasured: (n) => `${n} ${plural2(n, "plugin is", "plugins are")} not measured and not counted`,
-    unknown: (n) => `${n} ${plural2(n, "plugin is", "plugins are")} not installed and not counted`,
-    dirs: (n) => `${n} plugin ${plural2(n, "folder", "folders")} cannot be measured and not counted`,
-    sharedWith: (n) => `also in ${n} other ${plural2(n, "profile", "profiles")}`
+    unmeasured: (n) => `${n} ${plural(n, "plugin is", "plugins are")} not measured and not counted`,
+    unknown: (n) => `${n} ${plural(n, "plugin is", "plugins are")} not installed and not counted`,
+    dirs: (n) => `${n} plugin ${plural(n, "folder", "folders")} cannot be measured and not counted`,
+    sharedWith: (n) => `also in ${n} other ${plural(n, "profile", "profiles")}`
   },
   editor: {
     open: "Open in editor",
@@ -953,7 +981,9 @@ var UNIVERSE_EN = {
 
 // fork-plugins/agent-profile-editor/src/solar-catalogs.ts
 var frameLocale = () => globalThis.orca?.locale ?? globalThis.navigator?.language;
+var frameCatalogLocale = () => catalogLocale(frameLocale());
 var formatTokens = (tokens, locale2) => new Intl.NumberFormat(locale2).format(Math.round(tokens));
+var S = localizedCatalog({ en: SOLAR_EN, de: SOLAR_DE }, frameLocale);
 var M = localizedCatalog({ en: MESSAGES_EN, de: MESSAGES_DE }, frameLocale);
 var U = localizedCatalog(
   { en: UNIVERSE_EN, de: UNIVERSE_DE },
@@ -1460,6 +1490,8 @@ function card(view, profile, role) {
 var POLL_MS = 3e3;
 var root = document.getElementById("root") ?? document.body;
 function drawPanel() {
+  document.documentElement.lang = frameCatalogLocale();
+  document.title = S.title;
   const { load } = state;
   if (!host) {
     root.replaceChildren(el("p", { class: "note warning" }, S.noFrame));

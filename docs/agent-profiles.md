@@ -97,6 +97,8 @@ CLI keine Zahl her, daher **geschätzt** pauschal 3.000 Tokens je Server, immer 
 
 - Die Anzeige wartet nie auf die Messung: Noch nicht gemessene Plugins stehen als „wird gemessen“
   (`…`), die Oberfläche fragt alle 3 s nach, solange etwas aussteht.
+- Zahlen stehen im Format von Orcas UI-Sprache (Deutsch `24.637`, Englisch `24,637`), im Picker
+  genauso wie in Editor, Karte und Sonnensystem.
 - Gilt für das Konto des Rechners. Bei SSH-, WSL- oder Paired-Workspaces werden nur die Plugins des
   Kontos gewogen; die Oberfläche sagt das dazu.
 
@@ -299,9 +301,10 @@ Daraus speist sich auch der Nie-benutzt-Tipp im Editor.
   `--token`, `--api-key` und ähnlichen Optionen und ein Query-Parameter wie `api_key` oder
   `access_token` müssen `${VARIABLE}`-Verweise sein (Claude füllt sie auch dort). Ein Token mitten im
   URL-Pfad oder unter einem anderen Namen wird gespeichert, wie es getippt ist.
-- Texte folgen Orcas UI-Sprache (Deutsch für `de`, sonst Englisch). Englisch bleiben die Panel-Titel
-  in der Activity-Bar, die Preflight-Befunde, das Suffix „ (copy)“ und die eigenen Texte des
-  Sonnensystems.
+- Texte folgen Orcas UI-Sprache (Deutsch für `de`, sonst Englisch), im Sonnensystem über
+  `window.orca.locale`. Englisch bleiben die Panel-Titel in der Activity-Bar (das Manifest kennt keine
+  Übersetzung), das Suffix „ (copy)“ und die Preflight-Befunde im Lauf-Protokoll einer Automation und in
+  der Fehlermeldung beim Start.
 - Der Start aus der Karte läuft über einen anderen Weg als der Picker; die Vereinheitlichung ist
   offen.
 

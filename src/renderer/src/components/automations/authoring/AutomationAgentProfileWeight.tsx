@@ -1,4 +1,4 @@
-import { useTranslate } from '@/i18n/use-translate'
+import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
 import type { ClaudeAgentProfile } from '../../../../../shared/agent-profile/agent-profile-types'
 import type { ProfileContextWeight } from '../../../../../shared/agent-profile/profile-context-weight'
 import { formatWeightTokens } from './automation-profile-weight'
@@ -13,6 +13,7 @@ export function AgentProfileWeightLines({
   unavailable: boolean
 }): React.JSX.Element {
   const t = useTranslate()
+  const intlLocale = useIntlLocale()
   if (unavailable) {
     return (
       <p className="mt-1 text-xs text-muted-foreground">
@@ -28,26 +29,34 @@ export function AgentProfileWeightLines({
     )
   }
   const measuring = weight.pending.length > 0
+  const measuredTokens = formatWeightTokens(weight.measured.tokens, intlLocale)
   return (
     <div className="mt-1 space-y-0.5 text-xs text-muted-foreground">
       <p>
         {measuring
           ? t(
               'automations.agentProfile.weightMeasuredPending',
-              'Measured: at least {{tokens}} tokens (plugins), {{plugins}} still measuring',
-              { tokens: formatWeightTokens(weight.measured.tokens), plugins: weight.pending.length }
+              'Measured: at least {{tokens}} tokens (plugins), {{count}} still measuring',
+              {
+                tokens: measuredTokens,
+                count: weight.pending.length,
+                defaultValue_one:
+                  'Measured: at least {{tokens}} tokens (plugins), {{count}} still measuring'
+              }
             )
           : t('automations.agentProfile.weightMeasured', 'Measured: {{tokens}} tokens (plugins)', {
-              tokens: formatWeightTokens(weight.measured.tokens)
+              tokens: measuredTokens
             })}
       </p>
       <p>
         {t(
           'automations.agentProfile.weightEstimated',
-          'Estimated: about {{tokens}} tokens ({{servers}} MCP servers, flat guess per server)',
+          'Estimated: about {{tokens}} tokens ({{count}} MCP servers, flat guess per server)',
           {
-            tokens: formatWeightTokens(weight.estimated.tokens),
-            servers: weight.estimated.mcpServers.length
+            tokens: formatWeightTokens(weight.estimated.tokens, intlLocale),
+            count: weight.estimated.mcpServers.length,
+            defaultValue_one:
+              'Estimated: about {{tokens}} tokens ({{count}} MCP server, flat guess per server)'
           }
         )}
       </p>

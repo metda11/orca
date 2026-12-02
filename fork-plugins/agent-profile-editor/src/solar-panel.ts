@@ -3,7 +3,6 @@
 // panel, because a components panel cannot draw free SVG. The geometry is a pure function in
 // src/shared/agent-profile/universe/profile-solar-layout.ts; whether Start is open is the map's
 // own decideProfileStart. Nothing here imports `orca` at runtime: the frame offers `window.orca`.
-import { S } from './solar-messages'
 import { button, el } from './solar-dom'
 import { drawSystem } from './solar-draw'
 import { card, legend, profileList, weightsNote } from './solar-parts'
@@ -16,12 +15,15 @@ import {
   resetForWorkspaceChange,
   state
 } from './solar-store'
-import { U } from './solar-catalogs'
+import { frameCatalogLocale, S, U } from './solar-catalogs'
 
 const POLL_MS = 3000
 const root = document.getElementById('root') ?? document.body
 
 function drawPanel(): void {
+  // The page ships as English; screen readers pronounce the texts by `lang`.
+  document.documentElement.lang = frameCatalogLocale()
+  document.title = S.title
   const { load } = state
   if (!host) {
     root.replaceChildren(el('p', { class: 'note warning' }, S.noFrame))
