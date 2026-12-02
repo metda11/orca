@@ -197,7 +197,7 @@ flowchart LR
   (eine Kopie verliert die Bindung).
 - Bearbeitbar sind Name, Rolle, Beschreibung, Rechte-Hinweis, Plugin-Liste und MCP-Scope. Modell,
   Rechte, Tools und System-Prompt bleiben, wie sie sind.
-- **Schalterliste**: Neben jedem Plugin- und MCP-Schalter steht das Gewicht, das er hinzufügt. Die
+- **Schalterliste**: Unter jedem Plugin- und MCP-Schalter steht das Gewicht, das er hinzufügt. Die
   **Gesamtleiste** oben wandert bei jedem Schalter sofort mit (ohne Anfrage an Orca).
 - **Tipp**: „In den letzten N Läufen nie benutzt“ erscheint je Plugin, wenn mindestens 3 Läufe des
   Profils (oder des Profils, von dem es kopiert ist) vorliegen. Slash-Commands und Hooks hinterlassen
