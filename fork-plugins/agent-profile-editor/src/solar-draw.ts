@@ -7,10 +7,9 @@ import {
 } from '../../../src/shared/agent-profile/universe/profile-solar-layout'
 import type { UniverseProfile } from '../../../src/shared/agent-profile/universe/profile-universe'
 import type { UniverseView } from '../../../src/shared/agent-profile/universe/universe-view'
-import { S } from './solar-messages'
 import { roleClass, shorten, svg } from './solar-dom'
 import { locale, profiles, render, select, state, weightText } from './solar-store'
-import { formatTokens, U } from './solar-catalogs'
+import { formatTokens, S, U } from './solar-catalogs'
 
 const LABEL_CHARS = 14
 
