@@ -111,8 +111,9 @@ organization, a dashed one still measuring or not measured.
 
 - MCP: a copied workspace or plugin server is a snapshot. A later change to the `.mcp.json`, a plugin update
   or a new generation folder of a synced plugin (`~gN`) does not reach it; the start check then reports the
-  script that moved (`mcp_script_missing`). Switch the server off and on again and save to take a fresh
-  copy. Relative paths in a workspace config stay relative to the folder the agent starts in.
+  script that moved (`mcp_script_missing`). For a fresh copy, switch the server off and save, then switch
+  the offered server on again and save. Relative paths in a workspace config stay relative to the folder
+  the agent starts in.
 - A new server's arguments and URL are stored as typed: only environment and header values are held to
   `${VARIABLE}` references (and the URL to no user or password), so a token belongs there.
 - Workspace servers can only be picked in a workspace on this machine (not SSH, WSL or a paired runtime).

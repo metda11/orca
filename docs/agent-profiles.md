@@ -287,9 +287,9 @@ Daraus speist sich auch der Nie-benutzt-Tipp im Editor.
   nicht in einer laufenden Orca-App.
 - Ein übernommener Arbeitsbereichs- oder Plugin-Server ist ein Schnappschuss: Änderungen an der
   `.mcp.json`, ein Plugin-Update oder ein neuer Generationsordner eines synchronisierten Plugins (`~gN`)
-  erreichen ihn nicht; die Startprüfung meldet dann das verschobene Skript. Neu kopieren: Server aus- und
-  wieder einschalten und speichern. Relative Pfade einer Arbeitsbereichs-Config bleiben relativ zum
-  Startordner.
+  erreichen ihn nicht; die Startprüfung meldet dann das verschobene Skript. Neu kopieren: Server
+  ausschalten und speichern, dann den wieder angebotenen Server einschalten und speichern. Relative Pfade
+  einer Arbeitsbereichs-Config bleiben relativ zum Startordner.
 - Argumente und URL eines neuen Servers werden gespeichert, wie sie getippt sind; nur Werte für Umgebung
   und Header sind auf `${VARIABLE}`-Verweise begrenzt. Ein Token gehört dorthin.
 - Texte folgen Orcas UI-Sprache (Deutsch für `de`, sonst Englisch). Englisch bleiben die Panel-Titel
