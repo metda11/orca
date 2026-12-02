@@ -65,5 +65,11 @@ Remotes: `origin` = metda11/orca, `upstream` = stablyai/orca (einmalig:
 - Eigene Änderungen in neuen Dateien/Verzeichnissen halten (z. B. `src/shared/agent-profile/`), Änderungen
   an Upstream-Dateien klein halten. Konflikt im Merge lösen und committen, beide Seiten erhalten.
 - Offene Feature-Branches danach mit `git merge main` nachziehen.
+- `src/renderer/src/i18n/en-runtime-required.json` (Upstream-Datei, generiert) = Upstream-Stand plus die Pluralschlüssel
+  des Forks (`agentProfile.*`, `automations.agentProfile.*`, `stats.profileLoadout.*`). Nach dem Merge und bei neuen
+  Fork-Schlüsseln `pnpm run sync:localization-runtime-catalog`, dann den Diff ansehen: nur Fork-Schlüssel und vom Merge
+  geänderte Einträge, sonst nicht committen. Überzählige Einträge meldet `verify:localization-runtime-catalog` nur als
+  Hinweis („no longer required“); steht dort eine Zahl, Herkunft klären (#121: 527 kamen mit #52 aus dem Fork, Upstream
+  hatte keine). Hat Upstream selbst Überhang, ihn stehen lassen und Fork-Schlüssel von Hand ergänzen.
 - Vor jedem Sync ein Backup-Branch `backup/pre-sync-<datum>` nach `origin` pushen (macht `/sync-upstream`).
 - Alternativ GitHub „Sync fork“ → „Update branch“, danach lokal `git pull`. **Nie „Discard commits“ wählen**: das wirft unsere Commits weg.
