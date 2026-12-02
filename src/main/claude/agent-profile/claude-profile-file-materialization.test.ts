@@ -37,7 +37,13 @@ describe('materializeClaudeProfileFiles', () => {
     const files = claudeProfileLaunchFiles(root, 'p1')
     const launch = buildClaudeProfileLaunch(
       { id: 'p1', name: 'Review', enabledPlugins: ['a@m'], mcpServers: { docs: { url: 'u' } } },
-      { installedPluginIds: ['a@m', 'b@m'], files }
+      {
+        installedPlugins: [
+          { id: 'a@m', scope: 'user' },
+          { id: 'b@m', scope: 'user' }
+        ],
+        files
+      }
     )
     await materializeClaudeProfileFiles(launch, files)
     expect(launch.argv).toContain(files.settingsPath)

@@ -77,6 +77,6 @@ export function resolveClaudeProfileStartupArgs(args: {
       : findClaudeAgentProfile(args.profiles, args.request.id)
   const files = claudeProfileLaunchFiles(args.request.rootDir, profile.id)
   // The argv does not depend on installed plugins; only the settings file content does.
-  const { argv } = buildClaudeProfileLaunch(profile, { installedPluginIds: [], files })
+  const { argv } = buildClaudeProfileLaunch(profile, { installedPlugins: [], files })
   return argv.map((arg) => (PLAIN_ARG.test(arg) ? arg : quoteStartupArg(arg, args.shell))).join(' ')
 }
