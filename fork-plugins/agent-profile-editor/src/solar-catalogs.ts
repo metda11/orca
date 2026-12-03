@@ -5,6 +5,10 @@
 import type { OrcaFrameApi } from 'orca/frame'
 import type { AgentProfilePreflightFinding } from '../../../src/shared/agent-profile/agent-profile-preflight'
 import { agentProfilePreflightText } from '../../../src/shared/agent-profile/agent-profile-preflight-text'
+import {
+  profileStartFailureText,
+  type ProfileStartFailure
+} from '../../../src/shared/agent-profile/universe/profile-start-failure-text'
 import { catalogLocale, localizedCatalog, type CatalogLocale } from './locale'
 import { MESSAGES_DE } from './messages-de'
 import { MESSAGES_EN, type Messages } from './messages-en'
@@ -32,3 +36,7 @@ export const U: UniverseMessages = localizedCatalog(
 /** One preflight finding in the frame's language; main's English text when it sends no values for it. */
 export const findingText = (finding: AgentProfilePreflightFinding): string =>
   agentProfilePreflightText(finding, U.finding)
+
+/** Why a start did not happen, in the frame's language; main's English only for an unknown code. */
+export const startFailureText = (answer: ProfileStartFailure): string =>
+  profileStartFailureText(answer, U.start)

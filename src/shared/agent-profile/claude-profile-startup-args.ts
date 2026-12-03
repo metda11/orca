@@ -1,7 +1,8 @@
 import type { TuiAgent } from '../agent-launch/catalog/tui-agent'
 import {
   resolveAgentStartupPlanInputs,
-  type AgentStartupPlanInputs
+  type AgentStartupPlanInputs,
+  type AgentStartupSettings
 } from '../agent-launch/startup/agent-startup-plan-inputs'
 import {
   quoteStartupArg,
@@ -10,7 +11,7 @@ import {
 } from '../agent-launch/startup/tui-agent-startup-shell'
 import type { ClaudeAgentProfile } from './agent-profile-types'
 import { claudeProfileLaunchFiles } from './claude-profile-files'
-import { buildClaudeProfileLaunch } from './claude-profile-launch-args'
+import { buildClaudeProfileLaunch, statedPermissionMode } from './claude-profile-launch-args'
 import {
   formatAgentProfilePreflight,
   type AgentProfilePreflightFinding
@@ -61,6 +62,28 @@ export function findClaudeAgentProfile(
   return profile
 }
 
+/** The profile a start names: the one main resolved, else the entry in `profiles`; undefined when neither. */
+function startProfile(
+  request: AgentProfileLaunchRequest,
+  profiles: readonly ClaudeAgentProfile[] | undefined
+): ClaudeAgentProfile | undefined {
+  return request.profile?.id === request.id
+    ? request.profile
+    : profiles?.find((entry) => entry.id === request.id)
+}
+
+/**
+ * The settings with Orca's own permission for `agent` set to `own` (Settings: "agent's own config"),
+ * so the plan adds no permission flag or env of its own; everything else stays as configured.
+ */
+function withoutOrcaPermission<T extends AgentStartupSettings>(agent: TuiAgent, settings: T): T {
+  return {
+    ...settings,
+    agentPermissionDefault: settings.agentPermissionDefault ?? 'own',
+    agentPermissionOverrides: { ...settings.agentPermissionOverrides, [agent]: 'own' }
+  }
+}
+
 /** Quoted profile argv for a startup plan; the files it names are written by main before the PTY spawns. */
 export function resolveClaudeProfileStartupArgs(args: {
   agent: TuiAgent
@@ -77,9 +100,8 @@ export function resolveClaudeProfileStartupArgs(args: {
     throw new AgentProfileLaunchError('agent_profile_host_unsupported')
   }
   const profile =
-    args.request.profile?.id === args.request.id
-      ? args.request.profile
-      : findClaudeAgentProfile(args.profiles, args.request.id)
+    startProfile(args.request, args.profiles) ??
+    findClaudeAgentProfile(args.profiles, args.request.id)
   const files = claudeProfileLaunchFiles(args.request.rootDir, profile.id)
   // The argv does not depend on installed plugins; only the settings file content does.
   const { argv } = buildClaudeProfileLaunch(profile, { installedPlugins: [], files })
@@ -110,7 +132,8 @@ export function withAgentProfileStartupArgs(
     shell: resolveStartupShell(inputs.platform, inputs.shell),
     isRemote: inputs.isRemote
   })
-  // Why first: later flags win, so an explicit model or permission pick still overrides the profile.
+  // Why first: later flags win, so an explicit model pick or the user's own args still override the
+  // profile. Orca's own permission is not among them when the profile states a mode (see the drop-in).
   const agentArgs = [profileArgs, inputs.agentArgs?.trim() ?? ''].filter(Boolean).join(' ')
   return { ...inputs, agentArgs: agentArgs || (inputs.agentArgs ?? null) }
 }
@@ -119,6 +142,12 @@ export function withAgentProfileStartupArgs(
  * Drop-in for `resolveAgentStartupPlanInputs` at the hosts that start a profile: the same plan, then
  * `withAgentProfileStartupArgs`. Why a drop-in: the host's call keeps its shape (a name and the
  * profile fields change), so a sync merges no re-indented upstream block.
+ *
+ * A profile that states a permission mode replaces Orca's own permission (#84): the plan is made as
+ * with Settings' "own" choice, the way Orca yields to user args that carry a permission flag
+ * (`EXTRA_CARRIERS`). Before, `--permission-mode plan` met Orca's `--dangerously-skip-permissions`,
+ * or its Ask flag `--permission-mode default` behind it. The user's own args are not touched, and a
+ * per-launch permission pick already yields to the profile's flag when the command is built.
  */
 export function resolveAgentStartupPlanInputsWithProfile(
   args: Parameters<typeof resolveAgentStartupPlanInputs>[0] & {
@@ -130,8 +159,17 @@ export function resolveAgentStartupPlanInputsWithProfile(
   const { agentProfile, agentProfiles, ...plan } = args
   const settingsProfiles = (plan.settings as { agentProfiles?: readonly ClaudeAgentProfile[] })
     .agentProfiles
-  return withAgentProfileStartupArgs(resolveAgentStartupPlanInputs(plan), {
-    request: agentProfile,
-    profiles: agentProfiles ?? settingsProfiles
-  })
+  const profiles = agentProfiles ?? settingsProfiles
+  // An unknown profile plans as before; `withAgentProfileStartupArgs` refuses it in its usual order.
+  const profile = agentProfile && startProfile(agentProfile, profiles)
+  const replacesOrcaPermission =
+    profile !== undefined && statedPermissionMode(profile) !== undefined
+  return withAgentProfileStartupArgs(
+    resolveAgentStartupPlanInputs(
+      replacesOrcaPermission
+        ? { ...plan, settings: withoutOrcaPermission(plan.agent, plan.settings) }
+        : plan
+    ),
+    { request: agentProfile, profiles }
+  )
 }

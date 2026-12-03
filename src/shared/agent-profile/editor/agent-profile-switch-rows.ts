@@ -1,5 +1,6 @@
 import {
   ESTIMATED_TOKENS_PER_MCP_SERVER,
+  profileLoadsPlugin,
   weighProfileContext,
   type ProfileContextWeight
 } from '../profile-context-weight'
@@ -7,6 +8,7 @@ import { togglePluginInDraft, weighableProfile } from './agent-profile-draft'
 import type { AgentProfileDraft, ProfileWeightReading } from './agent-profile-editor-types'
 import {
   mcpServerCandidates,
+  unapprovedWorkspaceMcpServers,
   type McpServerCandidate,
   type McpServerSourceKind
 } from './agent-profile-mcp-sources'
@@ -17,8 +19,13 @@ export type PluginSwitchRow = {
   id: string
   name: string
   on: boolean
-  /** Organization-synced: loads whatever the profile says, so the switch cannot move. */
+  /**
+   * Organization-synced: a profile leaves it to Claude's own settings, so the switch cannot move;
+   * `on` is false while those settings switch it off (it then adds nothing).
+   */
   locked: boolean
+  /** Locked and switched off in Claude's own settings, but on because this profile names it. */
+  onByProfile: boolean
   notInstalled: boolean
   status: PluginMeasurementStatus
   /** Tokens the plugin adds when on; null while it is not measured, which is not the same as 0. */
@@ -35,6 +42,11 @@ export type McpSwitchRow = {
   on: boolean
   /** Only while the MCP scope is strict; a workspace, plugin or new server is copied into the profile on save. */
   switchable: boolean
+  /**
+   * A workspace server the user has not approved in Claude for that folder: offered for no copy (an
+   * earlier pick can only be switched off) and refused by main on save.
+   */
+  unapproved?: true
   estimatedDelta: number
 }
 
@@ -71,11 +83,25 @@ function withStrict(draft: AgentProfileDraft, strict: boolean): AgentProfileDraf
 
 function pluginRows(draft: AgentProfileDraft, reading: ProfileWeightReading): PluginSwitchRow[] {
   const { plugins } = reading.inventory
+  const chosen = draft.enabledPlugins ? new Set(draft.enabledPlugins) : null
   const rows = plugins.map((plugin): PluginSwitchRow => {
     const status = pluginMeasurementStatus(plugin.id, reading)
     const locked = plugin.scope === 'synced'
-    const chosen = draft.enabledPlugins
-    const on = locked || (chosen ? chosen.includes(plugin.id) : plugin.enabled)
+    const on = profileLoadsPlugin(chosen, plugin)
+    const onByProfile = locked && on && !plugin.enabled
+    const row = {
+      id: plugin.id,
+      name: plugin.name,
+      on,
+      locked,
+      onByProfile,
+      notInstalled: false,
+      status
+    }
+    // Switched off in Claude's own settings: the profile leaves it there, so it adds nothing.
+    if (locked && !on) {
+      return { ...row, measuredDelta: 0, estimatedDelta: 0 }
+    }
     const withPlugin = weigh(
       togglePluginInDraft(draft, reading.inventory, plugin.id, true),
       reading
@@ -88,12 +114,7 @@ function pluginRows(draft: AgentProfileDraft, reading: ProfileWeightReading): Pl
     const deltaOf = (pick: (weight: ProfileContextWeight) => number): number =>
       without ? pick(withPlugin) - pick(without) : 0
     return {
-      id: plugin.id,
-      name: plugin.name,
-      on,
-      locked,
-      notInstalled: false,
-      status,
+      ...row,
       measuredDelta:
         status !== 'measured'
           ? null
@@ -115,6 +136,7 @@ function pluginRows(draft: AgentProfileDraft, reading: ProfileWeightReading): Pl
         name: id,
         on: true,
         locked: false,
+        onByProfile: false,
         notInstalled: true,
         status: 'none',
         measuredDelta: 0,
@@ -178,15 +200,35 @@ function mcpRows(
     estimatedDelta: strict && chosen.has(name) ? ESTIMATED_TOKENS_PER_MCP_SERVER : 0
   }))
   if (strict) {
+    // Only the folder the weights were read for: a pick from another folder is main's to check.
+    const unapproved = new Set(workspaceCwd ? unapprovedWorkspaceMcpServers(reading.inventory) : [])
+    const isUnapproved = (source: McpServerCandidate['source']): boolean =>
+      source.kind === 'workspace' && source.cwd === workspaceCwd && unapproved.has(source.name)
+    const listed = new Set(rows.map((row) => row.name))
     for (const { name, source } of strictMcpServerCandidates(draft, reading, workspaceCwd)) {
       const on = chosen.has(name)
+      const blocked = isUnapproved(source)
+      listed.add(name)
       rows.push({
         name,
         source: source.kind,
         on,
-        switchable: true,
+        switchable: !blocked || on,
+        ...(blocked ? { unapproved: true as const } : {}),
         estimatedDelta: on ? ESTIMATED_TOKENS_PER_MCP_SERVER : 0
       })
+    }
+    for (const name of unapproved) {
+      if (!listed.has(name)) {
+        rows.push({
+          name,
+          source: 'workspace',
+          on: false,
+          switchable: false,
+          unapproved: true,
+          estimatedDelta: 0
+        })
+      }
     }
     return rows
   }

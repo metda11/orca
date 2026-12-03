@@ -35,7 +35,10 @@ export const UNIVERSE_DE: UniverseMessages = {
     title: 'So liest du die Karte',
     area: 'Fläche ist Kontextgewicht: erst Rollen, dann Profile, dann Plugins.',
     shared: { term: 'Geteiltes Plugin', text: 'von zwei oder mehr Profilen geladen.' },
-    synced: { term: 'Synchronisiert', text: 'deine Organisation erzwingt es in jedem Profil.' },
+    synced: {
+      term: 'Synchronisiert',
+      text: 'von deiner Organisation; lädt, solange Claudes eigene Einstellungen es anlassen oder das Profil es nennt.'
+    },
     mcp: { term: 'MCP-Server', text: 'ein Pauschalwert, keine Messung.' },
     pending: 'Wird gemessen: als schmale Kachel, bis die Zahl da ist.'
   },
@@ -93,6 +96,13 @@ export const UNIVERSE_DE: UniverseMessages = {
     failedTitle: 'Nicht gestartet',
     findings: 'Die Vorabprüfung hat gefunden:',
     preflightFailed: 'Das Profil hat die Prüfung auf diesem Computer nicht bestanden.',
+    agentUnsupported: 'Profile gelten nur für Claude.',
+    idInvalid: 'Die Profil-ID ist ungültig.',
+    // The detail is Orca's own error text, which has no translation.
+    launchFailed: (detail: string) => `Der Start ist fehlgeschlagen: ${detail}`,
+    workspaceChanged:
+      'Inzwischen ist ein anderer Arbeitsbereich im Fokus. Die Karte wird für ihn neu gezeichnet; danach erneut starten.',
+    inProgress: 'Dieses Profil wird bereits gestartet.',
     refused: {
       no_workspace: 'Öffne einen Arbeitsbereich, um ein Profil darin zu starten.',
       unknown: 'Das Profil gibt es nicht mehr.',

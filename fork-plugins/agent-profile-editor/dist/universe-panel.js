@@ -322,6 +322,8 @@ var MESSAGES_DE = {
     backToDefault: "Zur\xFCck zum Claude-Standard",
     firstSwitchNote: "Ein geschaltetes Plugin macht aus dem Claude-Standard eine feste Liste: Sp\xE4ter installierte Plugins bleiben f\xFCr dieses Profil aus.",
     organization: "Organisation \u2013 l\xE4dt immer",
+    organizationOff: "Organisation \u2013 in Claudes Einstellungen aus",
+    organizationByProfile: "Organisation \u2013 in Claudes Einstellungen aus, in diesem Profil an",
     notInstalled: "Nicht installiert",
     empty: "Keine Plugins installiert.",
     switchLabel: (name) => `Plugin ${name}`
@@ -344,8 +346,9 @@ var MESSAGES_DE = {
     fromWorkspace: "aus dem Arbeitsbereich",
     newServer: "neu, noch nicht gespeichert",
     notLoaded: "nicht geladen",
+    unapproved: "in Claude f\xFCr diesen Ordner nicht freigegeben",
     readOnlyNote: "Server aus Plugins und dem Arbeitsbereich folgen den Plugin-Schaltern. Schalte \u201ENur Profil-Server laden\u201C ein, um sie einzeln zu w\xE4hlen.",
-    copyNote: "Beim Speichern kopiert Orca die Konfiguration eines Arbeitsbereichs- oder Plugin-Servers ins Profil. Sp\xE4tere \xC4nderungen an der .mcp.json oder ein Plugin-Update erreichen die Kopie nicht; die Startpr\xFCfung meldet ein verschobenes Skript. Ein kopierter Server aus dem Arbeitsbereich startet danach in jedem Arbeitsbereich, in dem dieses Profil startet, und Claudes Freigabe f\xFCr die .mcp.json-Server des Repositorys gilt nicht f\xFCr die Kopie: Kopiere nur aus einem Repository, dem du vertraust.",
+    copyNote: "Beim Speichern kopiert Orca die Konfiguration eines Arbeitsbereichs- oder Plugin-Servers ins Profil. Sp\xE4tere \xC4nderungen an der .mcp.json oder ein Plugin-Update erreichen die Kopie nicht; die Startpr\xFCfung meldet ein verschobenes Skript. Ein kopierter Server aus dem Arbeitsbereich startet danach in jedem Arbeitsbereich, in dem dieses Profil startet. Darum lassen sich nur Server kopieren, die du in Claude f\xFCr diesen Ordner freigegeben hast: in Claudes R\xFCckfrage oder per enabledMcpjsonServers in deinen eigenen Einstellungen. Die .claude/settings.json des Repositorys z\xE4hlt nicht. Eine Freigabe in deinen eigenen oder verwalteten Einstellungen gilt f\xFCr jedes Repository: Kopiere nur aus einem Repository, dem du vertraust.",
     switchLabel: (name) => `MCP-Server ${name}`,
     add: {
       open: "Server hinzuf\xFCgen",
@@ -403,6 +406,7 @@ var MESSAGES_DE = {
       not_found: "Das Profil gibt es nicht mehr.",
       conflict: "Das Profil wurde ge\xE4ndert, nachdem du mit dem Bearbeiten begonnen hast.",
       unknown_mcp_server: "Ein MCP-Server lie\xDF sich dort, wo er gew\xE4hlt wurde, nicht lesen: im Profil, in der .mcp.json des Arbeitsbereichs oder im Plugin.",
+      unapproved_mcp_server: "Ein MCP-Server aus dem Arbeitsbereich ist in Claude f\xFCr seinen Ordner nicht freigegeben oder dort abgelehnt. Gib ihn in Claude frei und speichere erneut.",
       invalid_mcp_server: "Ein neuer MCP-Server ist ung\xFCltig: Werte f\xFCr Umgebung und Header m\xFCssen ${VARIABLE}-Verweise sein.",
       unavailable: "Dieses Orca kann keine Profile speichern."
     },
@@ -505,6 +509,8 @@ var MESSAGES_EN = {
     backToDefault: "Back to Claude default",
     firstSwitchNote: "Switching one plugin turns the Claude default into a fixed list: plugins you install later stay off for this profile.",
     organization: "Organization \u2013 always loads",
+    organizationOff: "Organization \u2013 off in Claude\u2019s settings",
+    organizationByProfile: "Organization \u2013 off in Claude\u2019s settings, on in this profile",
     notInstalled: "Not installed",
     empty: "No plugins are installed.",
     switchLabel: (name) => `Plugin ${name}`
@@ -527,8 +533,9 @@ var MESSAGES_EN = {
     fromWorkspace: "from the workspace",
     newServer: "new, not saved yet",
     notLoaded: "not loaded",
+    unapproved: "not approved in Claude for this folder",
     readOnlyNote: "Servers of plugins and the workspace follow the plugin switches. Turn on \u201CLoad only profile servers\u201D to pick them one by one.",
-    copyNote: "Saving copies the config of a workspace or plugin server into the profile. Later changes to the .mcp.json or a plugin update do not reach the copy; the start check reports a script that moved. A copied workspace server then starts in every workspace this profile starts in, and Claude\u2019s approval of the repository\u2019s .mcp.json servers does not cover the copy: copy only from a repository you trust.",
+    copyNote: "Saving copies the config of a workspace or plugin server into the profile. Later changes to the .mcp.json or a plugin update do not reach the copy; the start check reports a script that moved. A copied workspace server then starts in every workspace this profile starts in, so only servers you approved in Claude for this folder can be copied: in Claude\u2019s prompt, or in enabledMcpjsonServers of your own settings. The repository\u2019s own .claude/settings.json does not count. An approval in your own or managed settings covers every repository: copy only from a repository you trust.",
     switchLabel: (name) => `MCP server ${name}`,
     add: {
       open: "Add server",
@@ -586,6 +593,7 @@ var MESSAGES_EN = {
       not_found: "The profile does not exist any more.",
       conflict: "The profile was changed after you started editing.",
       unknown_mcp_server: "An MCP server could not be read where it was picked: the profile, the workspace .mcp.json or the plugin.",
+      unapproved_mcp_server: "A workspace MCP server is not approved in Claude for its folder, or rejected there. Approve it in Claude, then save again.",
       invalid_mcp_server: "A new MCP server is not valid: environment and header values must be ${VARIABLE} references.",
       unavailable: "This Orca cannot store profiles."
     },
@@ -670,6 +678,38 @@ function agentProfilePreflightText(finding, texts) {
   return texts[finding.code](finding.subject, server ?? "", (flags ?? []).join(", "));
 }
 
+// src/shared/agent-profile/universe/profile-start-failure-text.ts
+function profileStartFailureText(answer, texts) {
+  switch (answer.code) {
+    case "no_workspace":
+    case "unknown":
+    case "stale":
+    case "host_unsupported":
+    case "account_unsupported":
+      return texts.refused[answer.code];
+    case "agent_unsupported":
+      return texts.agentUnsupported;
+    case "id_invalid":
+      return texts.idInvalid;
+    case "preflight_failed":
+      return texts.preflightFailed;
+    case "launch_failed":
+      return answer.message ? texts.launchFailed(answer.message) : texts.runtime.failed;
+    case "workspace_changed":
+      return texts.workspaceChanged;
+    case "start_in_progress":
+      return texts.inProgress;
+    case "runtime_failed":
+      return texts.runtime[answer.error.kind];
+    default:
+      return unknownCodeText(answer, texts);
+  }
+}
+function unknownCodeText(answer, texts) {
+  const message = typeof answer === "object" && answer !== null && "message" in answer ? answer.message : void 0;
+  return typeof message === "string" && message ? message : texts.runtime.failed;
+}
+
 // fork-plugins/agent-profile-editor/src/universe-messages-de.ts
 var UNIVERSE_DE = {
   title: "Profil-Universum",
@@ -701,7 +741,10 @@ var UNIVERSE_DE = {
     title: "So liest du die Karte",
     area: "Fl\xE4che ist Kontextgewicht: erst Rollen, dann Profile, dann Plugins.",
     shared: { term: "Geteiltes Plugin", text: "von zwei oder mehr Profilen geladen." },
-    synced: { term: "Synchronisiert", text: "deine Organisation erzwingt es in jedem Profil." },
+    synced: {
+      term: "Synchronisiert",
+      text: "von deiner Organisation; l\xE4dt, solange Claudes eigene Einstellungen es anlassen oder das Profil es nennt."
+    },
     mcp: { term: "MCP-Server", text: "ein Pauschalwert, keine Messung." },
     pending: "Wird gemessen: als schmale Kachel, bis die Zahl da ist."
   },
@@ -753,6 +796,12 @@ var UNIVERSE_DE = {
     failedTitle: "Nicht gestartet",
     findings: "Die Vorabpr\xFCfung hat gefunden:",
     preflightFailed: "Das Profil hat die Pr\xFCfung auf diesem Computer nicht bestanden.",
+    agentUnsupported: "Profile gelten nur f\xFCr Claude.",
+    idInvalid: "Die Profil-ID ist ung\xFCltig.",
+    // The detail is Orca's own error text, which has no translation.
+    launchFailed: (detail) => `Der Start ist fehlgeschlagen: ${detail}`,
+    workspaceChanged: "Inzwischen ist ein anderer Arbeitsbereich im Fokus. Die Karte wird f\xFCr ihn neu gezeichnet; danach erneut starten.",
+    inProgress: "Dieses Profil wird bereits gestartet.",
     refused: {
       no_workspace: "\xD6ffne einen Arbeitsbereich, um ein Profil darin zu starten.",
       unknown: "Das Profil gibt es nicht mehr.",
@@ -835,7 +884,10 @@ var UNIVERSE_EN = {
     title: "How to read the map",
     area: "Area is context weight: roles, then profiles, then plugins.",
     shared: { term: "Shared plugin", text: "loaded by two or more profiles." },
-    synced: { term: "Synced", text: "your organization forces it into every profile." },
+    synced: {
+      term: "Synced",
+      text: "from your organization; loads while Claude\u2019s own settings keep it on or the profile names it."
+    },
     mcp: { term: "MCP servers", text: "a flat estimate, not a measurement." },
     pending: "Measuring: shown as a thin tile until the number arrives."
   },
@@ -886,6 +938,12 @@ var UNIVERSE_EN = {
     failedTitle: "Not started",
     findings: "Preflight found:",
     preflightFailed: "The profile failed its check on this computer.",
+    // Why a start did not happen, by code (profile-start-failure-text.ts); main's English stays in its logs.
+    agentUnsupported: "Profiles only apply to Claude.",
+    idInvalid: "The profile id is invalid.",
+    launchFailed: (detail) => `The start failed: ${detail}`,
+    workspaceChanged: "Another workspace is focused now. The map is redrawn for it; start again.",
+    inProgress: "This profile is already starting.",
     refused: {
       no_workspace: "Open a workspace to start a profile in it.",
       unknown: "The profile no longer exists.",
@@ -954,6 +1012,9 @@ function centralWarningText(warning) {
 }
 function findingText(finding) {
   return agentProfilePreflightText(finding, U.finding);
+}
+function startFailureText(answer) {
+  return profileStartFailureText(answer, U.start);
 }
 
 // src/shared/agent-profile/editor/editor-failure.ts
@@ -1186,6 +1247,15 @@ async function openInEditor(profileId) {
 // fork-plugins/agent-profile-editor/src/jsx-runtime.ts
 import { Fragment, jsx, jsxs } from "orca/jsx-runtime";
 
+// fork-plugins/agent-profile-editor/src/panel-weight.tsx
+function WeightLine(props) {
+  const weight = props.strong ? "semibold" : "regular";
+  return /* @__PURE__ */ jsxs(Box, { direction: "row", justify: "between", align: "start", gap: "sm", children: [
+    /* @__PURE__ */ jsx(Box, { grow: true, shrink: true, children: /* @__PURE__ */ jsx(Text, { weight, muted: !props.strong, children: props.label }) }),
+    /* @__PURE__ */ jsx(Box, { shrink: false, children: /* @__PURE__ */ jsx(Text, { weight, children: props.value }) })
+  ] });
+}
+
 // fork-plugins/agent-profile-editor/src/universe-card.tsx
 function PluginLine(props) {
   const { plugin: plugin2 } = props;
@@ -1262,7 +1332,7 @@ function StartResult(props) {
     return null;
   }
   const { answer } = start;
-  const text = answer.code === "runtime_failed" ? U.start.runtime[answer.error.kind] : answer.code === "preflight_failed" && answer.findings?.length ? U.start.preflightFailed : answer.message || U.start.runtime.failed;
+  const text = startFailureText(answer);
   const findings = "findings" in answer ? answer.findings ?? [] : [];
   return /* @__PURE__ */ jsx(Callout, { tone: "danger", title: U.start.failedTitle, children: /* @__PURE__ */ jsxs(Stack, { gap: "xs", children: [
     /* @__PURE__ */ jsx(Text, { size: "sm", children: text }),
@@ -1325,26 +1395,30 @@ function UniverseCard(props) {
     ] }),
     profile.origin === "central" ? /* @__PURE__ */ jsx(CentralWarnings, { warnings: view.warnings }) : null,
     /* @__PURE__ */ jsx(Separator, {}),
-    /* @__PURE__ */ jsx(
-      KeyValue,
-      {
-        label: U.card.weight,
-        items: profile.tokens === null ? [{ label: U.card.weight, value: U.unknownWeight }] : [
-          {
-            label: U.card.weight,
-            value: `${prefix}${formatTokens(profile.tokens.total, locale)}`
-          },
-          {
-            label: U.card.measured,
-            value: `${prefix}${formatTokens(profile.tokens.measured, locale)}`
-          },
-          {
-            label: U.card.estimated,
-            value: formatTokens(profile.tokens.estimated, locale)
-          }
-        ]
-      }
-    ),
+    profile.tokens === null ? /* @__PURE__ */ jsx(WeightLine, { label: U.card.weight, value: U.unknownWeight }) : /* @__PURE__ */ jsxs(Stack, { gap: "xs", children: [
+      /* @__PURE__ */ jsx(
+        WeightLine,
+        {
+          label: U.card.weight,
+          value: `${prefix}${formatTokens(profile.tokens.total, locale)}`,
+          strong: true
+        }
+      ),
+      /* @__PURE__ */ jsx(
+        WeightLine,
+        {
+          label: U.card.measured,
+          value: `${prefix}${formatTokens(profile.tokens.measured, locale)}`
+        }
+      ),
+      /* @__PURE__ */ jsx(
+        WeightLine,
+        {
+          label: U.card.estimated,
+          value: formatTokens(profile.tokens.estimated, locale)
+        }
+      )
+    ] }),
     /* @__PURE__ */ jsxs(Stack, { gap: "xs", children: [
       /* @__PURE__ */ jsx(Heading, { level: 3, children: U.card.brings }),
       profile.implicitPlugins && profile.plugins.length === 0 ? /* @__PURE__ */ jsx(Text, { size: "sm", muted: true, children: U.card.implicitPlugins }) : profile.plugins.length === 0 ? /* @__PURE__ */ jsx(Text, { size: "sm", muted: true, children: U.card.noPlugins }) : profile.plugins.map((plugin2) => /* @__PURE__ */ jsxs(Stack, { gap: "none", children: [

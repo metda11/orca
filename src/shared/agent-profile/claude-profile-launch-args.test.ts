@@ -85,6 +85,15 @@ describe('buildClaudeProfileLaunch', () => {
     ).toEqual(buildClaudeProfileLaunch(base, options))
   })
 
+  it("passes a stated default mode on, since the profile then replaces Orca's permission (#84)", () => {
+    expect(
+      buildClaudeProfileLaunch(
+        { id: 'p6', name: 'Ask', permissionMode: 'default' },
+        { installedPlugins: [], files }
+      ).argv
+    ).toEqual(['--permission-mode', 'default'])
+  })
+
   it('emits nothing for an empty profile', () => {
     expect(
       buildClaudeProfileLaunch({ id: 'p2', name: 'Plain' }, { installedPlugins: [], files })

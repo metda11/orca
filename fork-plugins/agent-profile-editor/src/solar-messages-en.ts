@@ -19,7 +19,8 @@ export const SOLAR_EN = {
     area: 'Planet and satellite area is context weight.',
     roles: 'Each role is a coloured sector around the sun.',
     shared: 'Ringed satellite: a plugin shared by two or more profiles.',
-    synced: 'Grey satellite: synced by your organization into every profile.',
+    synced:
+      'Grey satellite: synced by your organization; loads while Claude’s own settings keep it on or the profile names it.',
     mcp: 'Amber satellite: MCP servers, a flat estimate.',
     pending: 'Dashed satellite: still measuring or not measured.'
   },
