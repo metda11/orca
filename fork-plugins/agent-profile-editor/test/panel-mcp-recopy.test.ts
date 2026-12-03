@@ -27,23 +27,35 @@ const SAVED: SaveAnswer = {
 }
 
 async function mountStale(
-  options: { locale?: string; saves?: AgentProfileSaveRequest[]; unavailable?: boolean } = {}
+  options: {
+    locale?: string
+    saves?: AgentProfileSaveRequest[]
+    unavailable?: boolean
+    /** Every snapshot after the first fails (a catalog call that timed out). */
+    laterSnapshotsFail?: boolean
+  } = {}
 ): Promise<TestPanel> {
   const scenario = scenarios['mcp-stale-copy']
   const snapshot = scenario.requests['editor.snapshot']()
+  let snapshots = 0
   view = await mount(panel, {
     locale: options.locale ?? 'en-US',
     host: mockHost({
       ...scenario,
       requests: {
         ...scenario.requests,
-        'editor.snapshot': () =>
-          options.unavailable
+        'editor.snapshot': () => {
+          snapshots += 1
+          if (options.laterSnapshotsFail && snapshots > 1) {
+            return { ok: false, error: { kind: 'timeout' } }
+          }
+          return options.unavailable
             ? {
                 ...snapshot,
                 snapshot: { ...snapshot.snapshot, mcpCopies: { status: 'unavailable' } }
               }
-            : snapshot,
+            : snapshot
+        },
         'editor.save': (request: AgentProfileSaveRequest) => {
           options.saves?.push(request)
           return SAVED
@@ -113,6 +125,31 @@ describe('an MCP copy that no longer matches its source', () => {
     expect(JSON.stringify(saves[0])).not.toContain('"config"')
   })
 
+  it('names the source it was compared with, as matching goes by name only', async () => {
+    const panelView = await mountStale()
+    expect(rowText(panelView, 'repo')).toContain(
+      'Compared by name with the .mcp.json of repo; copying again takes that config'
+    )
+    expect(rowText(panelView, 'plugin_fat_db')).toContain('Compared by name with plugin fat@m')
+    const [first] = panelView.findAll({ type: 'Button', text: 'Copy again' })
+    await panelView.press(first)
+    expect(rowText(panelView, 'plugin_fat_db')).toContain('Compared by name with plugin fat@m')
+    expect(rowText(panelView, 'notes')).not.toContain('Compared by name')
+  })
+
+  it('is no longer marked once saved, even when the snapshot after the save fails', async () => {
+    const panelView = await mountStale({ laterSnapshotsFail: true })
+    const [first] = panelView.findAll({ type: 'Button', text: 'Copy again' })
+    await panelView.press(first)
+    await panelView.press({ type: 'Button', text: 'Save' })
+    await panelView.settled()
+    expect(rowText(panelView, 'plugin_fat_db')).not.toContain('Copy out of date')
+    expect(rowText(panelView, 'plugin_fat_db')).not.toContain('Copied again on save')
+    // The copy that was not taken over is still out of date.
+    expect(rowText(panelView, 'repo')).toContain('Copy out of date')
+    expect(panelView.findAll({ type: 'Button', text: 'Copy again' })).toHaveLength(1)
+  })
+
   it('can be taken back before saving, leaving nothing to save', async () => {
     const panelView = await mountStale()
     const [first] = panelView.findAll({ type: 'Button', text: 'Copy again' })
@@ -125,6 +162,7 @@ describe('an MCP copy that no longer matches its source', () => {
   it('reads German in a German UI', async () => {
     const panelView = await mountStale({ locale: 'de-DE' })
     expect(rowText(panelView, 'repo')).toContain('Kopie veraltet')
+    expect(rowText(panelView, 'repo')).toContain('Per Name verglichen mit der .mcp.json von repo')
     const [first] = panelView.findAll({ type: 'Button', text: 'Neu kopieren' })
     await panelView.press(first)
     expect(rowText(panelView, 'plugin_fat_db')).toContain('Wird beim Speichern neu kopiert')

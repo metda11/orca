@@ -41,9 +41,11 @@ with every switch, and a plugin your recent runs never called gets a tip.
 - Out-of-date copies: main compares each of the profile's own servers with the server the editor offers
   under the same name in the focused workspace (a plugin's `plugin_<plugin>_<server>`, an approved
   workspace server) and marks a copy whose config differs now **Copy out of date** (runtime method
-  `claudePlugins.profileEditorMcpCopies`; the panel gets names and sources only). **Copy again** has the
-  save take the current config from that source (`fields.mcpServerRecopy`), with the same checks as a
-  new pick, approval included; **Keep old copy** takes it back.
+  `claudePlugins.profileEditorMcpCopies`; the panel gets names and sources only). The row names what it
+  was compared with ("Compared by name with the .mcp.json of <workspace>" or "… with plugin <plugin>").
+  **Copy again** has the save take the current config from that source (`fields.mcpServerRecopy`), with
+  the same checks as a new pick, approval included; **Keep old copy** takes it back. After the save the
+  copied servers lose their mark at once, even when the reload after it fails.
 - Weights: measured (plugins, `claude plugin details`) and estimated (MCP, a flat 3,000 tokens per
   server) are shown apart. A switch recomputes the bar in the panel, without a request.
 - The tip ("No skill, agent or MCP call detected in the last N runs") needs at least 3 recent runs of
@@ -141,10 +143,15 @@ organization, a dashed one still measuring or not measured.
   or a new generation folder of a synced plugin (`~gN`) does not reach it by itself (the start check reports
   a script that moved, `mcp_script_missing`); the editor marks it and copies it again on request. A copy is
   matched to its source by name only (the profile does not record where it came from), and only against
-  the focused workspace and the installed plugins: a server copied from another workspace, from an
-  uninstalled plugin or from one the workspace no longer approves is not marked, and a hand-written server
-  that shares a name with a workspace server is compared with it. Relative paths in a workspace config stay
-  relative to the folder the agent starts in.
+  the focused workspace and the installed plugins. So every own server is compared with the approved
+  server of the same name in the focused workspace, wherever it came from: a copy from another repository
+  (common names such as `github` or `postgres`) or a hand-written server counts as out of date there once
+  the configs differ, and **Copy again** replaces it with this workspace's config. The row names the
+  workspace it was compared with; do **not** copy again when the copy came from another repository. Not
+  marked is a server that neither an approved server of the focused workspace nor an installed plugin
+  offers under its name (a copy from an uninstalled plugin, a server no longer approved, another
+  workspace without a server of that name). The mark does not say what changed (command or only the
+  environment). Relative paths in a workspace config stay relative to the folder the agent starts in.
 - A copied workspace server is no longer the repository's project server: it starts in every workspace
   the profile starts in, and before the copy the panel shows only its name, not its command, which is why
   only servers you approved in Claude for the folder can be copied. Withdrawing the approval later does

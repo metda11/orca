@@ -27,6 +27,7 @@ import {
   storedDraft,
   takenIds,
   usageState,
+  withoutStaleMcpCopies,
   type PendingSwitch,
   type StoredDraft
 } from './panel-state'
@@ -310,6 +311,15 @@ export async function saveDraft(): Promise<void> {
   }
   // The save answer itself re-seeds the draft (update mode, new digest), so a failed or superseded snapshot cannot leave it stale.
   adopt(seedEdit(answer.result))
+  // Likewise the copies main just took over again are current now (#120).
+  set(
+    loadState,
+    withoutStaleMcpCopies(
+      read(loadState),
+      answer.result.profile.id,
+      request.fields.mcpServerRecopy ?? []
+    )
+  )
   firstSnapshot = false
   set(saveState, { status: 'saved' })
   await refreshSnapshot()

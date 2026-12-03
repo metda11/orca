@@ -116,6 +116,34 @@ export function staleMcpCopiesOf(
   return state.mcpCopies.stale[baseId] ?? {}
 }
 
+/**
+ * The state with `names` of profile `profileId` no longer out of date: a save just copied them again,
+ * so they stay unmarked even when the snapshot after the save fails.
+ */
+export function withoutStaleMcpCopies(
+  state: LoadState,
+  profileId: string,
+  names: readonly string[]
+): LoadState {
+  if (state.status !== 'ready' || state.mcpCopies?.status !== 'ready' || names.length === 0) {
+    return state
+  }
+  const servers = state.mcpCopies.stale[profileId]
+  if (!servers) {
+    return state
+  }
+  const dropped = new Set(names)
+  const left = Object.fromEntries(Object.entries(servers).filter(([name]) => !dropped.has(name)))
+  const { [profileId]: _old, ...others } = state.mcpCopies.stale
+  return {
+    ...state,
+    mcpCopies: {
+      status: 'ready',
+      stale: Object.keys(left).length > 0 ? { ...others, [profileId]: left } : others
+    }
+  }
+}
+
 export function loadedState() {
   const state = read(loadState)
   return state.status === 'ready' ? state : null
