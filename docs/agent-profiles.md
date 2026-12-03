@@ -208,6 +208,7 @@ flowchart LR
   W -->|orca-runtime.json + NDJSON-Socket| M[Orca Main]
   M --> C[claudePlugins.profileEditorCatalog]
   M --> SV[claudePlugins.profileEditorSave]
+  M --> MC[claudePlugins.profileEditorMcpCopies]
   M --> RS[claudePlugins.profileEditorResetDefault]
   M --> ST[claudePlugins.profileStart]
   M --> PP[claudePlugins.profilePreflight]
@@ -257,6 +258,16 @@ flowchart LR
   aus Repositorys, denen du vertraust (das Panel sagt es auch). Main prüft beim Speichern selbst
   und lehnt sonst mit `unapproved_mcp_server` ab (`agent-profile-mcp-approval.ts`, Regel in
   `claude-mcpjson-approval.ts`). Quelle der Schlüssel: code.claude.com/docs/en/settings-reference.
+- **Veraltete Kopien**: Main vergleicht jeden eigenen Server des Profils mit dem Server, den der Editor
+  im fokussierten Arbeitsbereich unter demselben Namen anbietet (Plugin-Server `plugin_<plugin>_<server>`,
+  freigegebener Arbeitsbereichs-Server), und das Panel markiert eine abweichende Kopie als **Kopie
+  veraltet** (`claudePlugins.profileEditorMcpCopies`, `agent-profile-mcp-copy-state.ts`; das Panel
+  bekommt nur Namen und Quellen, nie eine Config). Unter der Markierung steht, womit verglichen wurde
+  („Per Name verglichen mit der .mcp.json von <Arbeitsbereich>“ bzw. „… mit dem Plugin <Plugin>“).
+  **Neu kopieren** lässt das Speichern die aktuelle Config aus dieser Quelle übernehmen
+  (`fields.mcpServerRecopy`), mit denselben Prüfungen wie ein neu gewählter Server, Freigabe
+  eingeschlossen; **Alte Kopie behalten** nimmt das zurück. Nach dem Speichern verschwindet die
+  Markierung der neu kopierten Server sofort, auch wenn das Nachladen danach scheitert.
 - **Schalterliste**: Unter jedem Plugin- und MCP-Schalter steht das Gewicht, das er hinzufügt. Die
   **Gesamtleiste** oben wandert bei jedem Schalter sofort mit (ohne Anfrage an Orca).
 - **Tipp**: „In den letzten N Läufen nie benutzt“ erscheint je Plugin, wenn mindestens 3 Läufe des
@@ -351,9 +362,20 @@ Daraus speist sich auch der Nie-benutzt-Tipp im Editor.
   dunklem Theme (in welchem Theme der Lauf war, ist nicht festgehalten).
 - Ein übernommener Arbeitsbereichs- oder Plugin-Server ist ein Schnappschuss: Änderungen an der
   `.mcp.json`, ein Plugin-Update oder ein neuer Generationsordner eines synchronisierten Plugins (`~gN`)
-  erreichen ihn nicht; die Startprüfung meldet dann das verschobene Skript. Neu kopieren: Server
-  ausschalten und speichern, dann den wieder angebotenen Server einschalten und speichern. Relative Pfade
-  einer Arbeitsbereichs-Config bleiben relativ zum Startordner.
+  erreichen ihn nicht von selbst (die Startprüfung meldet ein verschobenes Skript); der Editor markiert
+  ihn und kopiert ihn auf Wunsch neu. Kopie und Quelle findet er nur über den Namen (das Profil merkt sich
+  nicht, woher eine Kopie stammt) und nur im fokussierten Arbeitsbereich und bei den installierten
+  Plugins. Jeder eigene Server des Profils wird darum mit dem gleichnamigen freigegebenen Server des
+  fokussierten Arbeitsbereichs verglichen, egal woher er stammt: Eine Kopie aus einem anderen
+  Repository (gängige Namen wie `github` oder `postgres`) oder ein von Hand geschriebener Server gilt
+  dort als veraltet, sobald die Config abweicht, und **Neu kopieren** ersetzt sie durch die Config
+  dieses Arbeitsbereichs. Die Zeile nennt den Arbeitsbereich, mit dem verglichen wurde; stammt die
+  Kopie aus einem anderen Repository, **nicht** neu kopieren. Nicht markiert wird ein Server, für den
+  der fokussierte Arbeitsbereich keinen freigegebenen gleichnamigen Server hat und kein installiertes
+  Plugin ihn anbietet (Kopie aus einem deinstallierten Plugin, nicht mehr freigegebener Server, ein
+  anderer Arbeitsbereich ohne gleichnamigen Server). Was sich geändert hat (Befehl oder nur
+  Umgebung), zeigt die Markierung nicht. Relative Pfade einer Arbeitsbereichs-Config bleiben relativ
+  zum Startordner.
 - Ein übernommener Arbeitsbereichs-Server ist kein Projekt-Server des Repositorys mehr: Er startet in
   jedem Arbeitsbereich, in dem das Profil startet, und das Panel zeigt vor dem Kopieren nur seinen Namen,
   nicht seinen Befehl. Darum lässt der Editor nur Server kopieren, die du in Claude für diesen Ordner

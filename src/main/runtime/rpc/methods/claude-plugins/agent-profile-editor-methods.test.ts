@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { ClaudeAgentProfile } from '../../../../../shared/agent-profile/agent-profile-types'
 import {
   PROFILE_EDITOR_CATALOG_METHOD as catalogMethod,
+  PROFILE_EDITOR_MCP_COPIES_METHOD as copiesMethod,
   PROFILE_EDITOR_RESET_DEFAULT_METHOD as resetMethod,
   PROFILE_EDITOR_SAVE_METHOD as saveMethod
 } from './agent-profile-editor-methods'
@@ -74,6 +75,45 @@ describe('profile editor RPC methods', () => {
         withSources({ new: { kind: 'new', config: { command: 'x', env: { T: 's3cret' } } } })
       ).success
     ).toBe(false)
+  })
+
+  it('takes a list of own servers to copy again, by name only (#120)', () => {
+    const base = {
+      mode: 'update',
+      id: 'x',
+      baseDigest: 'a'.repeat(64),
+      fields: {
+        ...fields,
+        mcpServerNames: ['repo'],
+        mcpServerSources: { repo: { kind: 'workspace', cwd: '/w', name: 'repo' } }
+      }
+    }
+    const withRecopy = (value: unknown) => ({
+      ...base,
+      fields: { ...base.fields, mcpServerRecopy: value }
+    })
+    expect(saveMethod.params.safeParse(withRecopy(['repo'])).success).toBe(true)
+    expect(saveMethod.params.safeParse(withRecopy('repo')).success).toBe(false)
+    expect(saveMethod.params.safeParse(withRecopy([{ repo: { command: 'x' } }])).success).toBe(
+      false
+    )
+  })
+
+  it('compares copies as workspace reader, for a folder or none, and needs a store (#120)', async () => {
+    expect([copiesMethod.name, copiesMethod.permission]).toEqual([
+      'claudePlugins.profileEditorMcpCopies',
+      'workspace'
+    ])
+    expect(copiesMethod.params.safeParse({}).success).toBe(true)
+    expect(copiesMethod.params.safeParse({ cwd: '/work' }).success).toBe(true)
+    expect(copiesMethod.params.safeParse({ cwd: '' }).success).toBe(false)
+    expect(copiesMethod.params.safeParse({ cwd: '/work', profileId: 'x' }).success).toBe(false)
+    // Profiles without servers: nothing to compare, nothing read.
+    const { ctx } = fakeContext([{ id: 'plain', name: 'Plain' }])
+    expect(await copiesMethod.handler(copiesMethod.params.parse({}), ctx)).toEqual({ stale: {} })
+    await expect(
+      copiesMethod.handler(copiesMethod.params.parse({}), fakeContext(null).ctx)
+    ).rejects.toThrow()
   })
 
   it('copies a new server into the profile and answers with its name only', async () => {

@@ -47,11 +47,12 @@ function checkFields(
   if (Object.hasOwn(fields, 'accountId')) {
     return 'account_profile'
   }
-  const { mcpServerNames, enabledPlugins, mcpServerSources, ...visible } = fields
+  const { mcpServerNames, enabledPlugins, mcpServerSources, mcpServerRecopy, ...visible } = fields
   const candidate = { id, ...visible, ...(enabledPlugins === null ? {} : { enabledPlugins }) }
   if (
     parseCentralAgentProfile(candidate) === null ||
-    (mcpServerNames !== null && !isStringList(mcpServerNames))
+    (mcpServerNames !== null && !isStringList(mcpServerNames)) ||
+    (mcpServerRecopy !== undefined && !isStringList(mcpServerRecopy))
   ) {
     return 'invalid_profile'
   }

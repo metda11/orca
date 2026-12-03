@@ -47,6 +47,13 @@ export type McpSwitchRow = {
    * earlier pick can only be switched off) and refused by main on save.
    */
   unapproved?: true
+  /**
+   * One of the profile's own servers whose stored copy differs from what its source holds now (main
+   * compared them, #120); only while strict.
+   */
+  stale?: true
+  /** The save copies this own server again from its source (while it stays switched on). */
+  recopy?: true
   estimatedDelta: number
 }
 
@@ -188,15 +195,20 @@ export function strictMcpServerCandidates(
 function mcpRows(
   draft: AgentProfileDraft,
   reading: ProfileWeightReading,
-  workspaceCwd: string | null
+  workspaceCwd: string | null,
+  staleNames: readonly string[]
 ): McpSwitchRow[] {
   const strict = draft.mcpServerNames !== null
   const chosen = new Set(draft.mcpServerNames ?? [])
+  const stale = new Set(strict ? staleNames : [])
+  const recopy = new Set(strict ? (draft.mcpServerRecopy ?? []) : [])
   const rows: McpSwitchRow[] = draft.profileMcpServerNames.map((name) => ({
     name,
     source: 'profile',
     on: strict && chosen.has(name),
     switchable: strict,
+    ...(stale.has(name) ? { stale: true as const } : {}),
+    ...(recopy.has(name) ? { recopy: true as const } : {}),
     estimatedDelta: strict && chosen.has(name) ? ESTIMATED_TOKENS_PER_MCP_SERVER : 0
   }))
   if (strict) {
@@ -248,16 +260,17 @@ function mcpRows(
 /**
  * One row per switch with what it adds, measured and estimated kept apart. Pure: no request per
  * flip. `workspaceCwd` is the folder the weights were read for; without it the workspace's servers
- * cannot be picked.
+ * cannot be picked. `staleMcpNames` are the profile's own servers main found out of date.
  */
 export function profileEditorSwitchRows(
   draft: AgentProfileDraft,
   reading: ProfileWeightReading,
-  workspaceCwd: string | null = null
+  workspaceCwd: string | null = null,
+  staleMcpNames: readonly string[] = []
 ): ProfileEditorSwitchRows {
   return {
     plugins: pluginRows(draft, reading),
-    mcp: mcpRows(draft, reading, workspaceCwd),
+    mcp: mcpRows(draft, reading, workspaceCwd, staleMcpNames),
     strict: {
       on: draft.mcpServerNames !== null,
       estimatedWithStrict: weigh(withStrict(draft, true), reading).estimated.tokens,

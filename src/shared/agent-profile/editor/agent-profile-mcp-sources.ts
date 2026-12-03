@@ -25,7 +25,7 @@ export function pluginMcpServerKey(pluginName: string, server: string): string {
   return `plugin_${pluginName}_${server}`.replace(/[^A-Za-z0-9_-]/g, '_')
 }
 
-type CandidateInventory = Pick<
+export type CandidateInventory = Pick<
   WeighableInventory,
   'plugins' | 'workspaceMcpServers' | 'approvedWorkspaceMcpServers'
 >

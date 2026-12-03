@@ -32,6 +32,7 @@ import {
   isDraftDirty,
   loadState,
   saveState,
+  staleMcpCopiesOf,
   storedDraft,
   usageState,
   weightReadingOf,
@@ -89,7 +90,14 @@ function Editor() {
   const editability = entry?.editability ?? { kind: 'editable' as const }
   const editable = editability.kind === 'editable'
   const { reading, known } = weightReadingOf(state)
-  const rows = profileEditorSwitchRows(stored.draft, reading, workspaceCwdOf(state))
+  const staleSources = staleMcpCopiesOf(state, stored.baseId)
+  const workspaceCwd = workspaceCwdOf(state)
+  const rows = profileEditorSwitchRows(
+    stored.draft,
+    reading,
+    workspaceCwd,
+    Object.keys(staleSources)
+  )
   const bar = state.weights.status === 'ready' ? profileWeightBar(stored.draft, reading) : null
   const usage = read(usageState)
   const tips =
@@ -132,6 +140,8 @@ function Editor() {
         editable={editable}
         weightsKnown={known}
         locale={locale}
+        staleSources={staleSources}
+        workspace={{ cwd: workspaceCwd, name: state.workspaceName }}
       />
       <Separator />
       {editable ? (

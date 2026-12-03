@@ -16,9 +16,16 @@ import type {
   ProfileEditorSwitchRows
 } from '../../../src/shared/agent-profile/editor/agent-profile-switch-rows'
 import type { UnusedPluginTip } from '../../../src/shared/agent-profile/editor/agent-profile-unused-tips'
+import type { McpServerSource } from '../../../src/shared/agent-profile/editor/agent-profile-mcp-sources'
 import { formatTokens, M } from './messages'
 import { PluginModeRow } from './panel-profile-header'
-import { openMcpServerForm, setStrictMcp, toggleMcp, togglePlugin } from './panel-draft-edits'
+import {
+  openMcpServerForm,
+  recopyMcp,
+  setStrictMcp,
+  toggleMcp,
+  togglePlugin
+} from './panel-draft-edits'
 import { McpServerForm } from './panel-mcp-form'
 import { mcpServerForm, type StoredDraft } from './panel-state'
 
@@ -130,12 +137,69 @@ function mcpNote(row: McpSwitchRow): string | null {
   return row.source === 'workspace' ? M.mcp.fromWorkspace : null
 }
 
+/** The folder the weights and the copy check were read for, and the workspace's name. */
+type FocusedWorkspace = { cwd: string | null; name: string | null }
+
+/**
+ * Which source a copy is compared with and copied again from. Main matches by name only, so for a
+ * generic name (`github`) it can be another repository's server than the one the copy came from.
+ */
+function recopySourceNote(source: McpServerSource | undefined, workspace: FocusedWorkspace) {
+  if (source?.kind === 'workspace') {
+    // A copy asked for in another workspace keeps that folder; the name is the focused one's only.
+    const name = source.cwd === workspace.cwd ? workspace.name : null
+    return M.mcp.recopy.fromWorkspace(name ?? source.cwd)
+  }
+  return source?.kind === 'plugin' ? M.mcp.recopy.fromPlugin(source.pluginId) : null
+}
+
+/**
+ * A profile server whose copy no longer matches its source (#120): marked with that source, and
+ * while it is on in an editable draft one press copies it again on save (or keeps the old copy again).
+ */
+function McpCopyState(props: {
+  row: McpSwitchRow
+  editable: boolean
+  source: McpServerSource | undefined
+  workspace: FocusedWorkspace
+}) {
+  const { row } = props
+  // A copy asked for stays in the draft while the server is off, but only happens while it is on.
+  const pending = row.recopy === true && row.on
+  if (!row.stale && !pending) {
+    return null
+  }
+  const note = recopySourceNote(props.source, props.workspace)
+  return (
+    <Stack gap="xs">
+      <Row gap="xs" align="center" wrap>
+        <Badge tone={pending ? 'accent' : 'warning'}>
+          {pending ? M.mcp.recopy.pending : M.mcp.recopy.stale}
+        </Badge>
+        {props.editable && row.on ? (
+          <Button size="sm" variant="outline" onPress={() => recopyMcp(row.name, !pending)}>
+            {pending ? M.mcp.recopy.keep : M.mcp.recopy.copy}
+          </Button>
+        ) : null}
+      </Row>
+      {note ? (
+        <Text size="xs" muted>
+          {note}
+        </Text>
+      ) : null}
+    </Stack>
+  )
+}
+
 export function McpSwitches(props: {
   rows: ProfileEditorSwitchRows
   stored: StoredDraft
   editable: boolean
   weightsKnown: boolean
   locale: string
+  /** The sources main compared the base profile's out-of-date copies with (#120). */
+  staleSources: Readonly<Record<string, McpServerSource>>
+  workspace: FocusedWorkspace
 }) {
   const { rows, stored, editable, locale } = props
   const strict = stored.draft.mcpServerNames !== null
@@ -185,6 +249,16 @@ export function McpSwitches(props: {
               .filter((part): part is string => part !== null)
               .join(' · ')}
           </Text>
+          <McpCopyState
+            row={row}
+            editable={editable}
+            // A copy asked for goes to the source in the draft; that is what the save sends.
+            source={
+              (row.recopy ? stored.draft.mcpServerSources?.[row.name] : undefined) ??
+              props.staleSources[row.name]
+            }
+            workspace={props.workspace}
+          />
         </Stack>
       ))}
       {strict && editable ? <AddMcpServer rows={rows} /> : null}

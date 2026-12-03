@@ -9,6 +9,7 @@ import type {
 import { isAgentProfileDraftDirty } from '../../../src/shared/agent-profile/editor/agent-profile-draft'
 import type { NewMcpServerForm } from '../../../src/shared/agent-profile/editor/agent-profile-new-mcp-server'
 import type { EditorFailure } from '../../../src/shared/agent-profile/editor/editor-failure'
+import type { McpServerSource } from '../../../src/shared/agent-profile/editor/agent-profile-mcp-sources'
 import type { EditorSnapshot } from './protocol'
 
 export type LoadState =
@@ -99,6 +100,48 @@ export function workspaceCwdOf(state: LoadState): string | null {
   }
   const { params } = state.weights.target
   return 'cwd' in params ? params.cwd : null
+}
+
+/**
+ * The base profile's servers main found out of date, each with the source to copy it again from
+ * (#120). A copy in progress shares its base's servers; a blank new profile has none.
+ */
+export function staleMcpCopiesOf(
+  state: LoadState,
+  baseId: string | null
+): Readonly<Record<string, McpServerSource>> {
+  if (state.status !== 'ready' || baseId === null || state.mcpCopies?.status !== 'ready') {
+    return {}
+  }
+  return state.mcpCopies.stale[baseId] ?? {}
+}
+
+/**
+ * The state with `names` of profile `profileId` no longer out of date: a save just copied them again,
+ * so they stay unmarked even when the snapshot after the save fails.
+ */
+export function withoutStaleMcpCopies(
+  state: LoadState,
+  profileId: string,
+  names: readonly string[]
+): LoadState {
+  if (state.status !== 'ready' || state.mcpCopies?.status !== 'ready' || names.length === 0) {
+    return state
+  }
+  const servers = state.mcpCopies.stale[profileId]
+  if (!servers) {
+    return state
+  }
+  const dropped = new Set(names)
+  const left = Object.fromEntries(Object.entries(servers).filter(([name]) => !dropped.has(name)))
+  const { [profileId]: _old, ...others } = state.mcpCopies.stale
+  return {
+    ...state,
+    mcpCopies: {
+      status: 'ready',
+      stale: Object.keys(left).length > 0 ? { ...others, [profileId]: left } : others
+    }
+  }
 }
 
 export function loadedState() {

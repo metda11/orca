@@ -60,13 +60,19 @@ function chosenSources(
     : undefined
 }
 
-/** Trim, turn empty text into an absent field and drop duplicate list entries and unused sources. */
+/**
+ * Trim, turn empty text into an absent field and drop duplicate list entries, unused sources and
+ * copies again without a source.
+ */
 export function normalizeEditorFields(fields: AgentProfileEditorFields): AgentProfileEditorFields {
   const group = trimmedOrUndefined(fields.group)
   const description = trimmedOrUndefined(fields.description)
   const permissionsNote = trimmedOrUndefined(fields.permissionsNote)
   const mcpServerNames = fields.mcpServerNames ? unique(fields.mcpServerNames) : null
   const mcpServerSources = chosenSources(mcpServerNames, fields.mcpServerSources)
+  const mcpServerRecopy = unique(fields.mcpServerRecopy ?? []).filter(
+    (name) => mcpServerSources !== undefined && Object.hasOwn(mcpServerSources, name)
+  )
   return {
     name: fields.name.trim(),
     ...(group === undefined ? {} : { group }),
@@ -74,7 +80,8 @@ export function normalizeEditorFields(fields: AgentProfileEditorFields): AgentPr
     ...(permissionsNote === undefined ? {} : { permissionsNote }),
     enabledPlugins: fields.enabledPlugins ? unique(fields.enabledPlugins) : null,
     mcpServerNames,
-    ...(mcpServerSources ? { mcpServerSources } : {})
+    ...(mcpServerSources ? { mcpServerSources } : {}),
+    ...(mcpServerRecopy.length > 0 ? { mcpServerRecopy } : {})
   }
 }
 
@@ -84,16 +91,24 @@ export function normalizeAgentProfileDraft(draft: AgentProfileDraft): AgentProfi
     ...normalizeEditorFields(draft),
     // Picks that are switched off stay in the draft, so they can come back before a save.
     ...(draft.mcpServerSources ? { mcpServerSources: draft.mcpServerSources } : {}),
+    ...(draft.mcpServerRecopy ? { mcpServerRecopy: draft.mcpServerRecopy } : {}),
     pluginDirs: draft.pluginDirs,
     profileMcpServerNames: draft.profileMcpServerNames
   }
 }
 
-/** The fields a save sends; the id, the read-only parts and sources for the base's own servers stay out. */
+/**
+ * The fields a save sends; the id, the read-only parts and sources for the base's own servers stay
+ * out, except for a server to copy again.
+ */
 export function editorFieldsOf(draft: AgentProfileDraft): AgentProfileEditorFields {
   const own = new Set(draft.profileMcpServerNames)
+  const recopy = (draft.mcpServerRecopy ?? []).filter((name) => own.has(name))
+  const kept = new Set(recopy)
   const sources = draft.mcpServerSources
-    ? Object.fromEntries(Object.entries(draft.mcpServerSources).filter(([name]) => !own.has(name)))
+    ? Object.fromEntries(
+        Object.entries(draft.mcpServerSources).filter(([name]) => !own.has(name) || kept.has(name))
+      )
     : undefined
   return normalizeEditorFields({
     name: draft.name,
@@ -102,7 +117,8 @@ export function editorFieldsOf(draft: AgentProfileDraft): AgentProfileEditorFiel
     permissionsNote: draft.permissionsNote,
     enabledPlugins: draft.enabledPlugins,
     mcpServerNames: draft.mcpServerNames,
-    mcpServerSources: sources
+    mcpServerSources: sources,
+    mcpServerRecopy: recopy
   })
 }
 
@@ -118,7 +134,8 @@ function comparable(draft: AgentProfileDraft): string {
     fields.mcpServerNames ? [...fields.mcpServerNames].sort() : null,
     Object.keys(sources)
       .sort()
-      .map((name) => [name, sources[name]])
+      .map((name) => [name, sources[name]]),
+    [...(fields.mcpServerRecopy ?? [])].sort()
   ])
 }
 
@@ -268,7 +285,8 @@ export type ResolvedMcpServerConfig =
 /**
  * The profile to store: everything outside the editor's fields comes from `base`, a server's
  * config comes from `base` by name or else from `resolved` (what main read for the sources), and
- * the account link never survives a save.
+ * the account link never survives a save. A server `mcpServerRecopy` names takes its config from
+ * `resolved` even when the base holds it, and the save fails like a new pick when it cannot be read.
  */
 export function applyEditorFieldsToProfile(
   base: ClaudeAgentProfile | null,
@@ -280,12 +298,14 @@ export function applyEditorFieldsToProfile(
   let mcpServers: ClaudeAgentProfile['mcpServers']
   if (fields.mcpServerNames) {
     const configs = base?.mcpServers ?? {}
+    const recopy = new Set(fields.mcpServerRecopy ?? [])
     const picked: [string, ClaudeProfileMcpServer][] = []
     for (const name of fields.mcpServerNames) {
-      // The profile's own server wins a name clash with a source.
-      const read: ResolvedMcpServerConfig = Object.hasOwn(configs, name)
-        ? { ok: true, config: configs[name] }
-        : (resolved[name] ?? { ok: false, reason: 'unknown_mcp_server' })
+      // The profile's own server wins a name clash with a source, unless it is to be copied again.
+      const read: ResolvedMcpServerConfig =
+        Object.hasOwn(configs, name) && !recopy.has(name)
+          ? { ok: true, config: configs[name] }
+          : (resolved[name] ?? { ok: false, reason: 'unknown_mcp_server' })
       if (!read.ok) {
         return { ok: false, reason: read.reason }
       }

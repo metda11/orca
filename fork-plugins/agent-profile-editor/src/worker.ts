@@ -3,13 +3,17 @@
 import type { OrcaWorkerApi } from 'orca/worker'
 import type {
   AgentProfileEditorCatalog,
+  AgentProfileMcpCopies,
   AgentProfileResetDefaultResult,
   AgentProfileSaveResult,
   ProfileLoadoutUsage,
   ProfileWeightReading
 } from '../../../src/shared/agent-profile/editor/agent-profile-editor-types'
 import type { ProfileRunUsageSlice } from '../../../src/shared/agent-profile/editor/agent-profile-unused-tips'
-import { profileWeightsTarget } from '../../../src/shared/agent-profile/editor/agent-profile-weights-target'
+import {
+  profileWeightsTarget,
+  type ProfileWeightsTarget
+} from '../../../src/shared/agent-profile/editor/agent-profile-weights-target'
 import type { EditorFailure } from '../../../src/shared/agent-profile/editor/editor-failure'
 import { failureFromRuntimeError } from '../../../src/cli/agent-profile-editor-client/editor-request-error'
 import { refuseForeignMcpFolders } from '../../../src/cli/agent-profile-editor-client/editor-save-request'
@@ -19,6 +23,7 @@ import {
 } from '../../../src/shared/agent-profile/universe/profile-editor-plugin-key'
 import type {
   EditorSnapshot,
+  McpCopiesAnswer,
   ResetDefaultAnswer,
   SaveAnswer,
   SnapshotAnswer,
@@ -36,6 +41,7 @@ const WEIGHTS_TIMEOUT_MS = 30_000
 const USAGE_TIMEOUT_MS = 60_000
 const PLUGIN_LIST_TIMEOUT_MS = 15_000
 const TAKE_TARGET_TIMEOUT_MS = 5_000
+const MCP_COPIES_TIMEOUT_MS = 30_000
 
 type WorkspaceRow = { id: string; name: string; path: string; hostId: string | null }
 
@@ -85,6 +91,21 @@ async function readWeights(workspace: WorkspaceRow | null): Promise<WeightsAnswe
   }
 }
 
+/** Which copied MCP servers no longer match their source, compared in main for the weights' folder. */
+async function readMcpCopies(target: ProfileWeightsTarget): Promise<McpCopiesAnswer> {
+  try {
+    const answer = await callRuntime<AgentProfileMcpCopies>(
+      'claudePlugins.profileEditorMcpCopies',
+      target.params,
+      MCP_COPIES_TIMEOUT_MS
+    )
+    return { status: 'ready', stale: answer.stale }
+  } catch {
+    // An older Orca without the method, or the check failed: the editor works without the marks.
+    return { status: 'unavailable' }
+  }
+}
+
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null
 
@@ -118,10 +139,10 @@ type LoadedSnapshot =
   | { ok: true; snapshot: EditorSnapshot; workspace: WorkspaceRow | null }
   | { ok: false; error: EditorFailure }
 
-/** The catalog is what the editor is for; the weights may fail without stopping it. */
-async function loadSnapshot(orca: OrcaWorkerApi): Promise<LoadedSnapshot> {
+/** The catalog is what the editor is for; the weights and the copy check may fail without stopping it. */
+async function loadSnapshot(orca: OrcaWorkerApi, withMcpCopies = false): Promise<LoadedSnapshot> {
   const workspace = await focusedWorkspace(orca)
-  const [catalog, weights] = await Promise.all([
+  const [catalog, weights, mcpCopies] = await Promise.all([
     callRuntime<AgentProfileEditorCatalog>(
       'claudePlugins.profileEditorCatalog',
       {},
@@ -130,14 +151,20 @@ async function loadSnapshot(orca: OrcaWorkerApi): Promise<LoadedSnapshot> {
       (value) => ({ ok: true as const, value }),
       (error: unknown) => ({ ok: false as const, error: failureFromRuntimeError(error) })
     ),
-    readWeights(workspace)
+    readWeights(workspace),
+    withMcpCopies ? readMcpCopies(profileWeightsTarget(workspace)) : null
   ])
   if (!catalog.ok) {
     return { ok: false, error: catalog.error }
   }
   return {
     ok: true,
-    snapshot: { catalog: catalog.value, weights, workspaceName: workspace?.name ?? null },
+    snapshot: {
+      catalog: catalog.value,
+      weights,
+      workspaceName: workspace?.name ?? null,
+      ...(mcpCopies ? { mcpCopies } : {})
+    },
     workspace
   }
 }
@@ -174,7 +201,7 @@ function fingerprintOf(workspaceId: string): string {
 
 export default function activate(orca: OrcaWorkerApi): void {
   orca.panels.handle('editor.snapshot', async (): Promise<SnapshotAnswer> => {
-    const loaded = await loadSnapshot(orca)
+    const loaded = await loadSnapshot(orca, true)
     return loaded.ok ? { ok: true, snapshot: loaded.snapshot } : loaded
   })
 

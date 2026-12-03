@@ -119,10 +119,20 @@ export const MESSAGES_DE: Messages = {
     newServer: 'neu, noch nicht gespeichert',
     notLoaded: 'nicht geladen',
     unapproved: 'in Claude für diesen Ordner nicht freigegeben',
+    recopy: {
+      stale: 'Kopie veraltet',
+      pending: 'Wird beim Speichern neu kopiert',
+      copy: 'Neu kopieren',
+      keep: 'Alte Kopie behalten',
+      fromWorkspace: (workspace: string) =>
+        `Per Name verglichen mit der .mcp.json von ${workspace}; neu kopieren übernimmt diese Konfiguration`,
+      fromPlugin: (plugin: string) =>
+        `Per Name verglichen mit dem Plugin ${plugin}; neu kopieren übernimmt diese Konfiguration`
+    },
     readOnlyNote:
       'Server aus Plugins und dem Arbeitsbereich folgen den Plugin-Schaltern. Schalte „Nur Profil-Server laden“ ein, um sie einzeln zu wählen.',
     copyNote:
-      'Beim Speichern kopiert Orca die Konfiguration eines Arbeitsbereichs- oder Plugin-Servers ins Profil. Spätere Änderungen an der .mcp.json oder ein Plugin-Update erreichen die Kopie nicht; die Startprüfung meldet ein verschobenes Skript. Ein kopierter Server aus dem Arbeitsbereich startet danach in jedem Arbeitsbereich, in dem dieses Profil startet. Darum lassen sich nur Server kopieren, die du in Claude für diesen Ordner freigegeben hast: in Claudes Rückfrage oder per enabledMcpjsonServers in deinen eigenen Einstellungen. Die .claude/settings.json des Repositorys zählt nicht. Eine Freigabe in deinen eigenen oder verwalteten Einstellungen gilt für jedes Repository: Kopiere nur aus einem Repository, dem du vertraust.',
+      'Beim Speichern kopiert Orca die Konfiguration eines Arbeitsbereichs- oder Plugin-Servers ins Profil. Spätere Änderungen an der .mcp.json oder ein Plugin-Update erreichen die Kopie nicht von selbst: Ein Profil-Server, der vom gleichnamigen Server dieses Arbeitsbereichs oder eines Plugins abweicht, ist als „Kopie veraltet“ markiert, und „Neu kopieren“ übernimmt beim Speichern dessen aktuelle Konfiguration. Ein kopierter Server aus dem Arbeitsbereich startet danach in jedem Arbeitsbereich, in dem dieses Profil startet. Darum lassen sich nur Server kopieren, die du in Claude für diesen Ordner freigegeben hast: in Claudes Rückfrage oder per enabledMcpjsonServers in deinen eigenen Einstellungen. Die .claude/settings.json des Repositorys zählt nicht. Eine Freigabe in deinen eigenen oder verwalteten Einstellungen gilt für jedes Repository: Kopiere nur aus einem Repository, dem du vertraust.',
     switchLabel: (name: string) => `MCP-Server ${name}`,
     add: {
       open: 'Server hinzufügen',

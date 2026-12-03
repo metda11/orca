@@ -3,6 +3,11 @@ import { lazyZodSchema } from '../../schema/lazy-zod-schema'
 
 export const ProfileEditorCatalogParams = lazyZodSchema(() => z.object({}).strict())
 
+// The folder whose plugins and approved `.mcp.json` servers the copies are compared with; none: the account's plugins only.
+export const ProfileEditorMcpCopiesParams = lazyZodSchema(() =>
+  z.object({ cwd: z.string().min(1).max(4096).optional() }).strict()
+)
+
 // Only the id: the template and the backup rule live in main (resetDefaultAgentProfile).
 export const ProfileEditorResetDefaultParams = lazyZodSchema(() =>
   z.object({ id: z.string().min(1).max(64) }).strict()
@@ -49,7 +54,9 @@ export const ProfileEditorSaveParams = lazyZodSchema(() => {
           permissionsNote: z.string().max(4000).optional(),
           enabledPlugins: z.array(z.string().min(1).max(300)).max(500).nullable(),
           mcpServerNames: z.array(z.string().min(1).max(300)).max(200).nullable(),
-          mcpServerSources: z.record(name, source).optional()
+          mcpServerSources: z.record(name, source).optional(),
+          // Own servers to copy again from their source (#120); main reads the config itself.
+          mcpServerRecopy: z.array(name).max(200).optional()
         })
         .strict()
     })

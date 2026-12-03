@@ -52,8 +52,16 @@ export type AgentProfileEditorFields = {
    * entry in `mcpServerSources`, whose config main copies in on save.
    */
   mcpServerNames: string[] | null
-  /** Where a server the base profile does not hold comes from; the profile's own server wins a name clash. */
+  /**
+   * Where a server the base profile does not hold comes from. The profile's own server wins a name
+   * clash, unless `mcpServerRecopy` names it.
+   */
   mcpServerSources?: Record<string, McpServerSource>
+  /**
+   * The profile's own servers whose config main copies again from their entry in
+   * `mcpServerSources` (a copy that no longer matches its source, #120).
+   */
+  mcpServerRecopy?: string[]
 }
 
 export type AgentProfileDraft = AgentProfileEditorFields & {
@@ -99,6 +107,15 @@ export type AgentProfileSaveRefusal =
 export type AgentProfileSaveResult =
   | { ok: true; profile: RedactedAgentProfile; digest: string }
   | { ok: false; reason: AgentProfileSaveRefusal }
+
+/**
+ * Per profile id, the servers whose stored config differs from what their source holds now, each
+ * with that source (the one the editor offers under the same name). Names and sources only.
+ */
+export type StaleMcpCopies = Record<string, Record<string, McpServerSource>>
+
+/** `claudePlugins.profileEditorMcpCopies`. */
+export type AgentProfileMcpCopies = { stale: StaleMcpCopies }
 
 /** What the editor worker hands the panel for the usage-based tip. */
 export type ProfileLoadoutUsage =

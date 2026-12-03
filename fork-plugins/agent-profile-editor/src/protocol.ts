@@ -6,7 +6,8 @@ import type {
   AgentProfileSaveRequest,
   AgentProfileSaveResult,
   ProfileLoadoutUsage,
-  ProfileWeightReading
+  ProfileWeightReading,
+  StaleMcpCopies
 } from '../../../src/shared/agent-profile/editor/agent-profile-editor-types'
 import type { ProfileWeightsTarget } from '../../../src/shared/agent-profile/editor/agent-profile-weights-target'
 import type { EditorFailure } from '../../../src/shared/agent-profile/editor/editor-failure'
@@ -27,10 +28,15 @@ export type WeightsAnswer =
   | { status: 'ready'; reading: ProfileWeightReading; target: ProfileWeightsTarget }
   | { status: 'unavailable'; error: EditorFailure; target: ProfileWeightsTarget }
 
+/** Main's check of copied MCP servers against their sources (#120); optional like the weights. */
+export type McpCopiesAnswer = { status: 'ready'; stale: StaleMcpCopies } | { status: 'unavailable' }
+
 export type EditorSnapshot = {
   catalog: AgentProfileEditorCatalog
   weights: WeightsAnswer
   workspaceName: string | null
+  /** Absent when not asked (the universe panels) or from an older worker. */
+  mcpCopies?: McpCopiesAnswer
 }
 
 export type SnapshotAnswer = { ok: true; snapshot: EditorSnapshot } | EditorFailed

@@ -352,6 +352,7 @@ import {
 import { BrowserOpenUrlParams, BrowserTabCreateParams } from './browser/browser-tab-create-params'
 import {
   ProfileEditorCatalogParams,
+  ProfileEditorMcpCopiesParams,
   ProfileEditorResetDefaultParams,
   ProfileEditorSaveParams
 } from './claude-plugins/agent-profile-editor-params'
@@ -1586,6 +1587,7 @@ export const RPC_PARAMS_BY_METHOD = {
   'browser.zoom': PageZoom,
   'claudePlugins.inventory': ClaudePluginInventoryParams,
   'claudePlugins.profileEditorCatalog': ProfileEditorCatalogParams,
+  'claudePlugins.profileEditorMcpCopies': ProfileEditorMcpCopiesParams,
   'claudePlugins.profileEditorResetDefault': ProfileEditorResetDefaultParams,
   'claudePlugins.profileEditorSave': ProfileEditorSaveParams,
   'claudePlugins.profileEditorTakeTarget': ProfileEditorCatalogParams,
