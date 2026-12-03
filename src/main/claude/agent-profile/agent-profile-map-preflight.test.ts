@@ -93,6 +93,15 @@ describe('previewProfileFromMap', () => {
     }
   })
 
+  it('skips an id of a form the plugin host never gives before the runtime is asked', async () => {
+    const { runtime, runPreflight, resolveTarget } = setup()
+    await expect(
+      previewProfileFromMap(runtime, { ...request, workspaceId: 'repo-1' }, runPreflight)
+    ).resolves.toEqual({ status: 'skipped', reason: 'no_workspace' })
+    expect(resolveTarget).not.toHaveBeenCalled()
+    expect(runPreflight).not.toHaveBeenCalled()
+  })
+
   it('skips a remote workspace, where the start would refuse anyway', async () => {
     const { runtime, runPreflight } = setup({ hostId: 'ssh:box' })
     await expect(previewProfileFromMap(runtime, request, runPreflight)).resolves.toEqual({

@@ -185,13 +185,22 @@ describe('startProfileFromMap', () => {
     await expect(startProfileFromMap(floating.runtime, request(worker))).resolves.toMatchObject({
       code: 'no_workspace'
     })
-    // An id of a form the plugin host never gives is not turned into a guess.
-    await expect(
-      startProfileFromMap(runtime, { ...request(worker), workspaceId: 'repo-1' })
-    ).resolves.toMatchObject({ code: 'no_workspace' })
     expect(resolveRequest).not.toHaveBeenCalled()
     expect(createTerminal).not.toHaveBeenCalled()
     expect(floating.createTerminal).not.toHaveBeenCalled()
+  })
+
+  // Why the runtime must not be asked: for a registered repo id it throws instead of not finding
+  // it (`WorktreeIdRequiresFullPathError`), and any other guess could find a wrong workspace.
+  it('refuses an id of a form the plugin host never gives before the runtime is asked', async () => {
+    resolveRequest.mockClear()
+    const { runtime, createTerminal, resolveTarget } = setup()
+    await expect(
+      startProfileFromMap(runtime, { ...request(worker), workspaceId: 'repo-1' })
+    ).resolves.toMatchObject({ ok: false, code: 'no_workspace' })
+    expect(resolveTarget).not.toHaveBeenCalled()
+    expect(resolveRequest).not.toHaveBeenCalled()
+    expect(createTerminal).not.toHaveBeenCalled()
   })
 
   it("reports a profile the spawn refuses with main's wording and its findings, without a terminal", async () => {
