@@ -33,7 +33,8 @@ export type UniverseRequestDeps = {
   loadSnapshot: () => Promise<UniverseSnapshot>
   /** The workspace focused right now; null when none is. */
   focusedWorkspaceId: () => Promise<string | null>
-  fingerprintOf: (workspaceId: string) => string
+  /** Stands for a workspace id in the panel; the same across worker restarts (workspace-fingerprint.ts). */
+  fingerprintOf: (workspaceId: string) => Promise<string>
   callRuntime: (method: string, params: unknown, timeoutMs: number) => Promise<unknown>
   failureOf: (error: unknown) => EditorFailure
   /** Shows the editor's panel; false when it could not be shown. */
@@ -91,13 +92,14 @@ export function createUniverseRequests(deps: UniverseRequestDeps) {
       if (!snapshot.ok) {
         return snapshot
       }
+      const { workspace } = snapshot
       return {
         ok: true,
         view: buildUniverseView({
           catalog: snapshot.catalog,
           weights: snapshot.weights,
-          workspace: snapshot.workspace,
-          fingerprintOf: deps.fingerprintOf
+          workspace,
+          fingerprint: workspace ? await deps.fingerprintOf(workspace.id) : null
         })
       }
     },
@@ -120,7 +122,7 @@ export function createUniverseRequests(deps: UniverseRequestDeps) {
             message: 'Open a workspace to start a profile in it.'
           }
         }
-        if (deps.fingerprintOf(workspaceId) !== request.fingerprint) {
+        if ((await deps.fingerprintOf(workspaceId)) !== request.fingerprint) {
           return {
             ok: false,
             code: 'workspace_changed',
@@ -161,7 +163,7 @@ export function createUniverseRequests(deps: UniverseRequestDeps) {
       if (workspaceId === null) {
         return { status: 'skipped', reason: 'no_workspace' }
       }
-      if (deps.fingerprintOf(workspaceId) !== request.fingerprint) {
+      if ((await deps.fingerprintOf(workspaceId)) !== request.fingerprint) {
         return { status: 'skipped', reason: 'workspace_changed' }
       }
       try {

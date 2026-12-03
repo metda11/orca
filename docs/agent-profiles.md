@@ -187,7 +187,8 @@ Activity-Bar (Symbole für Universum „layers“, Sonnensystem „globe“), Qu
 1. Settings → Plugins → Plugins einschalten.
 2. Installieren: `orca plugin install ./fork-plugins/agent-profile-editor` (Schlüssel
    `local.agent-profile-editor`), danach freigeben. Der Worker läuft mit den Rechten deines Kontos und
-   spricht Orcas lokale Runtime an wie die `orca`-CLI. Nach einem Update erneut installieren.
+   spricht Orcas lokale Runtime an wie die `orca`-CLI. Nach einem Update erneut installieren; bringt
+   das Update ein neues Recht mit (seit #156 `storage:own`), fragt Orca einmal neu nach der Freigabe.
 3. Entwicklung: Settings → Plugins → Development folders, oder
    `orca plugin dev load fork-plugins/agent-profile-editor --approve <fingerprint>`, und zwar aus dem
    Haupt-Checkout auf `main`, nicht aus einem Worktree.
@@ -220,7 +221,10 @@ flowchart LR
   nie. Beim Übernehmen eines Arbeitsbereichs- oder Plugin-Servers schickt das Panel nur Name und Quelle,
   Main liest und kopiert die Config. Der Auth-Token der Runtime bleibt im Worker.
 - Das Panel bekommt nie die rohe Workspace-ID, nur einen Fingerabdruck. Beim Start prüft der Worker
-  neu und startet nur im noch fokussierten Workspace.
+  neu und startet nur im noch fokussierten Workspace. Der Fingerabdruck ist ein HMAC der ID mit einem
+  zufälligen Schlüssel, den der Worker im eigenen Plugin-Speicher ablegt (Recht `storage:own`, das Panel
+  bekommt ihn nie). Orca beendet den Worker nach fünf Minuten Leerlauf; der nächste liest denselben
+  Schlüssel, so startet eine offen gelassene Karte weiter im selben Workspace (#156).
 - Ein Entwurf bleibt beim Schließen des Panels im Plugin-Speicher erhalten.
 - Sprung aus dem Picker: Orca merkt sich das markierte Profil eine Minute lang und gibt es dem Editor
   einmal (`profileEditorTakeTarget`); ein schon offener Editor wird direkt angestoßen.

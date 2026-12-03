@@ -627,7 +627,7 @@ function buildUniverseView(args) {
     weights: weightsNote(weights),
     workspace: {
       label: workspace?.name ?? null,
-      fingerprint: workspace ? args.fingerprintOf(workspace.id) : null,
+      fingerprint: workspace ? args.fingerprint : null,
       host: classifyProfileHost(workspace)
     },
     warnings: catalog.warnings ?? []
@@ -650,13 +650,14 @@ function createUniverseRequests(deps) {
       if (!snapshot.ok) {
         return snapshot;
       }
+      const { workspace } = snapshot;
       return {
         ok: true,
         view: buildUniverseView({
           catalog: snapshot.catalog,
           weights: snapshot.weights,
-          workspace: snapshot.workspace,
-          fingerprintOf: deps.fingerprintOf
+          workspace,
+          fingerprint: workspace ? await deps.fingerprintOf(workspace.id) : null
         })
       };
     },
@@ -678,7 +679,7 @@ function createUniverseRequests(deps) {
             message: "Open a workspace to start a profile in it."
           };
         }
-        if (deps.fingerprintOf(workspaceId) !== request.fingerprint) {
+        if (await deps.fingerprintOf(workspaceId) !== request.fingerprint) {
           return {
             ok: false,
             code: "workspace_changed",
@@ -718,7 +719,7 @@ function createUniverseRequests(deps) {
       if (workspaceId === null) {
         return { status: "skipped", reason: "no_workspace" };
       }
-      if (deps.fingerprintOf(workspaceId) !== request.fingerprint) {
+      if (await deps.fingerprintOf(workspaceId) !== request.fingerprint) {
         return { status: "skipped", reason: "workspace_changed" };
       }
       try {
@@ -749,6 +750,41 @@ function createUniverseRequests(deps) {
       const host = await deps.takeHostEditorTarget().catch(() => null);
       return { profileId: own ?? host };
     }
+  };
+}
+
+// src/cli/agent-profile-editor-client/workspace-fingerprint.ts
+import { createHmac, randomBytes } from "node:crypto";
+var WORKSPACE_FINGERPRINT_KEY = "workspaceFingerprintKey";
+var KEY_PATTERN = /^[0-9a-f]{64}$/;
+var LABEL = "agent-profile-editor/workspace-fingerprint/v1\n";
+var SHORT_LIVED = "Workspace fingerprints last only as long as this worker:";
+var randomKey = () => randomBytes(32).toString("hex");
+function createWorkspaceFingerprints(deps) {
+  const newKey = deps.newKey ?? randomKey;
+  let key = null;
+  async function loadKey() {
+    let stored;
+    try {
+      stored = await deps.store.get();
+    } catch {
+      deps.log?.(`${SHORT_LIVED} the plugin storage could not be read.`);
+      return newKey();
+    }
+    if (typeof stored === "string" && KEY_PATTERN.test(stored)) {
+      return stored;
+    }
+    const fresh = newKey();
+    try {
+      await deps.store.set(fresh);
+    } catch {
+      deps.log?.(`${SHORT_LIVED} the plugin storage could not be written.`);
+    }
+    return fresh;
+  }
+  return async (workspaceId) => {
+    key ??= loadKey();
+    return createHmac("sha256", Buffer.from(await key, "hex")).update(LABEL + workspaceId).digest("hex").slice(0, 32);
   };
 }
 
@@ -876,15 +912,6 @@ async function openEditorPanel() {
   );
   return true;
 }
-var fingerprints = /* @__PURE__ */ new Map();
-function fingerprintOf(workspaceId) {
-  let token = fingerprints.get(workspaceId);
-  if (token === void 0) {
-    token = globalThis.crypto.randomUUID();
-    fingerprints.set(workspaceId, token);
-  }
-  return token;
-}
 function activate(orca) {
   orca.panels.handle("editor.snapshot", async () => {
     const loaded = await loadSnapshot(orca, true);
@@ -945,7 +972,14 @@ function activate(orca) {
       } : loaded;
     },
     focusedWorkspaceId: async () => (await focusedWorkspace(orca))?.id ?? null,
-    fingerprintOf,
+    // The key stays in the plugin's storage and this worker; panels only get fingerprints.
+    fingerprintOf: createWorkspaceFingerprints({
+      store: {
+        get: () => orca.storage.get(WORKSPACE_FINGERPRINT_KEY),
+        set: (key) => orca.storage.set(WORKSPACE_FINGERPRINT_KEY, key)
+      },
+      log: (message) => orca.log(message)
+    }),
     callRuntime,
     failureOf: failureFromRuntimeError,
     openEditorPanel,

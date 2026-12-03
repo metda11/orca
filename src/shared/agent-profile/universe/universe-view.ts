@@ -49,7 +49,8 @@ export function buildUniverseView(args: {
   catalog: AgentProfileEditorCatalog
   weights: UniverseWeightsInput
   workspace: { id: string; name: string; path: string; hostId: string | null } | null
-  fingerprintOf: (workspaceId: string) => string
+  /** The worker's fingerprint of `workspace.id`; null without a workspace. */
+  fingerprint: string | null
 }): UniverseView {
   const { catalog, weights, workspace } = args
   return {
@@ -60,7 +61,7 @@ export function buildUniverseView(args: {
     weights: weightsNote(weights),
     workspace: {
       label: workspace?.name ?? null,
-      fingerprint: workspace ? args.fingerprintOf(workspace.id) : null,
+      fingerprint: workspace ? args.fingerprint : null,
       host: classifyProfileHost(workspace)
     },
     warnings: catalog.warnings ?? []

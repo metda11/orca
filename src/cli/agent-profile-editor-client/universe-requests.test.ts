@@ -1,7 +1,9 @@
 import { describe, expect, it, vi } from 'vitest'
 import { createUniverseRequests, type UniverseRequestDeps } from './universe-requests'
+import { createWorkspaceFingerprints, type FingerprintKeyStore } from './workspace-fingerprint'
 
 const WORKSPACE_ID = 'repo-id::/work/secret-folder'
+const fp = (id: string) => `fp:${id.length}:${id.slice(0, 4)}`
 
 function deps(overrides: Partial<UniverseRequestDeps> = {}): UniverseRequestDeps {
   return {
@@ -21,7 +23,7 @@ function deps(overrides: Partial<UniverseRequestDeps> = {}): UniverseRequestDeps
       workspace: { id: WORKSPACE_ID, name: 'repo', path: '/work/secret-folder', hostId: 'local' }
     }),
     focusedWorkspaceId: async () => WORKSPACE_ID,
-    fingerprintOf: (id) => `fp:${id.length}:${id.slice(0, 4)}`,
+    fingerprintOf: async (id) => fp(id),
     callRuntime: async () => ({ ok: true }),
     failureOf: () => ({ kind: 'failed' }),
     openEditorPanel: async () => true,
@@ -31,10 +33,10 @@ function deps(overrides: Partial<UniverseRequestDeps> = {}): UniverseRequestDeps
   }
 }
 
-const startRequest = (d: UniverseRequestDeps) => ({
+const startRequest = () => ({
   profileId: 'p',
   expectedDigest: 'a'.repeat(64),
-  fingerprint: d.fingerprintOf(WORKSPACE_ID)
+  fingerprint: fp(WORKSPACE_ID)
 })
 
 describe('createUniverseRequests', () => {
@@ -57,7 +59,7 @@ describe('createUniverseRequests', () => {
   it('starts through main with the focused workspace and the digest the map showed', async () => {
     const callRuntime = vi.fn().mockResolvedValue({ ok: true })
     const d = deps({ callRuntime })
-    await expect(createUniverseRequests(d).start(startRequest(d))).resolves.toEqual({ ok: true })
+    await expect(createUniverseRequests(d).start(startRequest())).resolves.toEqual({ ok: true })
     expect(callRuntime).toHaveBeenCalledWith(
       'claudePlugins.profileStart',
       { workspaceId: WORKSPACE_ID, profileId: 'p', expectedDigest: 'a'.repeat(64) },
@@ -68,10 +70,7 @@ describe('createUniverseRequests', () => {
   it('does not start in another workspace than the one the map was drawn for', async () => {
     const callRuntime = vi.fn()
     const d = deps({ callRuntime, focusedWorkspaceId: async () => 'other-id::/elsewhere' })
-    const answer = await createUniverseRequests(d).start({
-      ...startRequest(d),
-      fingerprint: d.fingerprintOf(WORKSPACE_ID)
-    })
+    const answer = await createUniverseRequests(d).start(startRequest())
     expect(answer).toMatchObject({ ok: false, code: 'workspace_changed' })
     expect(callRuntime).not.toHaveBeenCalled()
   })
@@ -79,7 +78,7 @@ describe('createUniverseRequests', () => {
   it('refuses a start without a focused workspace', async () => {
     const callRuntime = vi.fn()
     const d = deps({ callRuntime, focusedWorkspaceId: async () => null })
-    await expect(createUniverseRequests(d).start(startRequest(d))).resolves.toMatchObject({
+    await expect(createUniverseRequests(d).start(startRequest())).resolves.toMatchObject({
       ok: false,
       code: 'no_workspace'
     })
@@ -94,15 +93,15 @@ describe('createUniverseRequests', () => {
       .mockResolvedValue({ ok: true })
     const d = deps({ callRuntime })
     const requests = createUniverseRequests(d)
-    const first = requests.start(startRequest(d))
+    const first = requests.start(startRequest())
     await vi.waitFor(() => expect(callRuntime).toHaveBeenCalledTimes(1))
-    await expect(requests.start(startRequest(d))).resolves.toMatchObject({
+    await expect(requests.start(startRequest())).resolves.toMatchObject({
       code: 'start_in_progress'
     })
     expect(callRuntime).toHaveBeenCalledTimes(1)
     finish({ ok: true })
     await first
-    await expect(requests.start(startRequest(d))).resolves.toEqual({ ok: true })
+    await expect(requests.start(startRequest())).resolves.toEqual({ ok: true })
   })
 
   it('answers with a value when the runtime fails or sends rubbish', async () => {
@@ -111,11 +110,11 @@ describe('createUniverseRequests', () => {
       failureOf: () => ({ kind: 'runtime_unavailable' })
     })
     const requests = createUniverseRequests(d)
-    await expect(requests.start(startRequest(d))).resolves.toMatchObject({
+    await expect(requests.start(startRequest())).resolves.toMatchObject({
       code: 'runtime_failed',
       error: { kind: 'runtime_unavailable' }
     })
-    await expect(requests.start(startRequest(d))).resolves.toMatchObject({
+    await expect(requests.start(startRequest())).resolves.toMatchObject({
       code: 'runtime_failed',
       error: { kind: 'failed' }
     })
@@ -202,15 +201,15 @@ describe('createUniverseRequests preflight', () => {
     message: 'Plugin a@m is not installed.',
     subject: 'a@m'
   }
-  const preflightRequest = (d: UniverseRequestDeps) => ({
+  const preflightRequest = () => ({
     profileId: 'p',
-    fingerprint: d.fingerprintOf(WORKSPACE_ID)
+    fingerprint: fp(WORKSPACE_ID)
   })
 
   it('asks main with the focused workspace and passes the findings on', async () => {
     const callRuntime = vi.fn().mockResolvedValue({ status: 'checked', findings: [finding] })
     const d = deps({ callRuntime })
-    await expect(createUniverseRequests(d).preflight(preflightRequest(d))).resolves.toEqual({
+    await expect(createUniverseRequests(d).preflight(preflightRequest())).resolves.toEqual({
       status: 'checked',
       findings: [finding]
     })
@@ -231,7 +230,7 @@ describe('createUniverseRequests preflight', () => {
 
   it('skips without a focused workspace', async () => {
     const d = deps({ focusedWorkspaceId: async () => null })
-    await expect(createUniverseRequests(d).preflight(preflightRequest(d))).resolves.toEqual({
+    await expect(createUniverseRequests(d).preflight(preflightRequest())).resolves.toEqual({
       status: 'skipped',
       reason: 'no_workspace'
     })
@@ -244,9 +243,7 @@ describe('createUniverseRequests preflight', () => {
       },
       failureOf: () => ({ kind: 'refused', detail: 'method_not_found' })
     })
-    await expect(
-      createUniverseRequests(failing).preflight(preflightRequest(failing))
-    ).resolves.toEqual({
+    await expect(createUniverseRequests(failing).preflight(preflightRequest())).resolves.toEqual({
       status: 'unavailable',
       error: { kind: 'refused', detail: 'method_not_found' }
     })
@@ -257,10 +254,83 @@ describe('createUniverseRequests preflight', () => {
       { status: 'skipped', reason: 'whatever' }
     ]) {
       const d = deps({ callRuntime: async () => rubbish })
-      await expect(createUniverseRequests(d).preflight(preflightRequest(d))).resolves.toEqual({
+      await expect(createUniverseRequests(d).preflight(preflightRequest())).resolves.toEqual({
         status: 'unavailable',
         error: { kind: 'failed' }
       })
     }
+  })
+})
+
+describe('createUniverseRequests after a worker restart', () => {
+  // Orca stops an idle worker and starts a new one on the next request: nothing the old worker held
+  // in memory survives, the plugin storage does.
+  function pluginStorage(): FingerprintKeyStore & { stored: () => unknown } {
+    let value: unknown = null
+    return {
+      get: async () => value,
+      set: async (key) => {
+        value = key
+      },
+      stored: () => value
+    }
+  }
+  const worker = (storage: FingerprintKeyStore, overrides: Partial<UniverseRequestDeps> = {}) =>
+    createUniverseRequests(
+      deps({ fingerprintOf: createWorkspaceFingerprints({ store: storage }), ...overrides })
+    )
+
+  async function openMapFingerprint(storage: FingerprintKeyStore): Promise<string> {
+    const answer = await worker(storage).read()
+    if (!answer.ok || answer.view.workspace.fingerprint === null) {
+      throw new Error('the map has no workspace')
+    }
+    return answer.view.workspace.fingerprint
+  }
+
+  it('starts from a map the previous worker drew, in the same workspace', async () => {
+    const storage = pluginStorage()
+    const fingerprint = await openMapFingerprint(storage)
+    const callRuntime = vi.fn().mockResolvedValue({ ok: true })
+    const answer = await worker(storage, { callRuntime }).start({
+      profileId: 'p',
+      expectedDigest: 'a'.repeat(64),
+      fingerprint
+    })
+    expect(answer).toEqual({ ok: true })
+    expect(callRuntime).toHaveBeenCalledWith(
+      'claudePlugins.profileStart',
+      { workspaceId: WORKSPACE_ID, profileId: 'p', expectedDigest: 'a'.repeat(64) },
+      expect.any(Number)
+    )
+  })
+
+  it('hands the panel neither the workspace id nor the key', async () => {
+    const storage = pluginStorage()
+    const text = JSON.stringify(await worker(storage).read())
+    expect(storage.stored()).toMatch(/^[0-9a-f]{64}$/)
+    expect(text).not.toContain(String(storage.stored()))
+    expect(text).not.toContain(WORKSPACE_ID)
+  })
+
+  it('checks the preflight for a map the previous worker drew', async () => {
+    const storage = pluginStorage()
+    const fingerprint = await openMapFingerprint(storage)
+    const callRuntime = vi.fn().mockResolvedValue({ status: 'checked', findings: [] })
+    await expect(
+      worker(storage, { callRuntime }).preflight({ profileId: 'p', fingerprint })
+    ).resolves.toEqual({ status: 'checked', findings: [] })
+  })
+
+  it('still refuses the start when another workspace is focused after the restart', async () => {
+    const storage = pluginStorage()
+    const fingerprint = await openMapFingerprint(storage)
+    const callRuntime = vi.fn()
+    const answer = await worker(storage, {
+      callRuntime,
+      focusedWorkspaceId: async () => 'other-id::/elsewhere'
+    }).start({ profileId: 'p', expectedDigest: 'a'.repeat(64), fingerprint })
+    expect(answer).toMatchObject({ ok: false, code: 'workspace_changed' })
+    expect(callRuntime).not.toHaveBeenCalled()
   })
 })
