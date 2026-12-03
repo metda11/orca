@@ -91,6 +91,12 @@ export const UNIVERSE_EN = {
     failedTitle: 'Not started',
     findings: 'Preflight found:',
     preflightFailed: 'The profile failed its check on this computer.',
+    // Why a start did not happen, by code (profile-start-failure-text.ts); main's English stays in its logs.
+    agentUnsupported: 'Profiles only apply to Claude.',
+    idInvalid: 'The profile id is invalid.',
+    launchFailed: (detail: string) => `The start failed: ${detail}`,
+    workspaceChanged: 'Another workspace is focused now. The map is redrawn for it; start again.',
+    inProgress: 'This profile is already starting.',
     refused: {
       no_workspace: 'Open a workspace to start a profile in it.',
       unknown: 'The profile no longer exists.',
