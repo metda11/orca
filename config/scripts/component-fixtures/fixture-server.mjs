@@ -13,6 +13,7 @@ import {
   serverLockPath,
   serverStatePath
 } from './fixture-paths.mjs'
+import { SERVER_READY_BUDGET_MS } from './fixture-server-liveness.mjs'
 
 const fixtureRegistryPath = path
   .join(repoRoot, 'src/renderer/src/component-fixtures/component-fixture-registry.ts')
@@ -164,7 +165,8 @@ async function main() {
   // Why parallel: browser launch and Vite startup are independent cold costs.
   const browserPromise = launchHeadlessBrowser()
   browserPromise.catch(() => {})
-  const session = { runner: null, lastActivity: Date.now(), stop: () => {} }
+  // Why Infinity: no idle shutdown before ready, since a cold start can outlast IDLE_SHUTDOWN_MS.
+  const session = { runner: null, lastActivity: Infinity, stop: () => {} }
   const vite = await createViteServer({
     configFile: 'config/vite.fixtures.config.ts',
     clearScreen: false,
@@ -198,6 +200,13 @@ async function main() {
   }
   session.stop = () => void stop()
   session.runner = createFixturePageRunner(baseUrl, browserPromise)
+  // Why: the cold dependency scan and Tailwind's source scan block this event loop for minutes on Windows;
+  // announce readiness only after a first page load, so clients wait on the start lock instead of probing.
+  await vite.environments.client.depsOptimizer?.scanProcessing
+  await session.runner.warmUp(performance.timeOrigin + SERVER_READY_BUDGET_MS).catch((error) => {
+    console.error(`[fixtures] warm-up failed: ${String(error?.message ?? error).split('\n')[0]}`)
+  })
+  session.lastActivity = Date.now()
 
   await writeFile(
     serverStatePath,

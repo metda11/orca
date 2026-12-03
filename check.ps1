@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-  Prüft die Fork-Bereiche (Agent-Profile, Claude-Plugins, Automations, unsere RPC-Teile, Settings, Profil-Plugin mit Editor und Universum): Typecheck und Tests.
+  Prüft die Fork-Bereiche (Agent-Profile, Claude-Plugins, Automations, unsere RPC-Teile, Settings, Profil-Plugin mit Editor und Universum, Start des Fixture-Servers): Typecheck und Tests.
 
 .DESCRIPTION
   Aktiviert wie start.ps1 Node 24 per fnm für diese Sitzung. Vitest läuft mit
@@ -81,7 +81,8 @@ Invoke-Step 'vitest (Fork-Bereiche)' {
     src/main/ipc/plugins/profile-editor-target-ipc.test.ts `
     src/main/runtime/terminal/launch/launch-agent-terminal-pane.test.ts `
     src/main/runtime/workspaces/startup/startup-pane-key.test.ts `
-    src/renderer/src/components/automations/authoring/automation-profile-weight.test.ts
+    src/renderer/src/components/automations/authoring/automation-profile-weight.test.ts `
+    config/scripts/component-fixtures
 }
 
 $editorPlugin = 'fork-plugins/agent-profile-editor'
