@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import type { Automation } from '../../../shared/automations/automation-definition'
 import type { GlobalSettings } from '../../../shared/settings/global-settings-types'
 import type { Repo } from '../../../shared/repository/repo-types'
@@ -6,12 +7,24 @@ import {
   AgentProfileLaunchError,
   type AgentProfileLaunchRequest
 } from '../../../shared/agent-profile/claude-profile-startup-args'
+import { makePaneKey } from '../../../shared/workspace-layout/stable-pane-id'
 import { resolveAgentProfileLaunchRequest } from '../../claude/agent-profile/agent-profile-launch-request'
 import { AutomationRunLaunchError } from './automation-launch'
 
 /** Run failure for a start that cannot carry the profile; a run without it would do less than configured. */
 export function automationAgentProfileRefusal(message: string): AutomationRunLaunchError {
   return new AutomationRunLaunchError(`Agent profile not applied: ${message}`)
+}
+
+/**
+ * The pane a run with a profile starts in, minted before the spawn so the run record can name it;
+ * undefined without a profile. Why: the header chip and the session binding find a run only by its
+ * pane, and the pane would otherwise exist only after the record is written.
+ */
+export function automationProfilePaneKey(
+  automation: Pick<Automation, 'agentProfileId'>
+): string | undefined {
+  return automation.agentProfileId ? makePaneKey(randomUUID(), randomUUID()) : undefined
 }
 
 /**
@@ -30,6 +43,8 @@ export async function prepareAutomationAgentProfile(args: {
       >
     | undefined
   userDataDir?: string
+  /** From `automationProfilePaneKey`; the terminal must start in exactly this pane. */
+  paneKey?: string
 }): Promise<AgentProfileLaunchRequest | undefined> {
   const { automation, repo, cwd } = args
   const id = automation.agentProfileId
@@ -43,6 +58,7 @@ export async function prepareAutomationAgentProfile(args: {
       repo,
       cwd,
       settings: args.settings,
+      ...(args.paneKey ? { paneKey: args.paneKey } : {}),
       ...(args.userDataDir ? { userDataDir: args.userDataDir } : {})
     })
   } catch (error) {

@@ -2,8 +2,16 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { parsePaneKey } from '../../../shared/workspace-layout/stable-pane-id'
+import {
+  readProfilePaneBindings,
+  readProfileRuns
+} from '../../claude-usage/loadout/profile-run-registry'
 import { AutomationRunLaunchError } from './automation-launch'
-import { prepareAutomationAgentProfile } from './automation-agent-profile-launch'
+import {
+  automationProfilePaneKey,
+  prepareAutomationAgentProfile
+} from './automation-agent-profile-launch'
 
 vi.mock('../../claude/configuration/claude-sideload-policy', () => ({
   readClaudeSideloadDisabled: () => Promise.resolve(false)
@@ -40,6 +48,24 @@ describe('prepareAutomationAgentProfile', () => {
     expect(JSON.parse(mcp)).toEqual({ mcpServers: { s: { command: 'x' } } })
   })
 
+  it('records the run on the pane the run starts in, so its header names the profile', async () => {
+    root = await mkdtemp(join(tmpdir(), 'orca-automation-profile-'))
+    const paneKey = automationProfilePaneKey({ agentProfileId: 'worker' })!
+    await prepareAutomationAgentProfile({
+      automation: { agentId: 'claude', agentProfileId: 'worker' },
+      repo: localRepo,
+      cwd: '/work/repo',
+      settings,
+      userDataDir: root,
+      paneKey
+    })
+    const [run] = await readProfileRuns(root)
+    expect(run).toMatchObject({ profileId: 'worker', paneKey })
+    await expect(readProfilePaneBindings(root)).resolves.toEqual({
+      [paneKey]: expect.objectContaining({ profileId: 'worker', profileName: 'Worker' })
+    })
+  })
+
   it('resolves a read-only central profile and hands it to the startup plan', async () => {
     root = await mkdtemp(join(tmpdir(), 'orca-automation-profile-'))
     const centralDir = join(root, 'central')
@@ -70,6 +96,14 @@ describe('prepareAutomationAgentProfile', () => {
         userDataDir: '/nowhere'
       })
     ).resolves.toBeUndefined()
+  })
+
+  it('mints a fresh pane for a run with a profile, none without', () => {
+    const first = automationProfilePaneKey({ agentProfileId: 'worker' })
+    const second = automationProfilePaneKey({ agentProfileId: 'worker' })
+    expect(parsePaneKey(first!)).not.toBeNull()
+    expect(second).not.toBe(first)
+    expect(automationProfilePaneKey({})).toBeUndefined()
   })
 
   it.each([

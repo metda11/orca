@@ -79,6 +79,8 @@ Invoke-Step 'vitest (Fork-Bereiche)' {
     src/shared/settings src/renderer/src/components/agent-profile `
     src/renderer/src/lib/agent-session/launch/profile src/cli/agent-profile-editor-client `
     src/main/ipc/plugins/profile-editor-target-ipc.test.ts `
+    src/main/runtime/terminal/launch/launch-agent-terminal-pane.test.ts `
+    src/main/runtime/workspaces/startup/startup-pane-key.test.ts `
     src/renderer/src/components/automations/authoring/automation-profile-weight.test.ts
 }
 
