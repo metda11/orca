@@ -48,7 +48,7 @@ describe('resolveAgentProfileLaunchRequest', () => {
     })
   })
 
-  it('records a run without a pane when the caller names none (automation runs)', async () => {
+  it('records a run without a pane when the caller names none', async () => {
     const dir = await resolve()
 
     const [run] = await readProfileRuns(dir)

@@ -12,6 +12,7 @@ import { deriveRemoteRuntimeTerminalCreateHandle } from '../identity/remote-runt
 import { withTimeoutResult } from '../../../../shared/concurrency/promise-timeout-fallback'
 import { PTY_CONTROLLER_LIST_TIMEOUT_MS } from '../lifecycle/pty-controller-inventory-budget'
 import { ownerSurfacing } from './terminal-presentation'
+import { paneIdentity } from '../identity/runtime-terminal-pane-identity'
 import {
   type ResolvedWorktree,
   inferWorktreeIdFromPtyId
@@ -192,6 +193,8 @@ export abstract class OrcaRuntimeWithTerminalCreateDeduplication extends OrcaRun
       sessionOptions?: Readonly<Record<string, SessionOptionValue>>
       extraAgentArgs?: string
       agentProfile?: AgentProfileLaunchRequest
+      /** A caller-minted `tabId:leafId` to start in; a live pane under it is refused, not attached. */
+      paneKey?: string
       suppressStartupUpdatePrompt?: boolean
       /** Run now is the user's act; a scheduled run is background and a stopped WSL distro holds it. */
       wslUserAct?: true
@@ -220,6 +223,7 @@ export abstract class OrcaRuntimeWithTerminalCreateDeduplication extends OrcaRun
         ...(opts.sessionOptions !== undefined ? { sessionOptions: opts.sessionOptions } : {}),
         ...(opts.extraAgentArgs !== undefined ? { extraAgentArgs: opts.extraAgentArgs } : {}),
         ...(opts.agentProfile ? { agentProfile: opts.agentProfile } : {}),
+        ...(opts.paneKey ? { ...paneIdentity(opts.paneKey), requireFreshPane: true } : {}),
         ...(prompt && commandPrompt ? { startupPrompt: prompt } : {}),
         startupPromptCarry: 'force-line',
         startupPromptDelivery: 'auto-submit',

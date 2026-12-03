@@ -11,7 +11,10 @@ import type { AutomationRun } from '../../../shared/automations/history/automati
 import { findReusableAutomationRun } from '../../../shared/automations/history/automation-session-reuse'
 import type { GlobalSettings } from '../../../shared/settings/global-settings-types'
 import { requireWorkspaceId, resolveLocalExistingWorkspace } from './automation-existing-workspace'
-import { prepareAutomationAgentProfile } from './automation-agent-profile-launch'
+import {
+  automationProfilePaneKey,
+  prepareAutomationAgentProfile
+} from './automation-agent-profile-launch'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import { deliverTerminalAgentLaunchPrompt } from '../../runtime/rpc/methods/agent-launch/agent-launch-terminal-prompt'
 import { AutomationRunLaunchError, type AutomationLaunch } from './automation-launch'
@@ -73,11 +76,14 @@ export async function launchAutomationTerminalAgent(
     }
   }
   // Why: written before any terminal opens, so a refused profile leaves no run terminal behind.
+  // Its run record names the pane the terminal will start in (fork: header chip, session binding).
+  const profilePaneKey = automationProfilePaneKey(automation)
   const agentProfile = await prepareAutomationAgentProfile({
     automation,
     repo: target.repo,
     cwd: selectedWorkspace?.path ?? target.repo.path,
-    settings: request.settings
+    settings: request.settings,
+    ...(profilePaneKey ? { paneKey: profilePaneKey } : {})
   })
   const execution: AgentLaunchSurfaceExecution = {
     runtime,
@@ -108,6 +114,7 @@ export async function launchAutomationTerminalAgent(
           },
           ...create,
           ...(agentProfile ? { startupAgentProfile: agentProfile } : {}),
+          ...(profilePaneKey ? { startupPaneKey: profilePaneKey } : {}),
           startupAgent,
           ...(startupPrompt ? { startupPrompt } : {})
         })
@@ -155,6 +162,7 @@ export async function launchAutomationTerminalAgent(
             suppressStartupUpdatePrompt: true,
             ...automationTerminalLaunchInputs(automation),
             ...(agentProfile ? { agentProfile } : {}),
+            ...(profilePaneKey ? { paneKey: profilePaneKey } : {}),
             // Run now is the user's act and may start a stopped WSL distro; a scheduled run never does.
             ...(run.trigger === 'scheduled' ? {} : { wslUserAct: true as const }),
             surfaceOwner: false
