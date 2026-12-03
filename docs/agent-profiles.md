@@ -220,11 +220,16 @@ flowchart LR
 - Die Panels sehen von MCP-Configs nur die **Namen**; Configs mit Tokens verlassen den Hauptprozess
   nie. Beim Übernehmen eines Arbeitsbereichs- oder Plugin-Servers schickt das Panel nur Name und Quelle,
   Main liest und kopiert die Config. Der Auth-Token der Runtime bleibt im Worker.
-- Das Panel bekommt nie die rohe Workspace-ID, nur einen Fingerabdruck. Beim Start prüft der Worker
-  neu und startet nur im noch fokussierten Workspace. Der Fingerabdruck ist ein HMAC der ID mit einem
-  zufälligen Schlüssel, den der Worker im eigenen Plugin-Speicher ablegt (Recht `storage:own`, das Panel
-  bekommt ihn nie). Orca beendet den Worker nach fünf Minuten Leerlauf; der nächste liest denselben
-  Schlüssel, so startet eine offen gelassene Karte weiter im selben Workspace (#156).
+- Der Worker gibt dem Panel nie die rohe Workspace-ID, nur einen Fingerabdruck. Beim Start prüft der
+  Worker neu und startet nur im noch fokussierten Workspace. Der Fingerabdruck ist ein HMAC der ID mit
+  einem zufälligen Schlüssel, den der Worker im eigenen Plugin-Speicher ablegt (Recht `storage:own`); auch
+  den Schlüssel schickt der Worker nie ans Panel. Orca beendet den Worker nach fünf Minuten Leerlauf; der
+  nächste liest denselben Schlüssel, so startet eine offen gelassene Karte weiter im selben Workspace
+  (#156). Für den Schlüssel ist das eine Regel dieses Plugins, keine Grenze, die Orca durchsetzt:
+  `storage:own` gilt für alle Oberflächen eines Plugins, ein Panel könnte ihn selbst lesen (eine
+  Workspace-ID mit Pfad hält Orca dagegen selbst von Panels fern). Darum ruft kein Panel `storage.*` auf
+  (der Entwurf liegt im Panel-Zustand, einer eigenen Datei); der Test `test/panel-storage.test.ts` des
+  Plugins prüft das.
 - Ein Entwurf bleibt beim Schließen des Panels im Plugin-Speicher erhalten.
 - Sprung aus dem Picker: Orca merkt sich das markierte Profil eine Minute lang und gibt es dem Editor
   einmal (`profileEditorTakeTarget`); ein schon offener Editor wird direkt angestoßen.

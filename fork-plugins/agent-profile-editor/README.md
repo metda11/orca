@@ -102,12 +102,20 @@ warning tone and labelled "MCP estimated").
 
 Start goes through Orca's runtime socket (`claudePlugins.profileStart`), not through the host call
 `agent.launch`, because that call takes no profile. The trusted-worker approval is what allows this, plus the
-checks in Orca's main process (known profile, digest, local workspace, no account link). The panel never gets
-the workspace id: it holds a fingerprint of it, and the worker starts only in the workspace that still
-matches. The fingerprint is an HMAC of the id with a random key the worker keeps in the plugin's own storage
-(`storage:own`); the panel never gets the key either. Orca stops an idle worker after five minutes, and the
-next one reads the same key, so a map left open still starts in its workspace (#156). Without the storage the
-worker uses a key of its own, and a map older than the worker is refused as "another workspace".
+checks in Orca's main process (known profile, digest, local workspace, no account link). The worker never
+posts the workspace id to a panel: the panel holds a fingerprint of it, and the worker starts only in the
+workspace that still matches. The fingerprint is an HMAC of the id with a random key the worker keeps in the
+plugin's own storage (`storage:own`); the worker never posts the key either. Orca stops an idle worker after
+five minutes, and the next one reads the same key, so a map left open still starts in its workspace (#156).
+
+For the key this is how the plugin is written, not a boundary Orca enforces: `storage:own` holds for every
+surface of a plugin, so a panel could call `storage.get` itself (a workspace id that carries a path Orca keeps
+from panels on its own). No panel does; panels never call `storage.*` (their drafts are panel state,
+`persist: 'plugin'`, a separate file), and `test/panel-storage.test.ts` fails if a panel source starts to. Orca answers a storage file it cannot read
+for the moment (a virus scanner holding it) like an empty one, so a worker that finds no key looks again
+after 200 ms before it writes a new one. Only if Orca fails to read or write the storage (a host error, not
+expected in normal use) does the worker use a key of its own; a map older than that worker is then refused as
+"another workspace".
 
 ## Profile solar system
 

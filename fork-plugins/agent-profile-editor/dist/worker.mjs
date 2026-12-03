@@ -759,19 +759,27 @@ var WORKSPACE_FINGERPRINT_KEY = "workspaceFingerprintKey";
 var KEY_PATTERN = /^[0-9a-f]{64}$/;
 var LABEL = "agent-profile-editor/workspace-fingerprint/v1\n";
 var SHORT_LIVED = "Workspace fingerprints last only as long as this worker:";
+var SECOND_LOOK_MS = 200;
 var randomKey = () => randomBytes(32).toString("hex");
+var sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+var storedKey = (value) => typeof value === "string" && KEY_PATTERN.test(value) ? value : null;
 function createWorkspaceFingerprints(deps) {
   const newKey = deps.newKey ?? randomKey;
+  const pause = deps.pause ?? sleep;
   let key = null;
   async function loadKey() {
     let stored;
     try {
-      stored = await deps.store.get();
+      stored = storedKey(await deps.store.get());
+      if (stored === null) {
+        await pause(SECOND_LOOK_MS);
+        stored = storedKey(await deps.store.get());
+      }
     } catch {
       deps.log?.(`${SHORT_LIVED} the plugin storage could not be read.`);
       return newKey();
     }
-    if (typeof stored === "string" && KEY_PATTERN.test(stored)) {
+    if (stored !== null) {
       return stored;
     }
     const fresh = newKey();
