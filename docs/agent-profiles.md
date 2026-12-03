@@ -134,7 +134,13 @@ und im Sonnensystem in Orcas UI-Sprache. Scheitert der Start selbst, nennt die K
 dahinter unübersetzt. Automations behalten ihre englischen Gründe im Lauf-Protokoll und beim Speichern.
 
 Abgelehnt werden immer: andere Agents als Claude, Chats, Remote-/WSL-/Web-Hosts, Prompts, die auf
-den Agent warten, Profile mit `accountId`, unbekannte IDs.
+den Agent warten, Profile mit `accountId`, unbekannte IDs. WSL heißt auch: ein Workspace mit
+Windows-Pfad, dessen Terminal in WSL läuft (Windows-Shell `wsl.exe` in den Einstellungen,
+Shell-Override `wsl.exe` oder Projekt-Runtime WSL). Claude in WSL liest die Profildateien unter dem
+Windows-Pfad von Orcas userData nicht. Der Picker sieht dort nur den Pfad und erscheint; Main lehnt
+den Start beim Öffnen des Terminals ab, bevor Profildateien geschrieben werden (#122). Braucht die
+Projekt-Runtime eine Reparatur, scheitert der Start mit derselben Meldung wie ohne Profil, ebenfalls
+bevor Profildateien oder ein Lauf geschrieben werden (kein Profil-Chip ohne laufendes Claude).
 
 ## Start-Picker
 
@@ -155,8 +161,8 @@ Agent-Knopf des schwebenden Terminals, sofern Claude dort als Terminal startet u
   zurück auf Direktstart ohne Profil. Die Wahl gilt je Rechner; die Menü-Starts fragen immer, dort
   lässt sie sich wieder einschalten.
 
-Kein Picker erscheint bei Chats, anderen Agents, Remote/WSL/Web und Workspaces, die nicht auf diesem
-Rechner liegen. Nach dem Start zeigt die Pane-Kopfzeile den **Profil-Chip**. Ein Pane mit Chip
+Kein Picker erscheint bei Chats, anderen Agents, Remote/WSL-Pfad/Web und Workspaces, die nicht auf
+diesem Rechner liegen (eine WSL-Shell auf einem Windows-Pfad: siehe oben). Nach dem Start zeigt die Pane-Kopfzeile den **Profil-Chip**. Ein Pane mit Chip
 hält die Kopfzeile frei (wie bei Pane-Titel und Bild-Chips): das Terminal beginnt eine Zeile tiefer,
 der Chip verdeckt keine Ausgabe, auch wenn die Tab-Gruppe nicht fokussiert ist.
 
