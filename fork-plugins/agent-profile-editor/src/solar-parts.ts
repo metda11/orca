@@ -16,7 +16,7 @@ import {
   state,
   weightText
 } from './solar-store'
-import { findingText, formatTokens, M, S, U } from './solar-catalogs'
+import { findingText, formatTokens, M, S, startFailureText, U } from './solar-catalogs'
 
 export function weightsNote(view: UniverseView): HTMLElement | null {
   const { weights } = view
@@ -89,12 +89,7 @@ function startResult(profileId: string): HTMLElement | null {
     return null
   }
   const { answer } = start
-  const text =
-    answer.code === 'runtime_failed'
-      ? U.start.runtime[answer.error.kind]
-      : answer.code === 'preflight_failed' && answer.findings?.length
-        ? U.start.preflightFailed
-        : answer.message || U.start.runtime.failed
+  const text = startFailureText(answer)
   const findings = 'findings' in answer ? (answer.findings ?? []) : []
   return el(
     'div',

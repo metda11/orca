@@ -79,15 +79,13 @@ function unusedPluginTips(report, scope) {
 
 // src/shared/agent-profile/profile-context-weight.ts
 var ESTIMATED_TOKENS_PER_MCP_SERVER = 3e3;
+function profileLoadsPlugin(chosen, plugin2) {
+  return chosen ? chosen.has(plugin2.id) || plugin2.scope === "synced" && plugin2.enabled : plugin2.enabled;
+}
 function weighProfileContext(profile, inventory, measurements) {
   const chosen = profile.enabledPlugins ? new Set(profile.enabledPlugins) : null;
   const installed = new Set(inventory.plugins.map((plugin2) => plugin2.id));
-  const active = inventory.plugins.filter(
-    (plugin2) => chosen ? (
-      // Org-synced plugins load whatever enabledPlugins says.
-      chosen.has(plugin2.id) || plugin2.scope === "synced"
-    ) : plugin2.enabled
-  );
+  const active = inventory.plugins.filter((plugin2) => profileLoadsPlugin(chosen, plugin2));
   const measuredPlugins = [];
   const pending = [];
   for (const plugin2 of active) {
@@ -502,11 +500,18 @@ function parseNewMcpServerForm(form, takenNames) {
 function pluginMcpServerKey(pluginName, server) {
   return `plugin_${pluginName}_${server}`.replace(/[^A-Za-z0-9_-]/g, "_");
 }
+function unapprovedWorkspaceMcpServers(inventory) {
+  const approved = new Set(inventory.approvedWorkspaceMcpServers ?? []);
+  return inventory.workspaceMcpServers.filter((name) => !approved.has(name));
+}
 function mcpServerCandidates(inventory, workspaceCwd) {
   const candidates = [];
   if (workspaceCwd) {
+    const unapproved = new Set(unapprovedWorkspaceMcpServers(inventory));
     for (const name of inventory.workspaceMcpServers) {
-      candidates.push({ name, source: { kind: "workspace", cwd: workspaceCwd, name } });
+      if (!unapproved.has(name)) {
+        candidates.push({ name, source: { kind: "workspace", cwd: workspaceCwd, name } });
+      }
     }
   }
   for (const plugin2 of inventory.plugins) {
@@ -541,11 +546,24 @@ function withStrict(draft, strict) {
 }
 function pluginRows(draft, reading) {
   const { plugins } = reading.inventory;
+  const chosen = draft.enabledPlugins ? new Set(draft.enabledPlugins) : null;
   const rows = plugins.map((plugin2) => {
     const status = pluginMeasurementStatus(plugin2.id, reading);
     const locked = plugin2.scope === "synced";
-    const chosen = draft.enabledPlugins;
-    const on2 = locked || (chosen ? chosen.includes(plugin2.id) : plugin2.enabled);
+    const on2 = profileLoadsPlugin(chosen, plugin2);
+    const onByProfile = locked && on2 && !plugin2.enabled;
+    const row = {
+      id: plugin2.id,
+      name: plugin2.name,
+      on: on2,
+      locked,
+      onByProfile,
+      notInstalled: false,
+      status
+    };
+    if (locked && !on2) {
+      return { ...row, measuredDelta: 0, estimatedDelta: 0 };
+    }
     const withPlugin = weigh(
       togglePluginInDraft(draft, reading.inventory, plugin2.id, true),
       reading
@@ -554,12 +572,7 @@ function pluginRows(draft, reading) {
     const strict = draft.mcpServerNames !== null;
     const deltaOf = (pick) => without ? pick(withPlugin) - pick(without) : 0;
     return {
-      id: plugin2.id,
-      name: plugin2.name,
-      on: on2,
-      locked,
-      notInstalled: false,
-      status,
+      ...row,
       measuredDelta: status !== "measured" ? null : locked ? reading.measurements[plugin2.id] ?? 0 : deltaOf((weight) => weight.measured.tokens),
       estimatedDelta: locked ? strict ? 0 : lockedServerEstimate(withPlugin, plugin2.name) : deltaOf((weight) => weight.estimated.tokens)
     };
@@ -572,6 +585,7 @@ function pluginRows(draft, reading) {
         name: id,
         on: true,
         locked: false,
+        onByProfile: false,
         notInstalled: true,
         status: "none",
         measuredDelta: 0,
@@ -617,15 +631,33 @@ function mcpRows(draft, reading, workspaceCwd) {
     estimatedDelta: strict && chosen.has(name) ? ESTIMATED_TOKENS_PER_MCP_SERVER : 0
   }));
   if (strict) {
+    const unapproved = new Set(workspaceCwd ? unapprovedWorkspaceMcpServers(reading.inventory) : []);
+    const isUnapproved = (source) => source.kind === "workspace" && source.cwd === workspaceCwd && unapproved.has(source.name);
+    const listed = new Set(rows.map((row) => row.name));
     for (const { name, source } of strictMcpServerCandidates(draft, reading, workspaceCwd)) {
       const on2 = chosen.has(name);
+      const blocked = isUnapproved(source);
+      listed.add(name);
       rows.push({
         name,
         source: source.kind,
         on: on2,
-        switchable: true,
+        switchable: !blocked || on2,
+        ...blocked ? { unapproved: true } : {},
         estimatedDelta: on2 ? ESTIMATED_TOKENS_PER_MCP_SERVER : 0
       });
+    }
+    for (const name of unapproved) {
+      if (!listed.has(name)) {
+        rows.push({
+          name,
+          source: "workspace",
+          on: false,
+          switchable: false,
+          unapproved: true,
+          estimatedDelta: 0
+        });
+      }
     }
     return rows;
   }
@@ -659,7 +691,12 @@ function profileWeightBar(draft, reading) {
   const current = weigh2(draft);
   const everything = weigh2({
     ...draft,
-    enabledPlugins: reading.inventory.plugins.map((plugin2) => plugin2.id),
+    enabledPlugins: [
+      .../* @__PURE__ */ new Set([
+        ...draft.enabledPlugins ?? [],
+        ...reading.inventory.plugins.filter((plugin2) => plugin2.scope !== "synced").map((plugin2) => plugin2.id)
+      ])
+    ],
     mcpServerNames: null
   });
   const maximum = everything.measured.tokens + everything.estimated.tokens + draft.profileMcpServerNames.length * ESTIMATED_TOKENS_PER_MCP_SERVER;
@@ -766,6 +803,8 @@ var MESSAGES_DE = {
     backToDefault: "Zur\xFCck zum Claude-Standard",
     firstSwitchNote: "Ein geschaltetes Plugin macht aus dem Claude-Standard eine feste Liste: Sp\xE4ter installierte Plugins bleiben f\xFCr dieses Profil aus.",
     organization: "Organisation \u2013 l\xE4dt immer",
+    organizationOff: "Organisation \u2013 in Claudes Einstellungen aus",
+    organizationByProfile: "Organisation \u2013 in Claudes Einstellungen aus, in diesem Profil an",
     notInstalled: "Nicht installiert",
     empty: "Keine Plugins installiert.",
     switchLabel: (name) => `Plugin ${name}`
@@ -788,8 +827,9 @@ var MESSAGES_DE = {
     fromWorkspace: "aus dem Arbeitsbereich",
     newServer: "neu, noch nicht gespeichert",
     notLoaded: "nicht geladen",
+    unapproved: "in Claude f\xFCr diesen Ordner nicht freigegeben",
     readOnlyNote: "Server aus Plugins und dem Arbeitsbereich folgen den Plugin-Schaltern. Schalte \u201ENur Profil-Server laden\u201C ein, um sie einzeln zu w\xE4hlen.",
-    copyNote: "Beim Speichern kopiert Orca die Konfiguration eines Arbeitsbereichs- oder Plugin-Servers ins Profil. Sp\xE4tere \xC4nderungen an der .mcp.json oder ein Plugin-Update erreichen die Kopie nicht; die Startpr\xFCfung meldet ein verschobenes Skript. Ein kopierter Server aus dem Arbeitsbereich startet danach in jedem Arbeitsbereich, in dem dieses Profil startet, und Claudes Freigabe f\xFCr die .mcp.json-Server des Repositorys gilt nicht f\xFCr die Kopie: Kopiere nur aus einem Repository, dem du vertraust.",
+    copyNote: "Beim Speichern kopiert Orca die Konfiguration eines Arbeitsbereichs- oder Plugin-Servers ins Profil. Sp\xE4tere \xC4nderungen an der .mcp.json oder ein Plugin-Update erreichen die Kopie nicht; die Startpr\xFCfung meldet ein verschobenes Skript. Ein kopierter Server aus dem Arbeitsbereich startet danach in jedem Arbeitsbereich, in dem dieses Profil startet. Darum lassen sich nur Server kopieren, die du in Claude f\xFCr diesen Ordner freigegeben hast: in Claudes R\xFCckfrage oder per enabledMcpjsonServers in deinen eigenen Einstellungen. Die .claude/settings.json des Repositorys z\xE4hlt nicht. Eine Freigabe in deinen eigenen oder verwalteten Einstellungen gilt f\xFCr jedes Repository: Kopiere nur aus einem Repository, dem du vertraust.",
     switchLabel: (name) => `MCP-Server ${name}`,
     add: {
       open: "Server hinzuf\xFCgen",
@@ -847,6 +887,7 @@ var MESSAGES_DE = {
       not_found: "Das Profil gibt es nicht mehr.",
       conflict: "Das Profil wurde ge\xE4ndert, nachdem du mit dem Bearbeiten begonnen hast.",
       unknown_mcp_server: "Ein MCP-Server lie\xDF sich dort, wo er gew\xE4hlt wurde, nicht lesen: im Profil, in der .mcp.json des Arbeitsbereichs oder im Plugin.",
+      unapproved_mcp_server: "Ein MCP-Server aus dem Arbeitsbereich ist in Claude f\xFCr seinen Ordner nicht freigegeben oder dort abgelehnt. Gib ihn in Claude frei und speichere erneut.",
       invalid_mcp_server: "Ein neuer MCP-Server ist ung\xFCltig: Werte f\xFCr Umgebung und Header m\xFCssen ${VARIABLE}-Verweise sein.",
       unavailable: "Dieses Orca kann keine Profile speichern."
     },
@@ -949,6 +990,8 @@ var MESSAGES_EN = {
     backToDefault: "Back to Claude default",
     firstSwitchNote: "Switching one plugin turns the Claude default into a fixed list: plugins you install later stay off for this profile.",
     organization: "Organization \u2013 always loads",
+    organizationOff: "Organization \u2013 off in Claude\u2019s settings",
+    organizationByProfile: "Organization \u2013 off in Claude\u2019s settings, on in this profile",
     notInstalled: "Not installed",
     empty: "No plugins are installed.",
     switchLabel: (name) => `Plugin ${name}`
@@ -971,8 +1014,9 @@ var MESSAGES_EN = {
     fromWorkspace: "from the workspace",
     newServer: "new, not saved yet",
     notLoaded: "not loaded",
+    unapproved: "not approved in Claude for this folder",
     readOnlyNote: "Servers of plugins and the workspace follow the plugin switches. Turn on \u201CLoad only profile servers\u201D to pick them one by one.",
-    copyNote: "Saving copies the config of a workspace or plugin server into the profile. Later changes to the .mcp.json or a plugin update do not reach the copy; the start check reports a script that moved. A copied workspace server then starts in every workspace this profile starts in, and Claude\u2019s approval of the repository\u2019s .mcp.json servers does not cover the copy: copy only from a repository you trust.",
+    copyNote: "Saving copies the config of a workspace or plugin server into the profile. Later changes to the .mcp.json or a plugin update do not reach the copy; the start check reports a script that moved. A copied workspace server then starts in every workspace this profile starts in, so only servers you approved in Claude for this folder can be copied: in Claude\u2019s prompt, or in enabledMcpjsonServers of your own settings. The repository\u2019s own .claude/settings.json does not count. An approval in your own or managed settings covers every repository: copy only from a repository you trust.",
     switchLabel: (name) => `MCP server ${name}`,
     add: {
       open: "Add server",
@@ -1030,6 +1074,7 @@ var MESSAGES_EN = {
       not_found: "The profile does not exist any more.",
       conflict: "The profile was changed after you started editing.",
       unknown_mcp_server: "An MCP server could not be read where it was picked: the profile, the workspace .mcp.json or the plugin.",
+      unapproved_mcp_server: "A workspace MCP server is not approved in Claude for its folder, or rejected there. Approve it in Claude, then save again.",
       invalid_mcp_server: "A new MCP server is not valid: environment and header values must be ${VARIABLE} references.",
       unavailable: "This Orca cannot store profiles."
     },
@@ -1863,6 +1908,12 @@ function pluginDelta(row, locale) {
   }
   return parts.length > 0 ? parts.join(" \xB7 ") : M.delta.none;
 }
+function organizationBadge(row) {
+  if (!row.on) {
+    return M.plugins.organizationOff;
+  }
+  return row.onByProfile ? M.plugins.organizationByProfile : M.plugins.organization;
+}
 function PluginRow(props) {
   const { row, tip } = props;
   return /* @__PURE__ */ jsxs(Stack, { gap: "xs", children: [
@@ -1877,11 +1928,11 @@ function PluginRow(props) {
         }
       ),
       /* @__PURE__ */ jsxs(Row, { gap: "xs", align: "center", children: [
-        row.locked ? /* @__PURE__ */ jsx(Badge, { tone: "neutral", children: M.plugins.organization }) : null,
+        row.locked ? /* @__PURE__ */ jsx(Badge, { tone: "neutral", children: organizationBadge(row) }) : null,
         row.notInstalled && props.inventoryKnown ? /* @__PURE__ */ jsx(Badge, { tone: "warning", children: M.plugins.notInstalled }) : null
       ] })
     ] }),
-    /* @__PURE__ */ jsx(Text, { size: "xs", muted: true, children: row.notInstalled || !props.weightsKnown ? M.delta.none : pluginDelta(row, props.locale) }),
+    /* @__PURE__ */ jsx(Text, { size: "xs", muted: true, children: row.notInstalled || !props.weightsKnown || row.locked && !row.on ? M.delta.none : pluginDelta(row, props.locale) }),
     tip ? /* @__PURE__ */ jsx(Row, { children: /* @__PURE__ */ jsx(Badge, { tone: "warning", children: M.tip.badge(tip.runs) }) }) : null
   ] });
 }
@@ -1952,6 +2003,7 @@ function McpSwitches(props) {
         ),
         /* @__PURE__ */ jsx(Text, { size: "xs", muted: true, children: [
           mcpNote(row),
+          row.unapproved ? M.mcp.unapproved : null,
           !row.on && row.source !== "profile" ? M.mcp.notLoaded : null,
           props.weightsKnown && row.estimatedDelta > 0 ? M.delta.estimated(formatTokens(row.estimatedDelta, locale)) : null
         ].filter((part) => part !== null).join(" \xB7 ") })

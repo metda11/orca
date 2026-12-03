@@ -1,8 +1,12 @@
 import type { GlobalSettings } from '../../../shared/settings/global-settings-types'
+import type { ProjectExecutionRuntimeResolution } from '../../../shared/execution-host/project-execution-runtime'
+import type { LocalPtySettings } from '../../workspaces/execution-host/local-project-runtime-pty-options'
 import {
   loadAgentProfileCatalog,
   type AgentProfileSettingsStore
 } from './agent-profile-catalog-service'
+import { assertAgentProfileHostIsLocal } from './agent-profile-host-check'
+import { resolveAgentProfileSpawnRuntime } from './agent-profile-spawn-runtime'
 import {
   detachAgentProfileFromPane,
   prepareAgentProfileForPtySpawn
@@ -17,18 +21,35 @@ import {
 export async function applyAgentProfileToPtySpawn(args: {
   /** Taken from the spawn env by `takeAgentProfileSpawnEnv`; undefined is a start without a profile. */
   profileId: string | undefined
-  spawn: { connectionId?: string | null; cwd?: string }
+  spawn: {
+    connectionId?: string | null
+    cwd?: string
+    shellOverride?: string
+    projectRuntime?: ProjectExecutionRuntimeResolution
+  }
   paneKey: string | null
   deps: {
     store?: AgentProfileSettingsStore
-    getSettings?: () => Pick<GlobalSettings, 'agentProfiles'>
+    getSettings?: () => Pick<GlobalSettings, 'agentProfiles'> & LocalPtySettings
   }
 }): Promise<void> {
   if (args.profileId === undefined) {
     detachAgentProfileFromPane(args.paneKey)
     return
   }
-  const { deps } = args
+  const { deps, spawn } = args
+  // Why: the renderer only sees a `\\wsl$` path; a WSL shell on a Windows path would get Windows
+  // profile paths. Same check as main's own starts, before any profile file is written (#122).
+  // A remote spawn is refused by the preparation; this machine's shell settings do not describe it.
+  if (!spawn.connectionId) {
+    const runtime = resolveAgentProfileSpawnRuntime({ spawn, settings: deps.getSettings?.() })
+    // Why thrown here: the preflight resolves the same runtime and fails the spawn with this error;
+    // failing first keeps the files and the pane's run record (its chip) from a PTY that never starts.
+    if (runtime instanceof Error) {
+      throw runtime
+    }
+    assertAgentProfileHostIsLocal({ cwd: spawn.cwd, runtime })
+  }
   await prepareAgentProfileForPtySpawn({
     profileId: args.profileId,
     connectionId: args.spawn.connectionId,

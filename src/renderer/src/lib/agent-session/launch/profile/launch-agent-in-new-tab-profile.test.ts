@@ -1,4 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import deCatalog from '@/i18n/locales/de.json'
+import { i18n } from '@/i18n/i18n'
 import { AGENT_PROFILE_SPAWN_ENV } from '../../../../../../shared/agent-profile/agent-profile-spawn-carrier'
 import type { ClaudeAgentProfile } from '../../../../../../shared/agent-profile/agent-profile-types'
 
@@ -168,6 +170,26 @@ describe('profile start through launchAgentInNewTab', () => {
     expect(startupNeedsWindowSpawn(startup as never)).toBe(true)
   })
 
+  it("starts a profile with a permission mode without Orca's skip-permissions (#84)", () => {
+    const planOnly: ClaudeAgentProfile = { id: 'plan', name: 'Plan only', permissionMode: 'plan' }
+    const commandFor = (agentProfileId?: string) => {
+      const next = freshStore()
+      Object.assign(next.settings, {
+        agentPermissionDefault: 'full-access',
+        agentProfiles: [profile, planOnly]
+      })
+      hoisted.store = next
+      // A menu start passes no args, so the permission from Settings applies.
+      launch({ agent: 'claude', worktreeId: 'wt-1', ...(agentProfileId ? { agentProfileId } : {}) })
+      return pendingStartup(next).command
+    }
+    expect(commandFor()).toContain('--dangerously-skip-permissions')
+    expect(commandFor('p1')).toContain('--dangerously-skip-permissions')
+    const plan = commandFor('plan')
+    expect(plan).toMatch(/--permission-mode'? '?plan/)
+    expect(plan).not.toContain('--dangerously-skip-permissions')
+  })
+
   it('leaves a start without a profile free of the marker', () => {
     launch({ agent: 'claude', worktreeId: 'wt-1' })
     const startup = pendingStartup(store)
@@ -201,5 +223,30 @@ describe('profile start through launchAgentInNewTab', () => {
     launch({ agent: 'codex', worktreeId: 'wt-1', agentProfileId: 'p1' })
     expect(store.createTab).not.toHaveBeenCalled()
     expect(hoisted.refusals).toHaveLength(1)
+  })
+
+  it('words the refusal in the UI language (#104)', async () => {
+    i18n.addResourceBundle('de', 'translation', deCatalog, true, true)
+    await i18n.changeLanguage('de')
+    try {
+      launch({ agent: 'codex', worktreeId: 'wt-1', agentProfileId: 'p1' })
+      launch({
+        agent: 'claude',
+        worktreeId: 'wt-1',
+        agentProfileId: 'p1',
+        prompt: 'go',
+        promptDelivery: 'submit-after-ready'
+      })
+      hoisted.wsl = true
+      launch({ agent: 'claude', worktreeId: 'wt-1', agentProfileId: 'p1' })
+      expect(hoisted.refusals).toEqual([
+        'Agent-Profile gelten nur für Claude.',
+        'Agent-Profile können nicht mit einem Prompt starten, der auf den Agenten wartet.',
+        'Agent-Profile starten nur auf diesem Computer, nicht auf einem Remote-Host, in WSL oder im Web-Client.'
+      ])
+    } finally {
+      await i18n.changeLanguage('en')
+      i18n.removeResourceBundle('de', 'translation')
+    }
   })
 })

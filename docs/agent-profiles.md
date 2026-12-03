@@ -66,22 +66,37 @@ Ein Profil ist JSON. Jedes weggelassene Feld heißt „Claude-Standard beibehalt
 }
 ```
 
-| Feld                                                                               | Wirkung beim Start                                                                                                 |
-| ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| `group`, `description`, `permissionsNote`                                          | Nur Anzeige (Rolle, „Wofür“, Rechte-Hinweis). Erreichen nie die Startargumente.                                    |
-| `enabledPlugins`                                                                   | Diese Plugins sind an, **alle anderen installierten aus** (Ausnahme: org-synchronisierte Plugins bleiben geladen). |
-| `pluginDirs`                                                                       | Zusätzliche Plugin-Ordner (`--plugin-dir`).                                                                        |
-| `mcpServers`                                                                       | Strikter MCP-Scope: nur diese Server laden.                                                                        |
-| `model`, `permissionMode`, `allowedTools`, `disallowedTools`, `appendSystemPrompt` | Werden zu den entsprechenden Claude-Flags. Ein im Menü explizit gewähltes Modell oder Rechte gewinnen trotzdem.    |
-| `accountId`                                                                        | Bindet an ein Claude-Konto. Solche Profile werden im Picker angezeigt, aber nicht gestartet, und nie bearbeitet.   |
+| Feld                                                             | Wirkung beim Start                                                                                               |
+| ---------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `group`, `description`, `permissionsNote`                        | Nur Anzeige (Rolle, „Wofür“, Rechte-Hinweis). Erreichen nie die Startargumente.                                  |
+| `enabledPlugins`                                                 | Diese Plugins sind an, **alle anderen installierten aus** (Ausnahme: org-synchronisierte Plugins, siehe unten).  |
+| `pluginDirs`                                                     | Zusätzliche Plugin-Ordner (`--plugin-dir`).                                                                      |
+| `mcpServers`                                                     | Strikter MCP-Scope: nur diese Server laden.                                                                      |
+| `model`, `allowedTools`, `disallowedTools`, `appendSystemPrompt` | Werden zu den entsprechenden Claude-Flags. Ein im Menü explizit gewähltes Modell gewinnt trotzdem.               |
+| `permissionMode`                                                 | Wird zu `--permission-mode` (auch `default`) und **ersetzt Orcas eigene Berechtigung**, siehe unten.             |
+| `accountId`                                                      | Bindet an ein Claude-Konto. Solche Profile werden im Picker angezeigt, aber nicht gestartet, und nie bearbeitet. |
+
+**Rechte:** Nennt ein Profil `permissionMode`, hängt Orca für diesen Start keine eigene Berechtigung an:
+weder `--dangerously-skip-permissions` noch das `--permission-mode` aus den Settings (für alle Agents,
+nur für Claude oder für diesen Start gewählt). Claude bekommt nur den Modus des Profils, auf jedem Startweg
+(Picker, auch mit im Picker-Panel bearbeiteten Argumenten, Schnellstart, Karte, Sonnensystem, Automation).
+Eigene Argumente aus den Agent-Settings oder dem Picker-Panel bleiben hinter dem Profil stehen; ein
+Rechte-Flag, das dort selbst eingetragen ist, gewinnt also. Profile ohne `permissionMode` und „No profile“
+starten mit Orcas Berechtigung wie bisher.
 
 Die Profil-Dateien (`--settings`, `--mcp-config`) schreibt Orca direkt vor dem Start nach
 `<userData>/agent-profiles/<id>/`.
 
 Org-synchronisierte Plugins (`<name>@synced`) trägt die `settings.json` eines Profils nie mit `false`
 ein: Über sie entscheiden Claudes eigene Einstellungen, wie ohne Profil. Nur wenn ein Profil eines
-ausdrücklich nennt, steht es dort auf `true`. Der Preflight zählt ihre Agents darum als ladbar,
-außer Claudes eigene Einstellungen schalten das Plugin ab.
+ausdrücklich nennt, steht es dort auf `true`. Schalten Claudes eigene Einstellungen ein solches Plugin
+ab (`"<name>@synced": false`), lädt es also nur in einem Profil, das es nennt. Danach richten sich
+Editor (Schalter aus, „Organisation – in Claudes Einstellungen aus“, kein Gewicht; nennt das Profil
+es, Schalter an mit „… in diesem Profil an“), Gesamtbalken (sein Maximum zählt ein solches Plugin
+nur, wenn das Profil es nennt), Picker-Gewicht, Universum, Sonnensystem und der Preflight (seine
+Agents zählen dann nicht als ladbar; ohne Plugin-Liste gilt für jedes Plugin, was Claudes
+Einstellungen sagen). Der Schalter bleibt gesperrt; eine solche Nennung nimmt nur **Zurück zum
+Claude-Standard** oder die Profil-JSON zurück.
 
 ### Drei Herkünfte
 
@@ -122,8 +137,19 @@ Sonnensystem zeigen die Befunde in Orcas UI-Sprache; im Lauf-Protokoll einer Aut
 Fehlermeldung beim Start bleiben sie englisch. Kein Startweg
 startet Claude stillschweigend ohne Profil: Was nicht geht, wird mit Grund abgelehnt.
 
+Auch der Grund einer Ablehnung ohne Befund (anderer Agent, Remote-Host, ungültige oder unbekannte ID,
+Konto-Profil, Chat, wartender Prompt) steht im Picker, in der Meldung beim Terminal-Start, auf der Karte
+und im Sonnensystem in Orcas UI-Sprache. Scheitert der Start selbst, nennt die Karte Orcas Fehlertext
+dahinter unübersetzt. Automations behalten ihre englischen Gründe im Lauf-Protokoll und beim Speichern.
+
 Abgelehnt werden immer: andere Agents als Claude, Chats, Remote-/WSL-/Web-Hosts, Prompts, die auf
-den Agent warten, Profile mit `accountId`, unbekannte IDs.
+den Agent warten, Profile mit `accountId`, unbekannte IDs. WSL heißt auch: ein Workspace mit
+Windows-Pfad, dessen Terminal in WSL läuft (Windows-Shell `wsl.exe` in den Einstellungen,
+Shell-Override `wsl.exe` oder Projekt-Runtime WSL). Claude in WSL liest die Profildateien unter dem
+Windows-Pfad von Orcas userData nicht. Der Picker sieht dort nur den Pfad und erscheint; Main lehnt
+den Start beim Öffnen des Terminals ab, bevor Profildateien geschrieben werden (#122). Braucht die
+Projekt-Runtime eine Reparatur, scheitert der Start mit derselben Meldung wie ohne Profil, ebenfalls
+bevor Profildateien oder ein Lauf geschrieben werden (kein Profil-Chip ohne laufendes Claude).
 
 ## Start-Picker
 
@@ -144,8 +170,8 @@ Agent-Knopf des schwebenden Terminals, sofern Claude dort als Terminal startet u
   zurück auf Direktstart ohne Profil. Die Wahl gilt je Rechner; die Menü-Starts fragen immer, dort
   lässt sie sich wieder einschalten.
 
-Kein Picker erscheint bei Chats, anderen Agents, Remote/WSL/Web und Workspaces, die nicht auf diesem
-Rechner liegen. Nach dem Start zeigt die Pane-Kopfzeile den **Profil-Chip**. Ein Pane mit Chip
+Kein Picker erscheint bei Chats, anderen Agents, Remote/WSL-Pfad/Web und Workspaces, die nicht auf
+diesem Rechner liegen (eine WSL-Shell auf einem Windows-Pfad: siehe oben). Nach dem Start zeigt die Pane-Kopfzeile den **Profil-Chip**. Ein Pane mit Chip
 hält die Kopfzeile frei (wie bei Pane-Titel und Bild-Chips): das Terminal beginnt eine Zeile tiefer,
 der Chip verdeckt keine Ausgabe, auch wenn die Tab-Gruppe nicht fokussiert ist.
 
@@ -215,6 +241,22 @@ flowchart LR
   `${VARIABLE}`-Verweise (beim Header auch `Bearer ${VARIABLE}`), ebenso ein Token nach `--api-key`
   o. ä. in den Argumenten oder als Query-Parameter wie `api_key` in der URL; das prüft das Panel und
   noch einmal Main, und das Formular selbst wird nicht gespeichert.
+- **Nur freigegebene Arbeitsbereichs-Server**: Ein Server aus der `.mcp.json` lässt sich nur kopieren,
+  wenn du ihn in Claude für genau diesen Ordner freigegeben hast. Andere stehen gesperrt in der Liste
+  („in Claude für diesen Ordner nicht freigegeben“); ein früher gewählter lässt sich nur noch
+  ausschalten. Als Freigabe zählt `enabledMcpjsonServers` oder `enableAllProjectMcpServers: true` in
+  deinen Claude-Einstellungen (`~/.claude/settings.json` bzw. `$CLAUDE_CONFIG_DIR/settings.json`), in den
+  verwalteten Einstellungen (`managed-settings.json`, Kopie der Server-Einstellungen
+  `remote-settings.json`) oder in der `.claude/settings.local.json` des Arbeitsbereichs, die Claudes
+  Rückfrage schreibt; diese nur, solange git sie nicht versioniert (in keiner Schreibweise des Namens,
+  auch nicht in einem `.claude`-Submodul) und `.claude` ein echter Ordner ist, kein Link. Die
+  geteilte `.claude/settings.json` des Repositorys gibt nie frei, ein Repository kann sich also nicht
+  selbst freigeben. `disabledMcpjsonServers` in irgendeiner dieser Dateien sperrt den Server, ebenso
+  `enableAllProjectMcpServers: false` irgendwo die Freigabe für alle. Eine Freigabe in deinen eigenen
+  oder den verwalteten Einstellungen gilt wie in Claude für jedes Repository; übernimm darum nur Server
+  aus Repositorys, denen du vertraust (das Panel sagt es auch). Main prüft beim Speichern selbst
+  und lehnt sonst mit `unapproved_mcp_server` ab (`agent-profile-mcp-approval.ts`, Regel in
+  `claude-mcpjson-approval.ts`). Quelle der Schlüssel: code.claude.com/docs/en/settings-reference.
 - **Schalterliste**: Unter jedem Plugin- und MCP-Schalter steht das Gewicht, das er hinzufügt. Die
   **Gesamtleiste** oben wandert bei jedem Schalter sofort mit (ohne Anfrage an Orca).
 - **Tipp**: „In den letzten N Läufen nie benutzt“ erscheint je Plugin, wenn mindestens 3 Läufe des
@@ -229,7 +271,8 @@ Eine Flächenkarte deiner Profile: Rolle, darin Profile, darin die Plugins jedes
 Kontextgewicht.**
 
 - Ein Plugin, das zwei oder mehr Profile laden, ist eingefärbt und mit `shared ×N` beschriftet;
-  org-synchronisierte Plugins stecken in jedem Profil und heißen `synced`.
+  org-synchronisierte Plugins stecken in jedem Profil und heißen `synced` (schalten Claudes eigene
+  Einstellungen eines ab, steht es nur in Profilen, die es nennen).
 - MCP-Server erscheinen im Warnton als „MCP estimated“; noch messende Plugins als schmale Kachel `…`,
   fehlgeschlagene als `?`.
 - Die Reihenfolge ist die des Katalogs, nie das Gewicht: Nichts springt unter dem Mauszeiger, wenn
@@ -281,7 +324,9 @@ zeigt dasselbe Gewicht wie der Picker. CLI: `orca automations create|edit --agen
 (`--agent-profile=` entfernt es). Jeder Lauf schreibt die Profil-Dateien und startet mit den
 Profil-Argumenten; kann das Ziel das Profil nicht tragen oder scheitert der Preflight, schlägt der
 Lauf mit Grund fehl, statt ohne Profil zu starten. Angeboten nur für Claude-Terminal-Läufe ohne Bot
-und ohne Session-Wiederverwendung.
+und ohne Session-Wiederverwendung. Das Terminal des Laufs (im bestehenden Workspace wie im je Lauf neu
+angelegten) zeigt den **Profil-Chip** wie nach einem Start aus dem Picker, und der Lauf steht mit
+seinem Pane in `runs.json`.
 
 ## Soll gegen Ist: Stats & Usage
 
@@ -295,8 +340,15 @@ Daraus speist sich auch der Nie-benutzt-Tipp im Editor.
 
 - Das Plugin sitzt in der **rechten** Activity-Bar: Ein Plugin kann keinen Eintrag in der linken
   Sidebar beitragen.
-- Das Sonnensystem ist bisher nur gegen eine nachgebaute Orca-Schnittstelle im Browser geprüft, noch
-  nicht in einer laufenden Orca-App.
+- Prüfstand des Sonnensystems: gezeichnet und gestartet gegen eine nachgebaute Orca-Schnittstelle
+  (`window.orca`) in Edge bei 320 und 480 px. In einer laufenden Orca-App belegt ist ein Lauf am
+  2026-12-02 im Fork mit Dev-Profil (`%APPDATA%\orca-dev`): Das Panel lud mit den Profilen, der
+  Steckbrief eines Profils ging auf, und **Start** öffnete einen Tab mit den Profil-Argumenten. Damals
+  mischte das Panel bei deutscher UI Englisch und Deutsch, und der gestartete Tab hatte keinen
+  Profil-Chip und wurde nicht aktiv; beides ist inzwischen behoben, in einer laufenden App aber noch
+  nicht nachgesehen. Einmal ragte der Steckbrief nach einem Tab-Wechsel kurz rechts aus dem Panel.
+  Ebenfalls offen in einer laufenden App: die Breiten 320 und 480 px und der Vergleich von hellem und
+  dunklem Theme (in welchem Theme der Lauf war, ist nicht festgehalten).
 - Ein übernommener Arbeitsbereichs- oder Plugin-Server ist ein Schnappschuss: Änderungen an der
   `.mcp.json`, ein Plugin-Update oder ein neuer Generationsordner eines synchronisierten Plugins (`~gN`)
   erreichen ihn nicht; die Startprüfung meldet dann das verschobene Skript. Neu kopieren: Server
@@ -304,17 +356,30 @@ Daraus speist sich auch der Nie-benutzt-Tipp im Editor.
   einer Arbeitsbereichs-Config bleiben relativ zum Startordner.
 - Ein übernommener Arbeitsbereichs-Server ist kein Projekt-Server des Repositorys mehr: Er startet in
   jedem Arbeitsbereich, in dem das Profil startet, und das Panel zeigt vor dem Kopieren nur seinen Namen,
-  nicht seinen Befehl. Claudes Freigabe für Server aus der `.mcp.json` gilt der Datei im Repository,
-  nicht der Kopie im Profil. Übernimm darum nur Server aus Repositorys, denen du vertraust.
+  nicht seinen Befehl. Darum lässt der Editor nur Server kopieren, die du in Claude für diesen Ordner
+  freigegeben hast (siehe Profil-Editor). Eine Freigabe, die erst später entzogen wird, erreicht die
+  Kopie nicht.
+- Die Freigabe liest der Editor nur aus den Dateien oben, nicht aus MDM- oder Registry-Richtlinien und
+  nicht aus `~/.claude.json`. Eine Ablehnung dort wirkt darum nicht: Gibt eine gelesene Datei den Server
+  frei, lässt der Editor ihn kopieren, auch wenn er dort abgelehnt ist (hier kann das Ergebnis lockerer
+  sein als in Claude).
+  Unter macOS und Linux legt Claude die `settings.local.json` in einem
+  Repository an dessen Wurzel ab (bei einem Worktree im Haupt-Checkout): Startet der Arbeitsbereich in
+  einem Unterordner oder Worktree, sieht der Editor diese Freigabe nicht und bietet den Server nicht an.
+  Eine versionierte `settings.local.json` erkennt erst Main beim Speichern; das Panel bietet ihren
+  Server an, das Speichern lehnt ab.
 - Ein Token in Argumenten oder URL eines neuen Servers erkennt Orca nur am Namen: Der Wert nach
   `--token`, `--api-key` und ähnlichen Optionen und ein Query-Parameter wie `api_key` oder
   `access_token` müssen `${VARIABLE}`-Verweise sein (Claude füllt sie auch dort). Ein Token mitten im
   URL-Pfad oder unter einem anderen Namen wird gespeichert, wie es getippt ist.
 - Texte folgen Orcas UI-Sprache (Deutsch für `de`, sonst Englisch), im Sonnensystem über
   `window.orca.locale`. Englisch bleiben die Panel-Titel in der Activity-Bar (das Manifest kennt keine
-  Übersetzung), das Suffix „ (copy)“ und die Preflight-Befunde im Lauf-Protokoll einer Automation und in
-  der Fehlermeldung beim Start.
+  Übersetzung), das Suffix „ (copy)“, die Preflight-Befunde und Ablehnungsgründe im Lauf-Protokoll
+  einer Automation und in der Fehlermeldung beim Start sowie Orcas Fehlertext hinter einem gescheiterten
+  Kartenstart.
 - Der Start aus der Karte läuft über einen anderen Weg als der Picker; die Vereinheitlichung ist
   offen.
+- Dass Claude bei einem Profil mit `permissionMode` wirklich in diesem Modus startet, ist nur an den
+  Startargumenten geprüft, noch nicht in einer laufenden Claude-Sitzung.
 
 Offene Weiterentwicklung steht in den Issues von metda11/orca, nicht hier.

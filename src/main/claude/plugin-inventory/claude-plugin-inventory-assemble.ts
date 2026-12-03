@@ -11,6 +11,7 @@ import {
   type ClaudePluginInventorySources
 } from './claude-plugin-inventory-resolution'
 import { mcpServerNames, readClaudePluginFolder } from './claude-plugin-contents'
+import { approvedMcpjsonServers } from './claude-mcpjson-approval'
 import type { PluginFolderFs } from './claude-plugin-folder-fs'
 
 export async function assembleClaudePluginInventory(args: {
@@ -57,5 +58,20 @@ export async function assembleClaudePluginInventory(args: {
   const workspaceMcpServers = cwd
     ? mcpServerNames(parseJsonObject(await fs.readText(fs.path.join(cwd, '.mcp.json'))))
     : []
-  return { configDir: sources.configDir, cwd, plugins, workspaceMcpServers, readAt: Date.now() }
+  // Settings come as user, project, local; whether git tracks the local file, only the save checks.
+  const [user = null, project = null, local = null] = sources.settings
+  const approvedWorkspaceMcpServers = approvedMcpjsonServers(workspaceMcpServers, [
+    { text: user, canApprove: true },
+    ...(sources.managedSettings ?? []).map((text) => ({ text, canApprove: true })),
+    { text: project, canApprove: false },
+    { text: local, canApprove: true }
+  ])
+  return {
+    configDir: sources.configDir,
+    cwd,
+    plugins,
+    workspaceMcpServers,
+    approvedWorkspaceMcpServers,
+    readAt: Date.now()
+  }
 }

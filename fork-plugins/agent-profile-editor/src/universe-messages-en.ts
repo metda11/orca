@@ -33,7 +33,10 @@ export const UNIVERSE_EN = {
     title: 'How to read the map',
     area: 'Area is context weight: roles, then profiles, then plugins.',
     shared: { term: 'Shared plugin', text: 'loaded by two or more profiles.' },
-    synced: { term: 'Synced', text: 'your organization forces it into every profile.' },
+    synced: {
+      term: 'Synced',
+      text: 'from your organization; loads while Claude’s own settings keep it on or the profile names it.'
+    },
     mcp: { term: 'MCP servers', text: 'a flat estimate, not a measurement.' },
     pending: 'Measuring: shown as a thin tile until the number arrives.'
   },
@@ -88,6 +91,12 @@ export const UNIVERSE_EN = {
     failedTitle: 'Not started',
     findings: 'Preflight found:',
     preflightFailed: 'The profile failed its check on this computer.',
+    // Why a start did not happen, by code (profile-start-failure-text.ts); main's English stays in its logs.
+    agentUnsupported: 'Profiles only apply to Claude.',
+    idInvalid: 'The profile id is invalid.',
+    launchFailed: (detail: string) => `The start failed: ${detail}`,
+    workspaceChanged: 'Another workspace is focused now. The map is redrawn for it; start again.',
+    inProgress: 'This profile is already starting.',
     refused: {
       no_workspace: 'Open a workspace to start a profile in it.',
       unknown: 'The profile no longer exists.',

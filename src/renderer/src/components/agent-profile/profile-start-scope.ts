@@ -22,6 +22,11 @@ export function withPickedAgentProfile<T>(
   }
 }
 
+/** The profile picked in the scope, without taking it: the launch still has to ask for it below. */
+export function peekPickedAgentProfileId(): string | undefined {
+  return scope?.id
+}
+
 /** Launch arguments for the profile picked in the scope; empty outside it. */
 export function pickedProfileLaunchArgs(): { agentProfileId?: string } {
   if (!scope) {

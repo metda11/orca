@@ -2,10 +2,9 @@ import { useCallback } from 'react'
 import { toast } from 'sonner'
 import { useAppStore } from '@/store/index'
 import { readRuntimeStatuses } from '@/store/slices/runtime-status/views/runtime-status-owner'
-import {
-  agentPickerFreshLaunchInputs,
-  type AgentPickerDraft,
-  type AgentPickerEntry
+import type {
+  AgentPickerDraft,
+  AgentPickerEntry
 } from '../../../../../shared/agent-launch/picker/agent-launch-picker'
 import type { TuiAgent } from '../../../../../shared/agent-launch/catalog/tui-agent'
 import type { LaunchSource } from '../../../../../shared/telemetry/schemas/telemetry-property-schemas'
@@ -23,6 +22,7 @@ import { translate } from '@/i18n/i18n'
 import { readAgentMenuTerminalPending } from './agent-menu-launch-facts'
 import { useProfileStartChoice } from '@/components/agent-profile/profile-start-choice'
 import { pickedProfileLaunchArgs } from '@/components/agent-profile/profile-start-scope'
+import { agentPickerLaunchInputsForPickedProfile } from '@/components/agent-profile/profile-picker-launch-inputs'
 
 export type QuickLaunchAgentMenuItemsProps = {
   worktreeId: string
@@ -95,7 +95,7 @@ export function useTabAgentMenuLaunch({
           : {}),
         agent,
         ...(draft
-          ? agentPickerFreshLaunchInputs(
+          ? agentPickerLaunchInputsForPickedProfile(
               draft,
               {
                 surface: row.kind === 'chat' ? 'chat' : 'terminal',

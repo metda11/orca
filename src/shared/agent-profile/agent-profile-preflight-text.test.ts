@@ -24,7 +24,7 @@ const GERMAN: AgentProfilePreflightTexts = {
 }
 
 const inputs: AgentProfilePreflightInputs = {
-  plugins: [{ id: 'other@market', name: 'other', agents: [], mcpServers: ['db'] }],
+  plugins: [{ id: 'other@market', name: 'other', enabled: true, agents: [], mcpServers: ['db'] }],
   workspaceMcpServers: [],
   folderAgents: [],
   agentName: 'ghost',
