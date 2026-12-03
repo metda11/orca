@@ -18,6 +18,8 @@ const settings = {
   agentProfiles: [worker, linked],
   agentProfileDefaultBaselines: {}
 }
+// A workspace without a worktree identity, as the plugin host gives it: its raw id.
+const WORKSPACE_ID = 'repo-1::/work/repo'
 
 function setup(
   overrides: {
@@ -27,23 +29,29 @@ function setup(
     connectionId?: string | null
     folderHostId?: string
     repo?: unknown
+    /** The one selector that finds the workspace, as in the runtime; others are not found. */
+    selector?: string
   } = {}
 ) {
   const createTerminal = vi.fn().mockResolvedValue({ handle: 'term-1' })
-  const resolveTarget = vi.fn().mockResolvedValue(
-    overrides.target ?? {
-      managedWorktree: {
-        id: 'wt-1',
-        hostId: 'hostId' in overrides ? overrides.hostId : 'local'
-      },
-      scope: {
-        path: overrides.path ?? '/work/repo',
-        connectionId: overrides.connectionId ?? null,
-        repo: 'repo' in overrides ? overrides.repo : { path: '/work/repo', connectionId: null },
-        folderWorkspace: overrides.folderHostId ? { executionHostId: overrides.folderHostId } : null
-      }
+  const target = overrides.target ?? {
+    managedWorktree: {
+      id: WORKSPACE_ID,
+      hostId: 'hostId' in overrides ? overrides.hostId : 'local'
+    },
+    scope: {
+      path: overrides.path ?? '/work/repo',
+      connectionId: overrides.connectionId ?? null,
+      repo: 'repo' in overrides ? overrides.repo : { path: '/work/repo', connectionId: null },
+      folderWorkspace: overrides.folderHostId ? { executionHostId: overrides.folderHostId } : null
     }
-  )
+  }
+  const resolveTarget = vi.fn(async (selector: string, ..._rest: unknown[]) => {
+    if (selector !== (overrides.selector ?? `id:${WORKSPACE_ID}`)) {
+      throw new Error('selector_not_found')
+    }
+    return target
+  })
   // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the test fills in only the three runtime members the start reads.
   const runtime = {
     requireStore: () => ({ getSettings: () => settings, updateSettings: vi.fn() }),
@@ -54,7 +62,7 @@ function setup(
 }
 
 const request = (profile: ClaudeAgentProfile) => ({
-  workspaceId: 'wt-1',
+  workspaceId: WORKSPACE_ID,
   profileId: profile.id,
   expectedDigest: agentProfileDigest(profile)
 })
@@ -70,7 +78,7 @@ describe('startProfileFromMap', () => {
     expect(resolveRequest).toHaveBeenCalledWith(
       expect.objectContaining({ profileId: 'worker', agentId: 'claude', cwd: '/work/repo' })
     )
-    expect(createTerminal).toHaveBeenCalledWith('id:wt-1', {
+    expect(createTerminal).toHaveBeenCalledWith(`id:${WORKSPACE_ID}`, {
       startupAgent: 'claude',
       agentProfile: launchRequest,
       title: 'Worker',
@@ -84,6 +92,22 @@ describe('startProfileFromMap', () => {
     // A person who switched workspace during the start stays there: the tab is selected only
     // while the window still shows its workspace (see map-start-tab-viewer.test.ts).
     expect(createTerminal.mock.calls[0][1].agentLaunchViewer()).toBe('focus-in-workspace')
+  })
+
+  // The plugin host gives a workspace with a worktree identity as `identity:<key>`, which the
+  // runtime finds only without `id:` in front (#155).
+  it('starts in a workspace the plugin host names by its worktree identity', async () => {
+    resolveRequest.mockResolvedValueOnce({ id: 'worker', rootDir: '/data', profile: worker })
+    const identity = 'identity:wt2:local:7f3c9a'
+    const { runtime, createTerminal } = setup({ selector: identity })
+
+    await expect(
+      startProfileFromMap(runtime, { ...request(worker), workspaceId: identity })
+    ).resolves.toEqual({ ok: true })
+    expect(createTerminal).toHaveBeenCalledWith(
+      identity,
+      expect.objectContaining({ startupAgent: 'claude', title: 'Worker' })
+    )
   })
 
   it('names the pane the terminal opens in on the run record, so its chip and session binding find it', async () => {
@@ -164,6 +188,19 @@ describe('startProfileFromMap', () => {
     expect(resolveRequest).not.toHaveBeenCalled()
     expect(createTerminal).not.toHaveBeenCalled()
     expect(floating.createTerminal).not.toHaveBeenCalled()
+  })
+
+  // Why the runtime must not be asked: for a registered repo id it throws instead of not finding
+  // it (`WorktreeIdRequiresFullPathError`), and any other guess could find a wrong workspace.
+  it('refuses an id of a form the plugin host never gives before the runtime is asked', async () => {
+    resolveRequest.mockClear()
+    const { runtime, createTerminal, resolveTarget } = setup()
+    await expect(
+      startProfileFromMap(runtime, { ...request(worker), workspaceId: 'repo-1' })
+    ).resolves.toMatchObject({ ok: false, code: 'no_workspace' })
+    expect(resolveTarget).not.toHaveBeenCalled()
+    expect(resolveRequest).not.toHaveBeenCalled()
+    expect(createTerminal).not.toHaveBeenCalled()
   })
 
   it("reports a profile the spawn refuses with main's wording and its findings, without a terminal", async () => {
