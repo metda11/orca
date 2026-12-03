@@ -27439,6 +27439,16 @@
       "mcpToolOutOfScope": "Tool {{tool}} names MCP server {{server}}, which this profile's strict MCP scope does not load.",
       "agentUnknown": "--agent {{agent}} names no agent this start can load.",
       "sideloadDisabled": "Your organization's managed settings (disableSideloadFlags) make Claude discard {{flags}}."
+    },
+    "refusal": {
+      "agentUnsupported": "Agent profiles only apply to Claude.",
+      "hostUnsupported": "Agent profiles only start on this computer, not on a remote host, WSL or the web client.",
+      "unknown": "The agent profile no longer exists.",
+      "accountUnsupported": "Agent profiles with a Claude account cannot start yet.",
+      "idInvalid": "The agent profile id is invalid.",
+      "preflightFailed": "The agent profile failed its preflight check.",
+      "chatOnly": "Agent profiles only start in a terminal.",
+      "promptWait": "Agent profiles cannot start with a prompt that waits for the agent."
     }
   },
   "automations": {

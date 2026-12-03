@@ -39,6 +39,8 @@ export type AgentProfilePreflightInputs = {
     id: string
     name: string
     problem?: string
+    /** On in Claude's own settings; a start without a plugin list leaves every plugin to them. */
+    enabled: boolean
     /**
      * Org-synced and on in Claude's own settings: a profile never writes it off
      * (claude-profile-launch-args.ts), so those settings keep it loaded and its agents stay loadable.
@@ -272,7 +274,9 @@ function agentFindings(
   const enabled = profile.enabledPlugins ? new Set(profile.enabledPlugins) : null
   const known = new Set<string>([...BUILT_IN_AGENTS, ...inputs.folderAgents])
   for (const plugin of inputs.plugins) {
-    if (enabled && !enabled.has(plugin.id) && !plugin.orgSyncedOn) {
+    // Same rule as profileLoadsPlugin (profile-context-weight.ts), which the weights and switches use.
+    const loads = enabled ? enabled.has(plugin.id) || plugin.orgSyncedOn : plugin.enabled
+    if (!loads) {
       continue
     }
     for (const name of plugin.agents) {

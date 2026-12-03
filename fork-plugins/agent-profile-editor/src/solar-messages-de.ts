@@ -19,7 +19,8 @@ export const SOLAR_DE: SolarMessages = {
     area: 'Die Fläche von Planet und Mond ist das Kontextgewicht.',
     roles: 'Jede Rolle ist ein farbiger Sektor um die Sonne.',
     shared: 'Mond mit Ring: ein Plugin, das zwei oder mehr Profile teilen.',
-    synced: 'Grauer Mond: von deiner Organisation in jedes Profil synchronisiert.',
+    synced:
+      'Grauer Mond: von deiner Organisation synchronisiert; lädt, solange Claudes eigene Einstellungen es anlassen oder das Profil es nennt.',
     mcp: 'Bernsteinfarbener Mond: MCP-Server, ein Pauschalwert.',
     pending: 'Gestrichelter Mond: wird noch gemessen oder ist nicht gemessen.'
   },

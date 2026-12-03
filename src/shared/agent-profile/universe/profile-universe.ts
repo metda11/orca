@@ -18,7 +18,7 @@ export type UniversePlugin = {
   /** Null when not measured, which is not the same as 0. */
   tokens: number | null
   state: UniversePluginState
-  /** Organization-synced: loads in every profile whatever the profile says. */
+  /** Organization-synced: loads in every profile unless Claude's own settings switch it off. */
   synced: boolean
   /** Profiles on the whole map that load this plugin. */
   sharedCount: number

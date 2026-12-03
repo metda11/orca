@@ -43,6 +43,7 @@ describe('evaluateClaudeProfilePreflight', () => {
     const plugin = (id: string, orgSyncedOn: boolean) => ({
       id,
       name: id.slice(0, id.indexOf('@')),
+      enabled: true,
       ...(orgSyncedOn ? { orgSyncedOn } : {}),
       agents: ['helper'],
       mcpServers: []
@@ -62,5 +63,26 @@ describe('evaluateClaudeProfilePreflight', () => {
       )
     expect(check('org:helper')).toEqual([])
     expect(check('off:helper')).toMatchObject([{ code: 'agent_unknown', subject: 'off:helper' }])
+  })
+
+  it('without a plugin list counts only the agents of plugins Claude’s own settings keep on', () => {
+    const check = (agentName: string) =>
+      evaluateClaudeProfilePreflight(
+        { id: 'p', name: 'P' },
+        {
+          plugins: [
+            { id: 'on@m', name: 'on', enabled: true, agents: ['helper'], mcpServers: [] },
+            { id: 'org@synced', name: 'org', enabled: false, agents: ['helper'], mcpServers: [] }
+          ],
+          workspaceMcpServers: [],
+          folderAgents: [],
+          agentName,
+          isEnvSet: () => true,
+          existingPaths: new Set(),
+          sideloadDisabled: false
+        }
+      )
+    expect(check('on:helper')).toEqual([])
+    expect(check('org:helper')).toMatchObject([{ code: 'agent_unknown', subject: 'org:helper' }])
   })
 })
