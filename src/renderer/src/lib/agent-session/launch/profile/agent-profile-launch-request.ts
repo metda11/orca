@@ -6,12 +6,13 @@ import {
 } from '../../../../../../shared/agent-profile/claude-profile-startup-args'
 import { isSafeAgentProfileId } from '../../../../../../shared/agent-profile/claude-profile-files'
 import type { ClaudeAgentProfile } from '../../../../../../shared/agent-profile/agent-profile-types'
-import { AGENT_PROFILE_REFUSAL_MESSAGES } from '../../../../../../shared/agent-profile/agent-profile-refusal-copy'
 import { readAgentProfileRoot } from './agent-profile-root'
+import { agentProfileRefusalText } from './agent-profile-refusal-text'
 
 export type AgentProfileLaunchResolution =
   | { ok: true; request: AgentProfileLaunchRequest }
-  | { ok: false; message: string }
+  /** `message` in the UI language; the picker words `code` with its own `t`. */
+  | { ok: false; code: AgentProfileLaunchError['code']; message: string }
 
 /** Decide before a tab opens whether a profile start can be honoured; a refusal beats a start without it. */
 export function resolveAgentProfileLaunchRequest(args: {
@@ -21,11 +22,10 @@ export function resolveAgentProfileLaunchRequest(args: {
   /** Remote, WSL or web-hosted: anywhere main's userData is not what the agent reads. */
   hostIsLocal: boolean
 }): AgentProfileLaunchResolution {
-  const refuse = (
-    code: keyof typeof AGENT_PROFILE_REFUSAL_MESSAGES
-  ): AgentProfileLaunchResolution => ({
+  const refuse = (code: AgentProfileLaunchError['code']): AgentProfileLaunchResolution => ({
     ok: false,
-    message: AGENT_PROFILE_REFUSAL_MESSAGES[code]
+    code,
+    message: agentProfileRefusalText(code)
   })
   if (args.agent !== 'claude') {
     return refuse('agent_profile_agent_unsupported')

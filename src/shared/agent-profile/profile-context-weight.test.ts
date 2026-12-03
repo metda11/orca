@@ -46,6 +46,28 @@ describe('weighProfileContext', () => {
     expect(lean.estimated.tokens).toBe(ESTIMATED_TOKENS_PER_MCP_SERVER * 2)
   })
 
+  it('leaves out an org-synced plugin Claude’s own settings switch off, unless the profile names it', () => {
+    const orgOff = {
+      ...inventory,
+      plugins: inventory.plugins.map((entry) =>
+        entry.scope === 'synced' ? { ...entry, enabled: false } : entry
+      )
+    }
+    // The start leaves an unnamed org plugin to Claude's settings, so it does not load there.
+    const lean = weighProfileContext({ enabledPlugins: ['lean@m'] }, orgOff, measured)
+    expect(lean.measured.plugins.map((entry) => entry.id)).toEqual(['lean@m'])
+    expect(lean.measured.tokens).toBe(100)
+    expect(lean.estimated.mcpServers.map((server) => server.name)).toEqual(['repo'])
+    expect(lean.pending).toEqual([])
+
+    const all = weighProfileContext({}, orgOff, measured)
+    expect(all.measured.tokens).toBe(1000)
+
+    // A profile that names it writes `true`, which loads it despite Claude's settings.
+    const named = weighProfileContext({ enabledPlugins: ['org@synced'] }, orgOff, measured)
+    expect(named.measured.plugins).toEqual([{ id: 'org@synced', tokens: 400, locked: false }])
+  })
+
   it('counts only the profile servers under a strict MCP scope and lists unmeasured plugins as pending', () => {
     const weight = weighProfileContext(
       { enabledPlugins: ['lean@m', 'gone@m'], mcpServers: { only: {} } },

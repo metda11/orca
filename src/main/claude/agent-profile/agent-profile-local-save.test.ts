@@ -10,6 +10,9 @@ import {
 } from './agent-profile-catalog-service'
 import { loadAgentProfileEditorCatalog } from './agent-profile-editor-catalog'
 import { saveLocalAgentProfile } from './agent-profile-local-save'
+import { isWorkspaceMcpServerApproved, localSettingsAreOwn } from './agent-profile-mcp-approval'
+import { defaultMcpCopyDeps, resolveMcpServerSources } from './agent-profile-mcp-copy'
+import { readPluginMetadataFile } from '../../skills/discovery/plugin-skill-metadata'
 
 const TEMPLATE: ClaudeAgentProfile = { id: 'tpl', name: 'Template', permissionMode: 'plan' }
 const MINE: ClaudeAgentProfile = {
@@ -310,14 +313,41 @@ describe('saveLocalAgentProfile', () => {
 })
 
 describe('saveLocalAgentProfile with MCP sources', () => {
+  // The user approved `repo` in Claude (its prompt writes the local settings), not `shady`.
   async function workspace(): Promise<string> {
     const dir = await mkdtemp(join(tmpdir(), 'orca-editor-workspace-'))
     dirs.push(dir)
     await writeFile(
       join(dir, '.mcp.json'),
-      JSON.stringify({ mcpServers: { repo: { command: 'repo-server', env: { TOKEN: 's3cret' } } } })
+      JSON.stringify({
+        mcpServers: {
+          repo: { command: 'repo-server', env: { TOKEN: 's3cret' } },
+          shady: { command: 'shady-server' }
+        }
+      })
+    )
+    await mkdir(join(dir, '.claude'))
+    await writeFile(
+      join(dir, '.claude', 'settings.local.json'),
+      JSON.stringify({ enabledMcpjsonServers: ['repo'] })
     )
     return dir
+  }
+
+  // The real copy and approval check, kept off the Claude settings of the machine running the test.
+  const mcpDeps = {
+    ...deps,
+    resolveMcpSources: (sources: Parameters<typeof resolveMcpServerSources>[0]) =>
+      resolveMcpServerSources(sources, {
+        ...defaultMcpCopyDeps,
+        isWorkspaceServerApproved: (cwd, name) =>
+          isWorkspaceMcpServerApproved(cwd, name, {
+            readText: readPluginMetadataFile,
+            configDir: () => join(cwd, 'no-claude-config'),
+            managedSettingsFile: () => join(cwd, 'no-managed-settings.json'),
+            localSettingsAreOwn
+          })
+      })
   }
 
   it('copies a workspace server into the profile and answers with its name only', async () => {
@@ -333,7 +363,7 @@ describe('saveLocalAgentProfile with MCP sources', () => {
           mcpServerSources: { repo: { kind: 'workspace', cwd, name: 'repo' } }
         }
       },
-      deps
+      mcpDeps
     )
     expect(snapshot().agentProfiles![0].mcpServers).toEqual({
       web: { url: 'https://w' },
@@ -411,9 +441,29 @@ describe('saveLocalAgentProfile with MCP sources', () => {
               mcpServerSources: { repo: { kind: 'workspace', cwd: join(cwd, 'sub'), name: 'repo' } }
             }
           },
-          deps
+          mcpDeps
         ),
       'unknown_mcp_server'
+    )
+  })
+
+  it('refuses a workspace server the user has not approved in Claude, without a write', async () => {
+    const cwd = await workspace()
+    await refusedWith(
+      (s) =>
+        saveLocalAgentProfile(
+          s,
+          {
+            ...update,
+            fields: {
+              ...fields,
+              mcpServerNames: ['shady'],
+              mcpServerSources: { shady: { kind: 'workspace', cwd, name: 'shady' } }
+            }
+          },
+          mcpDeps
+        ),
+      'unapproved_mcp_server'
     )
   })
 

@@ -3,7 +3,8 @@ import {
   mcpServerCandidates,
   mcpSourceFolders,
   parseMcpServerSource,
-  pluginMcpServerKey
+  pluginMcpServerKey,
+  unapprovedWorkspaceMcpServers
 } from './agent-profile-mcp-sources'
 
 const inventory = {
@@ -17,7 +18,8 @@ const inventory = {
     },
     { id: 'off@m', name: 'off', scope: 'user' as const, enabled: false, mcpServers: ['db'] }
   ],
-  workspaceMcpServers: ['repo']
+  workspaceMcpServers: ['repo', 'shady'],
+  approvedWorkspaceMcpServers: ['repo']
 }
 
 describe('pluginMcpServerKey', () => {
@@ -46,6 +48,18 @@ describe('mcpServerCandidates', () => {
         source: { kind: 'plugin', cwd: '/work/repo', pluginId: 'off@m', server: 'db' }
       }
     ])
+  })
+
+  it('offers no workspace server the user has not approved in Claude for the folder', () => {
+    const names = (approved?: string[]) =>
+      mcpServerCandidates({ ...inventory, approvedWorkspaceMcpServers: approved }, '/work/repo')
+        .filter((candidate) => candidate.source.kind === 'workspace')
+        .map((candidate) => candidate.name)
+    expect(names(['repo'])).toEqual(['repo'])
+    expect(names(['repo', 'shady'])).toEqual(['repo', 'shady'])
+    // An inventory that names no approval offers none.
+    expect(names(undefined)).toEqual([])
+    expect(unapprovedWorkspaceMcpServers(inventory)).toEqual(['shady'])
   })
 
   it('offers no workspace server without a folder on this machine', () => {

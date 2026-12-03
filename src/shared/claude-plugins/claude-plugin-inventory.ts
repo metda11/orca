@@ -40,5 +40,11 @@ export type ClaudePluginInventory = {
   plugins: ClaudePluginInventoryEntry[]
   /** Servers of the workspace's `.mcp.json`, which every session there loads besides the plugins. */
   workspaceMcpServers: string[]
+  /**
+   * The part of `workspaceMcpServers` the user approved in Claude for this folder, from the user's
+   * and the folder's local settings (none rejected anywhere); the repository's shared settings
+   * cannot approve. Missing: none. The profile editor offers only these for a copy.
+   */
+  approvedWorkspaceMcpServers?: string[]
   readAt: number
 }

@@ -4,6 +4,7 @@ import type { AgentProfileCatalogWarning } from '../../../src/shared/agent-profi
 import type { AgentProfilePreflightFinding } from '../../../src/shared/agent-profile/agent-profile-preflight'
 import { agentProfilePreflightText } from '../../../src/shared/agent-profile/agent-profile-preflight-text'
 import type { ProfileStartFailureCode } from '../../../src/shared/agent-profile/universe/profile-start-answer'
+import { profileStartFailureText } from '../../../src/shared/agent-profile/universe/profile-start-failure-text'
 import type { UniverseStartAnswer } from '../../../src/shared/agent-profile/universe/universe-answers'
 import { localizedCatalog } from './locale'
 import { uiLocale } from './messages'
@@ -33,6 +34,11 @@ export function centralWarningText(warning: AgentProfileCatalogWarning): string 
 /** One preflight finding in the UI language; main's English text when it sends no values for it. */
 export function findingText(finding: AgentProfilePreflightFinding): string {
   return agentProfilePreflightText(finding, U.finding)
+}
+
+/** Why a start did not happen, in the UI language; main's English only for a code this build does not know. */
+export function startFailureText(answer: Extract<UniverseStartAnswer, { ok: false }>): string {
+  return profileStartFailureText(answer, U.start)
 }
 
 /** Why Start is closed before the press, in words. Only reasons the map can know. */

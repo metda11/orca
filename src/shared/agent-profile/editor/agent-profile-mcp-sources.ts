@@ -25,15 +25,36 @@ export function pluginMcpServerKey(pluginName: string, server: string): string {
   return `plugin_${pluginName}_${server}`.replace(/[^A-Za-z0-9_-]/g, '_')
 }
 
-/** The workspace and plugin servers the strict scope can take in, keyed as they would be stored. */
+type CandidateInventory = Pick<
+  WeighableInventory,
+  'plugins' | 'workspaceMcpServers' | 'approvedWorkspaceMcpServers'
+>
+
+/**
+ * The workspace servers the user has not approved in Claude for that folder (or rejected): the
+ * editor shows them but offers no copy, and main refuses one on save.
+ */
+export function unapprovedWorkspaceMcpServers(inventory: CandidateInventory): string[] {
+  const approved = new Set(inventory.approvedWorkspaceMcpServers ?? [])
+  return inventory.workspaceMcpServers.filter((name) => !approved.has(name))
+}
+
+/**
+ * The workspace and plugin servers the strict scope can take in, keyed as they would be stored. A
+ * workspace server only once the user approved it in Claude for that folder: a repository's own
+ * `.mcp.json` must not reach a profile that starts in every workspace.
+ */
 export function mcpServerCandidates(
-  inventory: Pick<WeighableInventory, 'plugins' | 'workspaceMcpServers'>,
+  inventory: CandidateInventory,
   workspaceCwd: string | null
 ): McpServerCandidate[] {
   const candidates: McpServerCandidate[] = []
   if (workspaceCwd) {
+    const unapproved = new Set(unapprovedWorkspaceMcpServers(inventory))
     for (const name of inventory.workspaceMcpServers) {
-      candidates.push({ name, source: { kind: 'workspace', cwd: workspaceCwd, name } })
+      if (!unapproved.has(name)) {
+        candidates.push({ name, source: { kind: 'workspace', cwd: workspaceCwd, name } })
+      }
     }
   }
   for (const plugin of inventory.plugins) {

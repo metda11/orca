@@ -1,0 +1,42 @@
+import type { ProjectExecutionRuntimeResolution } from '../../../shared/execution-host/project-execution-runtime'
+import {
+  executionRuntimePlatform,
+  type AgentLaunchRuntime
+} from '../../../shared/agent-launch/startup/agent-launch-runtime'
+import {
+  resolveLocalPtyOptions,
+  type LocalPtySettings
+} from '../../workspaces/execution-host/local-project-runtime-pty-options'
+
+/**
+ * The runtime a window `pty:spawn` will run its PTY in, resolved the way its preflight does
+ * (`resolvePtySpawnStartupTarget` with the sent project runtime). Why ahead of it: the profile step
+ * runs before that preflight, and a local Windows path can still run in WSL (`shellOverride`,
+ * the `terminalWindowsShell` setting or a WSL project runtime), where Claude cannot read the
+ * profile files in this machine's userData. Not mirrored: a planned launch's `plannedPty` (the host
+ * route carries no profile marker) and a settings change between this and the preflight (#143).
+ */
+export function resolveAgentProfileSpawnRuntime(args: {
+  spawn: {
+    cwd?: string
+    shellOverride?: string
+    projectRuntime?: ProjectExecutionRuntimeResolution
+  }
+  settings: LocalPtySettings | undefined
+}): AgentLaunchRuntime | Error {
+  const { spawn } = args
+  try {
+    return {
+      platform: executionRuntimePlatform(spawn.projectRuntime, spawn.cwd, process.platform),
+      pty: resolveLocalPtyOptions(
+        args.settings,
+        spawn.projectRuntime,
+        spawn.shellOverride,
+        process.env.COMSPEC || 'powershell.exe'
+      )
+    }
+  } catch (error) {
+    // A runtime that needs repair throws here as in the preflight; the profile step fails the spawn with it.
+    return error instanceof Error ? error : new Error(String(error))
+  }
+}

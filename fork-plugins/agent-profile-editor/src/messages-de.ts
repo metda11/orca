@@ -92,6 +92,8 @@ export const MESSAGES_DE: Messages = {
     firstSwitchNote:
       'Ein geschaltetes Plugin macht aus dem Claude-Standard eine feste Liste: Später installierte Plugins bleiben für dieses Profil aus.',
     organization: 'Organisation – lädt immer',
+    organizationOff: 'Organisation – in Claudes Einstellungen aus',
+    organizationByProfile: 'Organisation – in Claudes Einstellungen aus, in diesem Profil an',
     notInstalled: 'Nicht installiert',
     empty: 'Keine Plugins installiert.',
     switchLabel: (name: string) => `Plugin ${name}`
@@ -116,10 +118,11 @@ export const MESSAGES_DE: Messages = {
     fromWorkspace: 'aus dem Arbeitsbereich',
     newServer: 'neu, noch nicht gespeichert',
     notLoaded: 'nicht geladen',
+    unapproved: 'in Claude für diesen Ordner nicht freigegeben',
     readOnlyNote:
       'Server aus Plugins und dem Arbeitsbereich folgen den Plugin-Schaltern. Schalte „Nur Profil-Server laden“ ein, um sie einzeln zu wählen.',
     copyNote:
-      'Beim Speichern kopiert Orca die Konfiguration eines Arbeitsbereichs- oder Plugin-Servers ins Profil. Spätere Änderungen an der .mcp.json oder ein Plugin-Update erreichen die Kopie nicht; die Startprüfung meldet ein verschobenes Skript. Ein kopierter Server aus dem Arbeitsbereich startet danach in jedem Arbeitsbereich, in dem dieses Profil startet, und Claudes Freigabe für die .mcp.json-Server des Repositorys gilt nicht für die Kopie: Kopiere nur aus einem Repository, dem du vertraust.',
+      'Beim Speichern kopiert Orca die Konfiguration eines Arbeitsbereichs- oder Plugin-Servers ins Profil. Spätere Änderungen an der .mcp.json oder ein Plugin-Update erreichen die Kopie nicht; die Startprüfung meldet ein verschobenes Skript. Ein kopierter Server aus dem Arbeitsbereich startet danach in jedem Arbeitsbereich, in dem dieses Profil startet. Darum lassen sich nur Server kopieren, die du in Claude für diesen Ordner freigegeben hast: in Claudes Rückfrage oder per enabledMcpjsonServers in deinen eigenen Einstellungen. Die .claude/settings.json des Repositorys zählt nicht. Eine Freigabe in deinen eigenen oder verwalteten Einstellungen gilt für jedes Repository: Kopiere nur aus einem Repository, dem du vertraust.',
     switchLabel: (name: string) => `MCP-Server ${name}`,
     add: {
       open: 'Server hinzufügen',
@@ -183,6 +186,8 @@ export const MESSAGES_DE: Messages = {
       conflict: 'Das Profil wurde geändert, nachdem du mit dem Bearbeiten begonnen hast.',
       unknown_mcp_server:
         'Ein MCP-Server ließ sich dort, wo er gewählt wurde, nicht lesen: im Profil, in der .mcp.json des Arbeitsbereichs oder im Plugin.',
+      unapproved_mcp_server:
+        'Ein MCP-Server aus dem Arbeitsbereich ist in Claude für seinen Ordner nicht freigegeben oder dort abgelehnt. Gib ihn in Claude frei und speichere erneut.',
       invalid_mcp_server:
         'Ein neuer MCP-Server ist ungültig: Werte für Umgebung und Header müssen ${VARIABLE}-Verweise sein.',
       unavailable: 'Dieses Orca kann keine Profile speichern.'
