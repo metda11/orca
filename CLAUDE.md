@@ -41,6 +41,7 @@ Der Editor ist ein Plugin-Panel in `fork-plugins/agent-profile-editor/` (Laden, 
 - Die vom Editor berührten Upstream-Dateien (mit Zeilenzahl) stehen im CHANGELOG-Eintrag zum Editor; beim Sync dort prüfen.
 - Sprung aus dem Picker ("Edit profiles"): Main hält das markierte Profil einmalig (60 s, `src/main/claude/agent-profile/profile-editor-target.ts`, IPC in `src/main/ipc/plugins/profile-editor-target-ipc.ts`), der Worker holt es per `claudePlugins.profileEditorTakeTarget`; ein offenes Panel stößt Main über `panelBridge.onWorkerPost` mit `editor.focusProfile` an. Beim Sync prüfen, dass `onWorkerPost` noch an offene Panels zustellt.
 - Der Entwurf beim Schließen des Panels bleibt im Plugin-Speicher (`persist: 'plugin'`); `draftBaseState` erkennt ein inzwischen geändertes oder gelöschtes Basisprofil.
+- Arbeitsbereichs-Server aus der `.mcp.json` kopiert der Editor nur nach Freigabe in Claude für genau diesen Ordner (#126); freigeben können nur Dateien, die das Repository nicht liefert (Regel `claude-mcpjson-approval.ts`, Main-Prüfung `agent-profile-mcp-approval.ts`). Ändert Claude Code Schlüssel oder Ablageort der Freigabe (settings-reference: `enabledMcpjsonServers`, `enableAllProjectMcpServers`, `disabledMcpjsonServers`), beide nachziehen.
 
 ## Profil-Universum (zweites Panel desselben Plugins)
 

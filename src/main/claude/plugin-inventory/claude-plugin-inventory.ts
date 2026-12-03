@@ -5,6 +5,7 @@ import { homedir } from 'node:os'
 import { isAbsolute, join, resolve } from 'node:path'
 import { readPluginMetadataFile } from '../../skills/discovery/plugin-skill-metadata'
 import { resolveClaudeGlobalConfigFile } from '../configuration/claude-folder-trust-file'
+import { claudeManagedSettingsFile } from '../configuration/claude-managed-settings-file'
 import {
   asRecord,
   parseJsonObject
@@ -38,7 +39,7 @@ export type ClaudePluginInventoryRequest = {
 }
 
 // Claude keeps the global config beside the folder (`~/.claude.json`) only for the default folder.
-function accountConfigDir(accountHomePath: string | null): {
+export function accountConfigDir(accountHomePath: string | null): {
   configDir: string
   explicit: boolean
 } {
@@ -66,9 +67,11 @@ async function readSources(
     () => false
   )
   const globalConfigFile = resolveGlobalConfigFile((path) => path === legacyFile && legacyExists)
-  const [installedPlugins, globalConfig, ...settings] = await Promise.all([
+  const [installedPlugins, globalConfig, managed, serverManaged, ...settings] = await Promise.all([
     readPluginMetadataFile(join(configDir, 'plugins', 'installed_plugins.json')),
     readPluginMetadataFile(globalConfigFile),
+    readPluginMetadataFile(claudeManagedSettingsFile()),
+    readPluginMetadataFile(join(configDir, 'remote-settings.json')),
     readPluginMetadataFile(join(configDir, 'settings.json')),
     ...(cwd
       ? [
@@ -107,7 +110,15 @@ async function readSources(
           .map((entry) => entry.name)
       }
     : null
-  return { configDir, installedPlugins, settings, globalConfig, synced, directoryMarketplaces }
+  return {
+    configDir,
+    installedPlugins,
+    settings,
+    managedSettings: [managed, serverManaged],
+    globalConfig,
+    synced,
+    directoryMarketplaces
+  }
 }
 
 async function readInventory(

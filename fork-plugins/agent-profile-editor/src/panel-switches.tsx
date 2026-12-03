@@ -176,6 +176,7 @@ export function McpSwitches(props: {
           <Text size="xs" muted>
             {[
               mcpNote(row),
+              row.unapproved ? M.mcp.unapproved : null,
               !row.on && row.source !== 'profile' ? M.mcp.notLoaded : null,
               props.weightsKnown && row.estimatedDelta > 0
                 ? M.delta.estimated(formatTokens(row.estimatedDelta, locale))

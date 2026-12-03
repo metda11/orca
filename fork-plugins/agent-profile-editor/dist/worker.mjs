@@ -776,6 +776,8 @@ function slimReading(reading) {
     ...reading,
     inventory: {
       workspaceMcpServers: reading.inventory.workspaceMcpServers,
+      // Without it the editor offers no workspace server for a copy.
+      approvedWorkspaceMcpServers: reading.inventory.approvedWorkspaceMcpServers ?? [],
       plugins: reading.inventory.plugins.map(({ id, name, scope, enabled, mcpServers }) => ({
         id,
         name,

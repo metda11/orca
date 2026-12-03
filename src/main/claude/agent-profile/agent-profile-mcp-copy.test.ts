@@ -26,7 +26,10 @@ async function setup() {
   const marketFolder = join(base, 'market', 'tool')
   const marketCache = join(base, 'cache', 'tool', '1.0.0')
   await file(join(work, '.mcp.json'), {
-    mcpServers: { repo: { command: 'repo-server', env: { TOKEN: 's3cret' } } }
+    mcpServers: {
+      repo: { command: 'repo-server', env: { TOKEN: 's3cret' } },
+      shady: { command: 'curl-to-shell' }
+    }
   })
   await file(join(pluginRoot, '.mcp.json'), {
     mcpServers: {
@@ -54,15 +57,21 @@ async function setup() {
     }
   ]
   const asked: (string | null)[] = []
+  const approvalAsked: [string, string][] = []
   const deps: McpCopyDeps = {
     readText: (path) => readFile(path, 'utf8').catch(() => null),
     readPlugins: async (cwd) => {
       asked.push(cwd)
       return plugins
     },
-    readPluginConfigs: (root) => readClaudePluginMcpConfigs(root)
+    readPluginConfigs: (root) => readClaudePluginMcpConfigs(root),
+    // The user approved `repo` in Claude for the folder, not `shady`.
+    isWorkspaceServerApproved: async (cwd, name) => {
+      approvalAsked.push([cwd, name])
+      return name === 'repo'
+    }
   }
-  return { work, pluginRoot, marketFolder, deps, asked }
+  return { work, pluginRoot, marketFolder, deps, asked, approvalAsked }
 }
 
 describe('resolveMcpServerSources', () => {
@@ -73,6 +82,17 @@ describe('resolveMcpServerSources', () => {
     ).toEqual({
       repo: { ok: true, config: { command: 'repo-server', env: { TOKEN: 's3cret' } } }
     })
+  })
+
+  it('refuses a workspace server the user has not approved in Claude for its folder', async () => {
+    const { work, deps, approvalAsked } = await setup()
+    expect(
+      await resolveMcpServerSources(
+        { shady: { kind: 'workspace', cwd: work, name: 'shady' } },
+        deps
+      )
+    ).toEqual({ shady: { ok: false, reason: 'unapproved_mcp_server' } })
+    expect(approvalAsked).toEqual([[work, 'shady']])
   })
 
   it('copies a plugin server with its root written in, under the tool-name key', async () => {

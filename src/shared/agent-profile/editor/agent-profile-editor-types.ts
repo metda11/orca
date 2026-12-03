@@ -92,6 +92,7 @@ export type AgentProfileSaveRefusal =
   | 'not_found'
   | 'conflict'
   | 'unknown_mcp_server'
+  | 'unapproved_mcp_server'
   | 'invalid_mcp_server'
   | 'unavailable'
 

@@ -232,6 +232,22 @@ flowchart LR
   `${VARIABLE}`-Verweise (beim Header auch `Bearer ${VARIABLE}`), ebenso ein Token nach `--api-key`
   o. ä. in den Argumenten oder als Query-Parameter wie `api_key` in der URL; das prüft das Panel und
   noch einmal Main, und das Formular selbst wird nicht gespeichert.
+- **Nur freigegebene Arbeitsbereichs-Server**: Ein Server aus der `.mcp.json` lässt sich nur kopieren,
+  wenn du ihn in Claude für genau diesen Ordner freigegeben hast. Andere stehen gesperrt in der Liste
+  („in Claude für diesen Ordner nicht freigegeben“); ein früher gewählter lässt sich nur noch
+  ausschalten. Als Freigabe zählt `enabledMcpjsonServers` oder `enableAllProjectMcpServers: true` in
+  deinen Claude-Einstellungen (`~/.claude/settings.json` bzw. `$CLAUDE_CONFIG_DIR/settings.json`), in den
+  verwalteten Einstellungen (`managed-settings.json`, Kopie der Server-Einstellungen
+  `remote-settings.json`) oder in der `.claude/settings.local.json` des Arbeitsbereichs, die Claudes
+  Rückfrage schreibt; diese nur, solange git sie nicht versioniert (in keiner Schreibweise des Namens,
+  auch nicht in einem `.claude`-Submodul) und `.claude` ein echter Ordner ist, kein Link. Die
+  geteilte `.claude/settings.json` des Repositorys gibt nie frei, ein Repository kann sich also nicht
+  selbst freigeben. `disabledMcpjsonServers` in irgendeiner dieser Dateien sperrt den Server, ebenso
+  `enableAllProjectMcpServers: false` irgendwo die Freigabe für alle. Eine Freigabe in deinen eigenen
+  oder den verwalteten Einstellungen gilt wie in Claude für jedes Repository; übernimm darum nur Server
+  aus Repositorys, denen du vertraust (das Panel sagt es auch). Main prüft beim Speichern selbst
+  und lehnt sonst mit `unapproved_mcp_server` ab (`agent-profile-mcp-approval.ts`, Regel in
+  `claude-mcpjson-approval.ts`). Quelle der Schlüssel: code.claude.com/docs/en/settings-reference.
 - **Schalterliste**: Unter jedem Plugin- und MCP-Schalter steht das Gewicht, das er hinzufügt. Die
   **Gesamtleiste** oben wandert bei jedem Schalter sofort mit (ohne Anfrage an Orca).
 - **Tipp**: „In den letzten N Läufen nie benutzt“ erscheint je Plugin, wenn mindestens 3 Läufe des
@@ -329,8 +345,18 @@ Daraus speist sich auch der Nie-benutzt-Tipp im Editor.
   einer Arbeitsbereichs-Config bleiben relativ zum Startordner.
 - Ein übernommener Arbeitsbereichs-Server ist kein Projekt-Server des Repositorys mehr: Er startet in
   jedem Arbeitsbereich, in dem das Profil startet, und das Panel zeigt vor dem Kopieren nur seinen Namen,
-  nicht seinen Befehl. Claudes Freigabe für Server aus der `.mcp.json` gilt der Datei im Repository,
-  nicht der Kopie im Profil. Übernimm darum nur Server aus Repositorys, denen du vertraust.
+  nicht seinen Befehl. Darum lässt der Editor nur Server kopieren, die du in Claude für diesen Ordner
+  freigegeben hast (siehe Profil-Editor). Eine Freigabe, die erst später entzogen wird, erreicht die
+  Kopie nicht.
+- Die Freigabe liest der Editor nur aus den Dateien oben, nicht aus MDM- oder Registry-Richtlinien und
+  nicht aus `~/.claude.json`. Eine Ablehnung dort wirkt darum nicht: Gibt eine gelesene Datei den Server
+  frei, lässt der Editor ihn kopieren, auch wenn er dort abgelehnt ist (hier kann das Ergebnis lockerer
+  sein als in Claude).
+  Unter macOS und Linux legt Claude die `settings.local.json` in einem
+  Repository an dessen Wurzel ab (bei einem Worktree im Haupt-Checkout): Startet der Arbeitsbereich in
+  einem Unterordner oder Worktree, sieht der Editor diese Freigabe nicht und bietet den Server nicht an.
+  Eine versionierte `settings.local.json` erkennt erst Main beim Speichern; das Panel bietet ihren
+  Server an, das Speichern lehnt ab.
 - Ein Token in Argumenten oder URL eines neuen Servers erkennt Orca nur am Namen: Der Wert nach
   `--token`, `--api-key` und ähnlichen Optionen und ein Query-Parameter wie `api_key` oder
   `access_token` müssen `${VARIABLE}`-Verweise sein (Claude füllt sie auch dort). Ein Token mitten im
