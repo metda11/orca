@@ -18,6 +18,7 @@ import {
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import { agentProfileDigest, loadAgentProfileCatalog } from './agent-profile-catalog-service'
 import { resolveAgentProfileLaunchRequest } from './agent-profile-launch-request'
+import { mapWorkspaceSelector } from './agent-profile-map-workspace-selector'
 import { agentProfileSettingsStoreOf } from './agent-profile-runtime-store'
 
 export type ProfileStartRuntime = Pick<
@@ -49,14 +50,18 @@ function refused(code: ProfileStartRefusal): ProfileStartAnswer {
 }
 
 /**
- * The workspace the map named, with the host it runs on; null when it is gone or is the floating
- * workspace (no folder of its own to start a profile in). Shared with the preflight preview.
+ * The workspace the map named, with the host it runs on; null when it is gone, is the floating
+ * workspace (no folder of its own to start a profile in) or its id has a form the plugin host
+ * never gives. Shared with the preflight preview.
  */
 export async function resolveMapWorkspace(
   runtime: Pick<OrcaRuntimeService, 'resolveManagedTerminalWorkspaceTarget'>,
   workspaceId: string
 ) {
-  const selector = `id:${workspaceId}`
+  const selector = mapWorkspaceSelector(workspaceId)
+  if (!selector) {
+    return null
+  }
   const target = await runtime
     .resolveManagedTerminalWorkspaceTarget(selector, undefined, false)
     .catch((error: unknown) => {
