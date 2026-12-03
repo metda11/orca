@@ -66,14 +66,23 @@ Ein Profil ist JSON. Jedes weggelassene Feld heißt „Claude-Standard beibehalt
 }
 ```
 
-| Feld                                                                               | Wirkung beim Start                                                                                               |
-| ---------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| `group`, `description`, `permissionsNote`                                          | Nur Anzeige (Rolle, „Wofür“, Rechte-Hinweis). Erreichen nie die Startargumente.                                  |
-| `enabledPlugins`                                                                   | Diese Plugins sind an, **alle anderen installierten aus** (Ausnahme: org-synchronisierte Plugins, siehe unten).  |
-| `pluginDirs`                                                                       | Zusätzliche Plugin-Ordner (`--plugin-dir`).                                                                      |
-| `mcpServers`                                                                       | Strikter MCP-Scope: nur diese Server laden.                                                                      |
-| `model`, `permissionMode`, `allowedTools`, `disallowedTools`, `appendSystemPrompt` | Werden zu den entsprechenden Claude-Flags. Ein im Menü explizit gewähltes Modell oder Rechte gewinnen trotzdem.  |
-| `accountId`                                                                        | Bindet an ein Claude-Konto. Solche Profile werden im Picker angezeigt, aber nicht gestartet, und nie bearbeitet. |
+| Feld                                                             | Wirkung beim Start                                                                                               |
+| ---------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `group`, `description`, `permissionsNote`                        | Nur Anzeige (Rolle, „Wofür“, Rechte-Hinweis). Erreichen nie die Startargumente.                                  |
+| `enabledPlugins`                                                 | Diese Plugins sind an, **alle anderen installierten aus** (Ausnahme: org-synchronisierte Plugins, siehe unten).  |
+| `pluginDirs`                                                     | Zusätzliche Plugin-Ordner (`--plugin-dir`).                                                                      |
+| `mcpServers`                                                     | Strikter MCP-Scope: nur diese Server laden.                                                                      |
+| `model`, `allowedTools`, `disallowedTools`, `appendSystemPrompt` | Werden zu den entsprechenden Claude-Flags. Ein im Menü explizit gewähltes Modell gewinnt trotzdem.               |
+| `permissionMode`                                                 | Wird zu `--permission-mode` (auch `default`) und **ersetzt Orcas eigene Berechtigung**, siehe unten.             |
+| `accountId`                                                      | Bindet an ein Claude-Konto. Solche Profile werden im Picker angezeigt, aber nicht gestartet, und nie bearbeitet. |
+
+**Rechte:** Nennt ein Profil `permissionMode`, hängt Orca für diesen Start keine eigene Berechtigung an:
+weder `--dangerously-skip-permissions` noch das `--permission-mode` aus den Settings (für alle Agents,
+nur für Claude oder für diesen Start gewählt). Claude bekommt nur den Modus des Profils, auf jedem Startweg
+(Picker, auch mit im Picker-Panel bearbeiteten Argumenten, Schnellstart, Karte, Sonnensystem, Automation).
+Eigene Argumente aus den Agent-Settings oder dem Picker-Panel bleiben hinter dem Profil stehen; ein
+Rechte-Flag, das dort selbst eingetragen ist, gewinnt also. Profile ohne `permissionMode` und „No profile“
+starten mit Orcas Berechtigung wie bisher.
 
 Die Profil-Dateien (`--settings`, `--mcp-config`) schreibt Orca direkt vor dem Start nach
 `<userData>/agent-profiles/<id>/`.
@@ -368,5 +377,7 @@ Daraus speist sich auch der Nie-benutzt-Tipp im Editor.
   Kartenstart.
 - Der Start aus der Karte läuft über einen anderen Weg als der Picker; die Vereinheitlichung ist
   offen.
+- Dass Claude bei einem Profil mit `permissionMode` wirklich in diesem Modus startet, ist nur an den
+  Startargumenten geprüft, noch nicht in einer laufenden Claude-Sitzung.
 
 Offene Weiterentwicklung steht in den Issues von metda11/orca, nicht hier.
