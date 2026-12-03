@@ -5,12 +5,40 @@
 .DESCRIPTION
   Passes all arguments to config/scripts/local-fork/start-local-fork.ps1
   (e.g. -Mode Packaged, -SkipInstall, -SkipBuild). The global Node install stays untouched.
+  Needs PowerShell 7.2 or later (pwsh): started from Windows PowerShell, it starts itself again in pwsh.
 
 .EXAMPLE
   .\start.ps1
 .EXAMPLE
   .\start.ps1 -Mode Packaged
 #>
+if ($PSVersionTable.PSEdition -ne 'Core') {
+  # Why: Windows PowerShell 5.1 can turn a native tool's stderr line (pnpm prints "$ node ...") into a
+  # terminating NativeCommandError under ErrorActionPreference Stop; PowerShell 7.2+ does not.
+  # Application only: a pwsh alias or function from a profile has no path to start.
+  $pwsh = Get-Command pwsh -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+  # Why: in 32-bit Windows PowerShell ProgramFiles is the (x86) folder; ProgramW6432 is the 64-bit one.
+  $programFiles = if ($env:ProgramW6432) { $env:ProgramW6432 } else { $env:ProgramFiles }
+  $pwshPath = if ($pwsh) { $pwsh.Source } else { Join-Path $programFiles 'PowerShell\7\pwsh.exe' }
+  if (-not (Test-Path -LiteralPath $pwshPath)) {
+    throw "PowerShell 7 (pwsh) not found; Windows PowerShell can stop this script at pnpm's first stderr line. Install it with 'winget install --id Microsoft.PowerShell -e' and rerun."
+  }
+  Write-Host "Windows PowerShell $($PSVersionTable.PSVersion) detected; starting again in PowerShell 7 ($pwshPath)." -ForegroundColor Yellow
+  # Why: no -ExecutionPolicy, so pwsh applies its own policy plus any process-scope policy it inherits from
+  # this session; nothing is loosened. ErrorActionPreference is Continue here (even if a profile set Stop):
+  # under Stop, Windows PowerShell could again stop at the child's stderr.
+  $ErrorActionPreference = 'Continue'
+  $global:LASTEXITCODE = $null
+  & $pwshPath -NoProfile -File $PSCommandPath @args
+  # Why: a child that never started leaves no exit code; report that as a failure, not as success.
+  if ($null -eq $global:LASTEXITCODE) { exit 1 }
+  exit $global:LASTEXITCODE
+}
+if ($PSVersionTable.PSVersion.Major -lt 7 -or ($PSVersionTable.PSVersion.Major -eq 7 -and $PSVersionTable.PSVersion.Minor -lt 2)) {
+  # Why: PowerShell 6.x to 7.1 still treat native stderr like 5.1; relaunching would only loop.
+  throw "PowerShell $($PSVersionTable.PSVersion) is too old for this script (needs 7.2 or later). Update it with 'winget upgrade --id Microsoft.PowerShell -e' and rerun."
+}
+
 $ErrorActionPreference = 'Stop'
 
 $fnm = Get-Command fnm -ErrorAction SilentlyContinue
