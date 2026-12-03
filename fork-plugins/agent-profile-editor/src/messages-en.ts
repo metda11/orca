@@ -121,10 +121,16 @@ export const MESSAGES_EN = {
     newServer: 'new, not saved yet',
     notLoaded: 'not loaded',
     unapproved: 'not approved in Claude for this folder',
+    recopy: {
+      stale: 'Copy out of date',
+      pending: 'Copied again on save',
+      copy: 'Copy again',
+      keep: 'Keep old copy'
+    },
     readOnlyNote:
       'Servers of plugins and the workspace follow the plugin switches. Turn on “Load only profile servers” to pick them one by one.',
     copyNote:
-      'Saving copies the config of a workspace or plugin server into the profile. Later changes to the .mcp.json or a plugin update do not reach the copy; the start check reports a script that moved. A copied workspace server then starts in every workspace this profile starts in, so only servers you approved in Claude for this folder can be copied: in Claude’s prompt, or in enabledMcpjsonServers of your own settings. The repository’s own .claude/settings.json does not count. An approval in your own or managed settings covers every repository: copy only from a repository you trust.',
+      'Saving copies the config of a workspace or plugin server into the profile. Later changes to the .mcp.json or a plugin update do not reach the copy by themselves: a copy that differs from its source in this workspace is marked “Copy out of date”, and “Copy again” takes the current config on save. A copied workspace server then starts in every workspace this profile starts in, so only servers you approved in Claude for this folder can be copied: in Claude’s prompt, or in enabledMcpjsonServers of your own settings. The repository’s own .claude/settings.json does not count. An approval in your own or managed settings covers every repository: copy only from a repository you trust.',
     switchLabel: (name: string) => `MCP server ${name}`,
     add: {
       open: 'Add server',

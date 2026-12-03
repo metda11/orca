@@ -228,6 +228,26 @@ describe('profileEditorSwitchRows MCP', () => {
     expect(rows.mcp.filter((row) => row.name === 'plugin_fat_db')).toHaveLength(1)
   })
 
+  it('marks an own server main found out of date, and one to copy again, only while strict (#120)', () => {
+    const own = draft({
+      mcpServerNames: ['repo', 'plugin_fat_db'],
+      profileMcpServerNames: ['repo', 'plugin_fat_db', 'notes'],
+      mcpServerRecopy: ['repo']
+    })
+    const rows = profileEditorSwitchRows(own, reading(), '/work', ['repo', 'plugin_fat_db'])
+    const row = (name: string) => rows.mcp.find((entry) => entry.name === name)
+    expect(row('repo')).toMatchObject({ source: 'profile', on: true, stale: true, recopy: true })
+    expect(row('plugin_fat_db')).toMatchObject({ source: 'profile', stale: true })
+    expect(row('plugin_fat_db')).not.toHaveProperty('recopy')
+    expect(row('notes')).not.toHaveProperty('stale')
+    // Only the profile's own rows: a candidate of the same name is still not listed twice.
+    expect(rows.mcp.filter((entry) => entry.stale)).toHaveLength(2)
+    const loose = profileEditorSwitchRows({ ...own, mcpServerNames: null }, reading(), '/work', [
+      'repo'
+    ])
+    expect(loose.mcp.filter((entry) => entry.stale || entry.recopy)).toEqual([])
+  })
+
   describe('a workspace server the user has not approved in Claude', () => {
     const withShady = (approved?: string[]) => {
       const base = reading()

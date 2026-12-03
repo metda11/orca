@@ -17,6 +17,7 @@ import {
   togglePluginInDraft,
   weighableProfile
 } from './agent-profile-draft'
+import { setMcpServerRecopy } from './agent-profile-mcp-recopy'
 
 const plugin = (
   id: string,
@@ -167,6 +168,39 @@ describe('strict MCP scope', () => {
     )
     expect(isAgentProfileDraftDirty(withServers, draft)).toBe(true)
   })
+
+  // #120: a copy that no longer matches its source is copied again on save, from that source.
+  const db = { kind: 'plugin' as const, cwd: '/w', pluginId: 'fat@m', server: 'db' }
+
+  it('asks to copy one of the profile’s own servers again, and sends that with its source', () => {
+    const draft = setMcpServerRecopy(withServers, 'a', db)
+    expect(draft.mcpServerRecopy).toEqual(['a'])
+    expect(draft.mcpServerSources).toEqual({ a: db })
+    expect(editorFieldsOf(draft)).toMatchObject({
+      mcpServerNames: ['a', 'b'],
+      mcpServerSources: { a: db },
+      mcpServerRecopy: ['a']
+    })
+    expect(isAgentProfileDraftDirty(withServers, draft)).toBe(true)
+    // Taken back, the draft is what it was.
+    const back = setMcpServerRecopy(draft, 'a', null)
+    expect(back).not.toHaveProperty('mcpServerRecopy')
+    expect(back).not.toHaveProperty('mcpServerSources')
+    expect(isAgentProfileDraftDirty(withServers, back)).toBe(false)
+  })
+
+  it('copies again only an own server that stays on, and only while strict', () => {
+    expect(setMcpServerRecopy(withServers, 'zzz', db)).toBe(withServers)
+    const notStrict = { ...withServers, mcpServerNames: null }
+    expect(setMcpServerRecopy(notStrict, 'a', db)).toBe(notStrict)
+    // Switched off, the request stays in the draft but is not sent; on again, it is.
+    const asked = setMcpServerRecopy(withServers, 'a', db)
+    const off = toggleMcpServerInDraft(asked, 'a', false)
+    expect(off.mcpServerRecopy).toEqual(['a'])
+    expect(editorFieldsOf(off)).not.toHaveProperty('mcpServerRecopy')
+    expect(editorFieldsOf(off)).not.toHaveProperty('mcpServerSources')
+    expect(editorFieldsOf(toggleMcpServerInDraft(off, 'a', true)).mcpServerRecopy).toEqual(['a'])
+  })
 })
 
 describe('normalizeAgentProfileDraft and dirty check', () => {
@@ -300,6 +334,36 @@ describe('applyEditorFieldsToProfile', () => {
         { x: { ok: false, reason: 'invalid_mcp_server' } }
       )
     ).toEqual({ ok: false, reason: 'invalid_mcp_server' })
+  })
+
+  it('replaces an own server’s config only when the fields ask to copy it again', () => {
+    const recopy = {
+      ...fields,
+      mcpServerNames: ['a', 'b'],
+      mcpServerSources: { a: { kind: 'plugin' as const, cwd: '/w', pluginId: 'p@m', server: 'a' } },
+      mcpServerRecopy: ['a']
+    }
+    expect(
+      applyEditorFieldsToProfile(base, 'p', recopy, { a: { ok: true, config: { command: 'new' } } })
+    ).toMatchObject({
+      ok: true,
+      profile: { mcpServers: { a: { command: 'new' }, b: { url: 'https://b' } } }
+    })
+    // A source that cannot be read (or is not approved) refuses the save; the old copy stays.
+    expect(
+      applyEditorFieldsToProfile(base, 'p', recopy, {
+        a: { ok: false, reason: 'unapproved_mcp_server' }
+      })
+    ).toEqual({ ok: false, reason: 'unapproved_mcp_server' })
+    // A copy asked for without a source is dropped: the own config stays.
+    expect(
+      applyEditorFieldsToProfile(
+        base,
+        'p',
+        { ...recopy, mcpServerSources: undefined },
+        { a: { ok: true, config: { command: 'new' } } }
+      )
+    ).toMatchObject({ ok: true, profile: { mcpServers: { a: { command: 'x' } } } })
   })
 
   it('refuses a server name the base profile has no config for', () => {

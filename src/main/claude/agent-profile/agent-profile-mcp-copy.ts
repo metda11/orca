@@ -53,7 +53,7 @@ const UNAPPROVED: ResolvedMcpServerConfig = { ok: false, reason: 'unapproved_mcp
 const PLUGIN_ROOT = /\$\{CLAUDE_PLUGIN_ROOT\}/g
 
 /** A folder on this host: a WSL path is another system's view, whose files the start does not see this way. */
-function isHostFolder(cwd: string): boolean {
+export function isHostFolder(cwd: string): boolean {
   return isAbsolute(cwd) && parseWslUncPath(cwd) === null
 }
 

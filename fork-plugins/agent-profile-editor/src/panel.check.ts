@@ -9,7 +9,7 @@ import type {
 } from '../../../src/shared/agent-profile/editor/agent-profile-editor-types'
 import type { ProfileRunUsageSlice } from '../../../src/shared/agent-profile/editor/agent-profile-unused-tips'
 import type { StoredDraft } from './panel-state'
-import type { WeightsAnswer } from './protocol'
+import type { McpCopiesAnswer, WeightsAnswer } from './protocol'
 
 const plugin = (id: string, mcpServers: string[] = [], scope: 'user' | 'synced' = 'user') => ({
   id,
@@ -89,16 +89,35 @@ const ENTRIES: Record<string, AgentProfileEditorEntry> = {
   linked: entry('linked', {
     editability: { kind: 'copy-only', reason: 'account' },
     profile: { id: 'linked', name: 'Linked', accountId: 'acc-1' }
+  }),
+  tools: entry('tools', {
+    profile: {
+      id: 'tools',
+      name: 'Tools',
+      mcpServerNames: ['plugin_fat_db', 'repo', 'notes']
+    }
   })
 }
 
 const LOCAL_TARGET = { params: { cwd: '/work/repo' } }
+
+// The copies of fat's `db` and of the workspace's `repo` no longer match their sources (#120).
+const STALE_COPIES: McpCopiesAnswer = {
+  status: 'ready',
+  stale: {
+    tools: {
+      plugin_fat_db: { kind: 'plugin', cwd: '/work/repo', pluginId: 'fat@m', server: 'db' },
+      repo: { kind: 'workspace', cwd: '/work/repo', name: 'repo' }
+    }
+  }
+}
 const SSH_TARGET = { params: {}, scope: 'account-only', reason: 'ssh' } as const
 
 function snapshot(
   first: keyof typeof ENTRIES,
   reading: ProfileWeightReading = FULL,
-  weights: WeightsAnswer = { status: 'ready', reading, target: LOCAL_TARGET }
+  weights: WeightsAnswer = { status: 'ready', reading, target: LOCAL_TARGET },
+  mcpCopies: McpCopiesAnswer = { status: 'ready', stale: {} }
 ) {
   const entries = [
     ENTRIES[first],
@@ -109,7 +128,8 @@ function snapshot(
     snapshot: {
       catalog: { entries, takenIds: entries.map((item) => item.profile.id) },
       weights,
-      workspaceName: 'repo'
+      workspaceName: 'repo',
+      mcpCopies
     }
   }
 }
@@ -128,10 +148,11 @@ const stubs = (
     reading?: ProfileWeightReading
     usage?: ProfileLoadoutUsage
     weights?: WeightsAnswer
+    mcpCopies?: McpCopiesAnswer
   } = {}
 ) => ({
   requests: {
-    'editor.snapshot': () => snapshot(first, options.reading, options.weights),
+    'editor.snapshot': () => snapshot(first, options.reading, options.weights, options.mcpCopies),
     'editor.weights': () =>
       options.weights ?? {
         status: 'ready',
@@ -269,6 +290,8 @@ export default defineCheck({
   account: stubs('linked'),
   conflict: { ...stubs('lean-dev'), persisted: { plugin: { draft: staleDraft() } } },
   'mcp-strict-picks': { ...stubs('lean-dev'), persisted: { plugin: { draft: strictDraft() } } },
+  // Two of the profile's copies differ from their sources; "Copy again" takes them over on save.
+  'mcp-stale-copy': stubs('tools', { mcpCopies: STALE_COPIES }),
   'no-runs': stubs('lean-dev', { usage: usage([]) }),
   'never-used-tip': stubs('lean-dev', {
     usage: usage([

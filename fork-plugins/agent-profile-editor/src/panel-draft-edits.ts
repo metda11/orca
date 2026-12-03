@@ -8,6 +8,7 @@ import {
   togglePluginInDraft
 } from '../../../src/shared/agent-profile/editor/agent-profile-draft'
 import type { AgentProfileDraft } from '../../../src/shared/agent-profile/editor/agent-profile-editor-types'
+import { setMcpServerRecopy } from '../../../src/shared/agent-profile/editor/agent-profile-mcp-recopy'
 import {
   EMPTY_NEW_MCP_SERVER_FORM,
   parseNewMcpServerForm,
@@ -18,6 +19,7 @@ import {
   loadState,
   mcpServerForm,
   saveState,
+  staleMcpCopiesOf,
   storedDraft,
   takenIds,
   weightReadingOf,
@@ -87,6 +89,21 @@ export function toggleMcp(name: string, on: boolean): void {
       (entry) => entry.name === name
     )
     return { ...stored, draft: toggleMcpServerInDraft(stored.draft, name, on, candidate?.source) }
+  })
+}
+
+/**
+ * Copies one of the profile's own servers again on save, from the source main compared it with
+ * (#120); `on` false keeps the stored copy. Main reads the config, the panel sends the source only.
+ */
+export function recopyMcp(name: string, on: boolean): void {
+  const state = read(loadState)
+  editDraft((stored) => {
+    const source = on ? (staleMcpCopiesOf(state, stored.baseId)[name] ?? null) : null
+    if (on && !source) {
+      return stored
+    }
+    return { ...stored, draft: setMcpServerRecopy(stored.draft, name, source) }
   })
 }
 

@@ -213,6 +213,9 @@ function normalizeEditorFields(fields) {
   const permissionsNote = trimmedOrUndefined(fields.permissionsNote);
   const mcpServerNames = fields.mcpServerNames ? unique(fields.mcpServerNames) : null;
   const mcpServerSources = chosenSources(mcpServerNames, fields.mcpServerSources);
+  const mcpServerRecopy = unique(fields.mcpServerRecopy ?? []).filter(
+    (name) => mcpServerSources !== void 0 && Object.hasOwn(mcpServerSources, name)
+  );
   return {
     name: fields.name.trim(),
     ...group === void 0 ? {} : { group },
@@ -220,12 +223,17 @@ function normalizeEditorFields(fields) {
     ...permissionsNote === void 0 ? {} : { permissionsNote },
     enabledPlugins: fields.enabledPlugins ? unique(fields.enabledPlugins) : null,
     mcpServerNames,
-    ...mcpServerSources ? { mcpServerSources } : {}
+    ...mcpServerSources ? { mcpServerSources } : {},
+    ...mcpServerRecopy.length > 0 ? { mcpServerRecopy } : {}
   };
 }
 function editorFieldsOf(draft) {
   const own = new Set(draft.profileMcpServerNames);
-  const sources = draft.mcpServerSources ? Object.fromEntries(Object.entries(draft.mcpServerSources).filter(([name]) => !own.has(name))) : void 0;
+  const recopy = (draft.mcpServerRecopy ?? []).filter((name) => own.has(name));
+  const kept = new Set(recopy);
+  const sources = draft.mcpServerSources ? Object.fromEntries(
+    Object.entries(draft.mcpServerSources).filter(([name]) => !own.has(name) || kept.has(name))
+  ) : void 0;
   return normalizeEditorFields({
     name: draft.name,
     group: draft.group,
@@ -233,7 +241,8 @@ function editorFieldsOf(draft) {
     permissionsNote: draft.permissionsNote,
     enabledPlugins: draft.enabledPlugins,
     mcpServerNames: draft.mcpServerNames,
-    mcpServerSources: sources
+    mcpServerSources: sources,
+    mcpServerRecopy: recopy
   });
 }
 function comparable(draft) {
@@ -246,7 +255,8 @@ function comparable(draft) {
     fields.permissionsNote ?? null,
     fields.enabledPlugins ? [...fields.enabledPlugins].sort() : null,
     fields.mcpServerNames ? [...fields.mcpServerNames].sort() : null,
-    Object.keys(sources).sort().map((name) => [name, sources[name]])
+    Object.keys(sources).sort().map((name) => [name, sources[name]]),
+    [...fields.mcpServerRecopy ?? []].sort()
   ]);
 }
 function isAgentProfileDraftDirty(base, draft) {
@@ -620,14 +630,18 @@ function strictMcpServerCandidates(draft, reading, workspaceCwd) {
   }
   return candidates;
 }
-function mcpRows(draft, reading, workspaceCwd) {
+function mcpRows(draft, reading, workspaceCwd, staleNames) {
   const strict = draft.mcpServerNames !== null;
   const chosen = new Set(draft.mcpServerNames ?? []);
+  const stale = new Set(strict ? staleNames : []);
+  const recopy = new Set(strict ? draft.mcpServerRecopy ?? [] : []);
   const rows = draft.profileMcpServerNames.map((name) => ({
     name,
     source: "profile",
     on: strict && chosen.has(name),
     switchable: strict,
+    ...stale.has(name) ? { stale: true } : {},
+    ...recopy.has(name) ? { recopy: true } : {},
     estimatedDelta: strict && chosen.has(name) ? ESTIMATED_TOKENS_PER_MCP_SERVER : 0
   }));
   if (strict) {
@@ -673,10 +687,10 @@ function mcpRows(draft, reading, workspaceCwd) {
   }
   return rows;
 }
-function profileEditorSwitchRows(draft, reading, workspaceCwd = null) {
+function profileEditorSwitchRows(draft, reading, workspaceCwd = null, staleMcpNames = []) {
   return {
     plugins: pluginRows(draft, reading),
-    mcp: mcpRows(draft, reading, workspaceCwd),
+    mcp: mcpRows(draft, reading, workspaceCwd, staleMcpNames),
     strict: {
       on: draft.mcpServerNames !== null,
       estimatedWithStrict: weigh(withStrict(draft, true), reading).estimated.tokens,
@@ -828,8 +842,14 @@ var MESSAGES_DE = {
     newServer: "neu, noch nicht gespeichert",
     notLoaded: "nicht geladen",
     unapproved: "in Claude f\xFCr diesen Ordner nicht freigegeben",
+    recopy: {
+      stale: "Kopie veraltet",
+      pending: "Wird beim Speichern neu kopiert",
+      copy: "Neu kopieren",
+      keep: "Alte Kopie behalten"
+    },
     readOnlyNote: "Server aus Plugins und dem Arbeitsbereich folgen den Plugin-Schaltern. Schalte \u201ENur Profil-Server laden\u201C ein, um sie einzeln zu w\xE4hlen.",
-    copyNote: "Beim Speichern kopiert Orca die Konfiguration eines Arbeitsbereichs- oder Plugin-Servers ins Profil. Sp\xE4tere \xC4nderungen an der .mcp.json oder ein Plugin-Update erreichen die Kopie nicht; die Startpr\xFCfung meldet ein verschobenes Skript. Ein kopierter Server aus dem Arbeitsbereich startet danach in jedem Arbeitsbereich, in dem dieses Profil startet. Darum lassen sich nur Server kopieren, die du in Claude f\xFCr diesen Ordner freigegeben hast: in Claudes R\xFCckfrage oder per enabledMcpjsonServers in deinen eigenen Einstellungen. Die .claude/settings.json des Repositorys z\xE4hlt nicht. Eine Freigabe in deinen eigenen oder verwalteten Einstellungen gilt f\xFCr jedes Repository: Kopiere nur aus einem Repository, dem du vertraust.",
+    copyNote: "Beim Speichern kopiert Orca die Konfiguration eines Arbeitsbereichs- oder Plugin-Servers ins Profil. Sp\xE4tere \xC4nderungen an der .mcp.json oder ein Plugin-Update erreichen die Kopie nicht von selbst: Eine Kopie, die von ihrer Quelle in diesem Arbeitsbereich abweicht, ist als \u201EKopie veraltet\u201C markiert, und \u201ENeu kopieren\u201C \xFCbernimmt beim Speichern die aktuelle Konfiguration. Ein kopierter Server aus dem Arbeitsbereich startet danach in jedem Arbeitsbereich, in dem dieses Profil startet. Darum lassen sich nur Server kopieren, die du in Claude f\xFCr diesen Ordner freigegeben hast: in Claudes R\xFCckfrage oder per enabledMcpjsonServers in deinen eigenen Einstellungen. Die .claude/settings.json des Repositorys z\xE4hlt nicht. Eine Freigabe in deinen eigenen oder verwalteten Einstellungen gilt f\xFCr jedes Repository: Kopiere nur aus einem Repository, dem du vertraust.",
     switchLabel: (name) => `MCP-Server ${name}`,
     add: {
       open: "Server hinzuf\xFCgen",
@@ -1015,8 +1035,14 @@ var MESSAGES_EN = {
     newServer: "new, not saved yet",
     notLoaded: "not loaded",
     unapproved: "not approved in Claude for this folder",
+    recopy: {
+      stale: "Copy out of date",
+      pending: "Copied again on save",
+      copy: "Copy again",
+      keep: "Keep old copy"
+    },
     readOnlyNote: "Servers of plugins and the workspace follow the plugin switches. Turn on \u201CLoad only profile servers\u201D to pick them one by one.",
-    copyNote: "Saving copies the config of a workspace or plugin server into the profile. Later changes to the .mcp.json or a plugin update do not reach the copy; the start check reports a script that moved. A copied workspace server then starts in every workspace this profile starts in, so only servers you approved in Claude for this folder can be copied: in Claude\u2019s prompt, or in enabledMcpjsonServers of your own settings. The repository\u2019s own .claude/settings.json does not count. An approval in your own or managed settings covers every repository: copy only from a repository you trust.",
+    copyNote: "Saving copies the config of a workspace or plugin server into the profile. Later changes to the .mcp.json or a plugin update do not reach the copy by themselves: a copy that differs from its source in this workspace is marked \u201CCopy out of date\u201D, and \u201CCopy again\u201D takes the current config on save. A copied workspace server then starts in every workspace this profile starts in, so only servers you approved in Claude for this folder can be copied: in Claude\u2019s prompt, or in enabledMcpjsonServers of your own settings. The repository\u2019s own .claude/settings.json does not count. An approval in your own or managed settings covers every repository: copy only from a repository you trust.",
     switchLabel: (name) => `MCP server ${name}`,
     add: {
       open: "Add server",
@@ -1181,6 +1207,12 @@ function workspaceCwdOf(state) {
   }
   const { params } = state.weights.target;
   return "cwd" in params ? params.cwd : null;
+}
+function staleMcpCopiesOf(state, baseId) {
+  if (state.status !== "ready" || baseId === null || state.mcpCopies?.status !== "ready") {
+    return {};
+  }
+  return state.mcpCopies.stale[baseId] ?? {};
 }
 function loadedState() {
   const state = read(loadState);
@@ -1439,6 +1471,23 @@ async function saveDraft() {
   await refreshSnapshot();
 }
 
+// src/shared/agent-profile/editor/agent-profile-mcp-recopy.ts
+function setMcpServerRecopy(draft, name, source) {
+  if (draft.mcpServerNames === null || !draft.profileMcpServerNames.includes(name)) {
+    return draft;
+  }
+  const { [name]: _dropped, ...sources } = draft.mcpServerSources ?? {};
+  const recopy = (draft.mcpServerRecopy ?? []).filter((entry) => entry !== name);
+  const { mcpServerSources: _sources, mcpServerRecopy: _recopy, ...rest } = draft;
+  const nextSources = source ? { ...sources, [name]: source } : sources;
+  const nextRecopy = source ? [...recopy, name] : recopy;
+  return {
+    ...rest,
+    ...Object.keys(nextSources).length > 0 ? { mcpServerSources: nextSources } : {},
+    ...nextRecopy.length > 0 ? { mcpServerRecopy: nextRecopy } : {}
+  };
+}
+
 // fork-plugins/agent-profile-editor/src/panel-draft-edits.ts
 function editDraft(change) {
   update(storedDraft, (stored) => stored ? change(stored) : stored);
@@ -1490,6 +1539,16 @@ function toggleMcp(name, on2) {
       (entry) => entry.name === name
     );
     return { ...stored, draft: toggleMcpServerInDraft(stored.draft, name, on2, candidate?.source) };
+  });
+}
+function recopyMcp(name, on2) {
+  const state = read(loadState);
+  editDraft((stored) => {
+    const source = on2 ? staleMcpCopiesOf(state, stored.baseId)[name] ?? null : null;
+    if (on2 && !source) {
+      return stored;
+    }
+    return { ...stored, draft: setMcpServerRecopy(stored.draft, name, source) };
   });
 }
 function openMcpServerForm() {
@@ -1968,6 +2027,17 @@ function mcpNote(row) {
   }
   return row.source === "workspace" ? M.mcp.fromWorkspace : null;
 }
+function McpCopyState(props) {
+  const { row } = props;
+  const pending = row.recopy === true && row.on;
+  if (!row.stale && !pending) {
+    return null;
+  }
+  return /* @__PURE__ */ jsxs(Row, { gap: "xs", align: "center", wrap: true, children: [
+    /* @__PURE__ */ jsx(Badge, { tone: pending ? "accent" : "warning", children: pending ? M.mcp.recopy.pending : M.mcp.recopy.stale }),
+    props.editable && row.on ? /* @__PURE__ */ jsx(Button, { size: "sm", variant: "outline", onPress: () => recopyMcp(row.name, !pending), children: pending ? M.mcp.recopy.keep : M.mcp.recopy.copy }) : null
+  ] });
+}
 function McpSwitches(props) {
   const { rows, stored, editable, locale } = props;
   const strict = stored.draft.mcpServerNames !== null;
@@ -2006,7 +2076,8 @@ function McpSwitches(props) {
           row.unapproved ? M.mcp.unapproved : null,
           !row.on && row.source !== "profile" ? M.mcp.notLoaded : null,
           props.weightsKnown && row.estimatedDelta > 0 ? M.delta.estimated(formatTokens(row.estimatedDelta, locale)) : null
-        ].filter((part) => part !== null).join(" \xB7 ") })
+        ].filter((part) => part !== null).join(" \xB7 ") }),
+        /* @__PURE__ */ jsx(McpCopyState, { row, editable })
       ] }, `${row.source}:${row.name}`)
     )),
     strict && editable ? /* @__PURE__ */ jsx(AddMcpServer, { rows }) : null,
@@ -2110,7 +2181,8 @@ function Editor() {
   const editability = entry?.editability ?? { kind: "editable" };
   const editable = editability.kind === "editable";
   const { reading, known } = weightReadingOf(state);
-  const rows = profileEditorSwitchRows(stored.draft, reading, workspaceCwdOf(state));
+  const stale = Object.keys(staleMcpCopiesOf(state, stored.baseId));
+  const rows = profileEditorSwitchRows(stored.draft, reading, workspaceCwdOf(state), stale);
   const bar = state.weights.status === "ready" ? profileWeightBar(stored.draft, reading) : null;
   const usage = read(usageState);
   const tips = usage !== null && usage !== "loading" && usage.status === "ready" ? unusedPluginTips(

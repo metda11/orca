@@ -467,6 +467,75 @@ describe('saveLocalAgentProfile with MCP sources', () => {
     )
   })
 
+  describe('copying an own server again (#120)', () => {
+    // An earlier copy of `repo` and `shady`, from before their `.mcp.json` changed.
+    const OLD: ClaudeAgentProfile = {
+      ...MINE,
+      mcpServers: { ...MINE.mcpServers, repo: { command: 'repo-old' }, shady: { command: 'old' } }
+    }
+    const store = () =>
+      makeStore(seeded({ agentProfiles: [OLD, LINKED, structuredClone(TEMPLATE)] }))
+    const request = (cwd: string, extra: Record<string, unknown>) => ({
+      ...update,
+      baseDigest: agentProfileDigest(OLD),
+      fields: {
+        ...fields,
+        mcpServerNames: ['web', 'repo'],
+        mcpServerSources: { repo: { kind: 'workspace' as const, cwd, name: 'repo' } },
+        ...extra
+      }
+    })
+
+    it('replaces the stored copy with what the source holds now, only when asked', async () => {
+      const cwd = await workspace()
+      const kept = store()
+      await saveLocalAgentProfile(kept.store, request(cwd, {}), mcpDeps)
+      expect(kept.snapshot().agentProfiles![0].mcpServers!.repo).toEqual({ command: 'repo-old' })
+      const fresh = store()
+      const result = await saveLocalAgentProfile(
+        fresh.store,
+        request(cwd, { mcpServerRecopy: ['repo'] }),
+        mcpDeps
+      )
+      expect(fresh.snapshot().agentProfiles![0].mcpServers).toEqual({
+        web: { url: 'https://w' },
+        repo: { command: 'repo-server', env: { TOKEN: 's3cret' } }
+      })
+      expect(result.ok).toBe(true)
+    })
+
+    it('refuses to copy again from a workspace server the user has not approved, without a write', async () => {
+      const cwd = await workspace()
+      const { store: s, snapshot, writes } = store()
+      const before = snapshot()
+      expect(
+        await saveLocalAgentProfile(
+          s,
+          request(cwd, {
+            mcpServerNames: ['shady'],
+            mcpServerSources: { shady: { kind: 'workspace', cwd, name: 'shady' } },
+            mcpServerRecopy: ['shady']
+          }),
+          mcpDeps
+        )
+      ).toEqual({ ok: false, reason: 'unapproved_mcp_server' })
+      expect(snapshot()).toEqual(before)
+      expect(writes()).toBe(0)
+    })
+
+    it('refuses a list that is not a list of names', async () => {
+      const cwd = await workspace()
+      const { store: s } = store()
+      expect(
+        await saveLocalAgentProfile(
+          s,
+          request(cwd, { mcpServerRecopy: malformed<string[]>('repo') }),
+          mcpDeps
+        )
+      ).toEqual({ ok: false, reason: 'invalid_profile' })
+    })
+  })
+
   it('reads no source while the MCP scope stays at Claude’s default', async () => {
     const { store } = makeStore(seeded())
     let asked = 0

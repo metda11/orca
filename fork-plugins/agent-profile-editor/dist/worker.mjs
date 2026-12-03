@@ -759,6 +759,7 @@ var WEIGHTS_TIMEOUT_MS = 3e4;
 var USAGE_TIMEOUT_MS = 6e4;
 var PLUGIN_LIST_TIMEOUT_MS = 15e3;
 var TAKE_TARGET_TIMEOUT_MS = 5e3;
+var MCP_COPIES_TIMEOUT_MS = 3e4;
 async function focusedWorkspace(orca) {
   try {
     const context = await orca.host.call("workspace.readContext");
@@ -801,6 +802,18 @@ async function readWeights(workspace) {
     return { status: "unavailable", error: failureFromRuntimeError(error), target };
   }
 }
+async function readMcpCopies(target) {
+  try {
+    const answer = await callRuntime(
+      "claudePlugins.profileEditorMcpCopies",
+      target.params,
+      MCP_COPIES_TIMEOUT_MS
+    );
+    return { status: "ready", stale: answer.stale };
+  } catch {
+    return { status: "unavailable" };
+  }
+}
 var isRecord2 = (value) => typeof value === "object" && value !== null;
 var stringsOf = (value) => Array.isArray(value) ? value.filter((item) => typeof item === "string") : [];
 var namesOf = (value) => Array.isArray(value) ? value.flatMap(
@@ -818,9 +831,9 @@ function sliceRuns(report) {
     } : null
   }));
 }
-async function loadSnapshot(orca) {
+async function loadSnapshot(orca, withMcpCopies = false) {
   const workspace = await focusedWorkspace(orca);
-  const [catalog, weights] = await Promise.all([
+  const [catalog, weights, mcpCopies] = await Promise.all([
     callRuntime(
       "claudePlugins.profileEditorCatalog",
       {},
@@ -829,14 +842,20 @@ async function loadSnapshot(orca) {
       (value) => ({ ok: true, value }),
       (error) => ({ ok: false, error: failureFromRuntimeError(error) })
     ),
-    readWeights(workspace)
+    readWeights(workspace),
+    withMcpCopies ? readMcpCopies(profileWeightsTarget(workspace)) : null
   ]);
   if (!catalog.ok) {
     return { ok: false, error: catalog.error };
   }
   return {
     ok: true,
-    snapshot: { catalog: catalog.value, weights, workspaceName: workspace?.name ?? null },
+    snapshot: {
+      catalog: catalog.value,
+      weights,
+      workspaceName: workspace?.name ?? null,
+      ...mcpCopies ? { mcpCopies } : {}
+    },
     workspace
   };
 }
@@ -868,7 +887,7 @@ function fingerprintOf(workspaceId) {
 }
 function activate(orca) {
   orca.panels.handle("editor.snapshot", async () => {
-    const loaded = await loadSnapshot(orca);
+    const loaded = await loadSnapshot(orca, true);
     return loaded.ok ? { ok: true, snapshot: loaded.snapshot } : loaded;
   });
   orca.panels.handle("editor.weights", async () => readWeights(await focusedWorkspace(orca)));

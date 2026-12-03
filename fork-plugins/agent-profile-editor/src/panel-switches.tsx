@@ -18,7 +18,13 @@ import type {
 import type { UnusedPluginTip } from '../../../src/shared/agent-profile/editor/agent-profile-unused-tips'
 import { formatTokens, M } from './messages'
 import { PluginModeRow } from './panel-profile-header'
-import { openMcpServerForm, setStrictMcp, toggleMcp, togglePlugin } from './panel-draft-edits'
+import {
+  openMcpServerForm,
+  recopyMcp,
+  setStrictMcp,
+  toggleMcp,
+  togglePlugin
+} from './panel-draft-edits'
 import { McpServerForm } from './panel-mcp-form'
 import { mcpServerForm, type StoredDraft } from './panel-state'
 
@@ -130,6 +136,31 @@ function mcpNote(row: McpSwitchRow): string | null {
   return row.source === 'workspace' ? M.mcp.fromWorkspace : null
 }
 
+/**
+ * A profile server whose copy no longer matches its source (#120): marked, and while it is on in an
+ * editable draft one press copies it again on save (or keeps the old copy again).
+ */
+function McpCopyState(props: { row: McpSwitchRow; editable: boolean }) {
+  const { row } = props
+  // A copy asked for stays in the draft while the server is off, but only happens while it is on.
+  const pending = row.recopy === true && row.on
+  if (!row.stale && !pending) {
+    return null
+  }
+  return (
+    <Row gap="xs" align="center" wrap>
+      <Badge tone={pending ? 'accent' : 'warning'}>
+        {pending ? M.mcp.recopy.pending : M.mcp.recopy.stale}
+      </Badge>
+      {props.editable && row.on ? (
+        <Button size="sm" variant="outline" onPress={() => recopyMcp(row.name, !pending)}>
+          {pending ? M.mcp.recopy.keep : M.mcp.recopy.copy}
+        </Button>
+      ) : null}
+    </Row>
+  )
+}
+
 export function McpSwitches(props: {
   rows: ProfileEditorSwitchRows
   stored: StoredDraft
@@ -185,6 +216,7 @@ export function McpSwitches(props: {
               .filter((part): part is string => part !== null)
               .join(' · ')}
           </Text>
+          <McpCopyState row={row} editable={editable} />
         </Stack>
       ))}
       {strict && editable ? <AddMcpServer rows={rows} /> : null}
