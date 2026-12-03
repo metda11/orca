@@ -322,6 +322,8 @@ var MESSAGES_DE = {
     backToDefault: "Zur\xFCck zum Claude-Standard",
     firstSwitchNote: "Ein geschaltetes Plugin macht aus dem Claude-Standard eine feste Liste: Sp\xE4ter installierte Plugins bleiben f\xFCr dieses Profil aus.",
     organization: "Organisation \u2013 l\xE4dt immer",
+    organizationOff: "Organisation \u2013 in Claudes Einstellungen aus",
+    organizationByProfile: "Organisation \u2013 in Claudes Einstellungen aus, in diesem Profil an",
     notInstalled: "Nicht installiert",
     empty: "Keine Plugins installiert.",
     switchLabel: (name) => `Plugin ${name}`
@@ -507,6 +509,8 @@ var MESSAGES_EN = {
     backToDefault: "Back to Claude default",
     firstSwitchNote: "Switching one plugin turns the Claude default into a fixed list: plugins you install later stay off for this profile.",
     organization: "Organization \u2013 always loads",
+    organizationOff: "Organization \u2013 off in Claude\u2019s settings",
+    organizationByProfile: "Organization \u2013 off in Claude\u2019s settings, on in this profile",
     notInstalled: "Not installed",
     empty: "No plugins are installed.",
     switchLabel: (name) => `Plugin ${name}`
@@ -674,6 +678,38 @@ function agentProfilePreflightText(finding, texts) {
   return texts[finding.code](finding.subject, server ?? "", (flags ?? []).join(", "));
 }
 
+// src/shared/agent-profile/universe/profile-start-failure-text.ts
+function profileStartFailureText(answer, texts) {
+  switch (answer.code) {
+    case "no_workspace":
+    case "unknown":
+    case "stale":
+    case "host_unsupported":
+    case "account_unsupported":
+      return texts.refused[answer.code];
+    case "agent_unsupported":
+      return texts.agentUnsupported;
+    case "id_invalid":
+      return texts.idInvalid;
+    case "preflight_failed":
+      return texts.preflightFailed;
+    case "launch_failed":
+      return answer.message ? texts.launchFailed(answer.message) : texts.runtime.failed;
+    case "workspace_changed":
+      return texts.workspaceChanged;
+    case "start_in_progress":
+      return texts.inProgress;
+    case "runtime_failed":
+      return texts.runtime[answer.error.kind];
+    default:
+      return unknownCodeText(answer, texts);
+  }
+}
+function unknownCodeText(answer, texts) {
+  const message = typeof answer === "object" && answer !== null && "message" in answer ? answer.message : void 0;
+  return typeof message === "string" && message ? message : texts.runtime.failed;
+}
+
 // fork-plugins/agent-profile-editor/src/universe-messages-de.ts
 var UNIVERSE_DE = {
   title: "Profil-Universum",
@@ -705,7 +741,10 @@ var UNIVERSE_DE = {
     title: "So liest du die Karte",
     area: "Fl\xE4che ist Kontextgewicht: erst Rollen, dann Profile, dann Plugins.",
     shared: { term: "Geteiltes Plugin", text: "von zwei oder mehr Profilen geladen." },
-    synced: { term: "Synchronisiert", text: "deine Organisation erzwingt es in jedem Profil." },
+    synced: {
+      term: "Synchronisiert",
+      text: "von deiner Organisation; l\xE4dt, solange Claudes eigene Einstellungen es anlassen oder das Profil es nennt."
+    },
     mcp: { term: "MCP-Server", text: "ein Pauschalwert, keine Messung." },
     pending: "Wird gemessen: als schmale Kachel, bis die Zahl da ist."
   },
@@ -757,6 +796,12 @@ var UNIVERSE_DE = {
     failedTitle: "Nicht gestartet",
     findings: "Die Vorabpr\xFCfung hat gefunden:",
     preflightFailed: "Das Profil hat die Pr\xFCfung auf diesem Computer nicht bestanden.",
+    agentUnsupported: "Profile gelten nur f\xFCr Claude.",
+    idInvalid: "Die Profil-ID ist ung\xFCltig.",
+    // The detail is Orca's own error text, which has no translation.
+    launchFailed: (detail) => `Der Start ist fehlgeschlagen: ${detail}`,
+    workspaceChanged: "Inzwischen ist ein anderer Arbeitsbereich im Fokus. Die Karte wird f\xFCr ihn neu gezeichnet; danach erneut starten.",
+    inProgress: "Dieses Profil wird bereits gestartet.",
     refused: {
       no_workspace: "\xD6ffne einen Arbeitsbereich, um ein Profil darin zu starten.",
       unknown: "Das Profil gibt es nicht mehr.",
@@ -839,7 +884,10 @@ var UNIVERSE_EN = {
     title: "How to read the map",
     area: "Area is context weight: roles, then profiles, then plugins.",
     shared: { term: "Shared plugin", text: "loaded by two or more profiles." },
-    synced: { term: "Synced", text: "your organization forces it into every profile." },
+    synced: {
+      term: "Synced",
+      text: "from your organization; loads while Claude\u2019s own settings keep it on or the profile names it."
+    },
     mcp: { term: "MCP servers", text: "a flat estimate, not a measurement." },
     pending: "Measuring: shown as a thin tile until the number arrives."
   },
@@ -890,6 +938,12 @@ var UNIVERSE_EN = {
     failedTitle: "Not started",
     findings: "Preflight found:",
     preflightFailed: "The profile failed its check on this computer.",
+    // Why a start did not happen, by code (profile-start-failure-text.ts); main's English stays in its logs.
+    agentUnsupported: "Profiles only apply to Claude.",
+    idInvalid: "The profile id is invalid.",
+    launchFailed: (detail) => `The start failed: ${detail}`,
+    workspaceChanged: "Another workspace is focused now. The map is redrawn for it; start again.",
+    inProgress: "This profile is already starting.",
     refused: {
       no_workspace: "Open a workspace to start a profile in it.",
       unknown: "The profile no longer exists.",
@@ -958,6 +1012,9 @@ function centralWarningText(warning) {
 }
 function findingText(finding) {
   return agentProfilePreflightText(finding, U.finding);
+}
+function startFailureText(answer) {
+  return profileStartFailureText(answer, U.start);
 }
 
 // src/shared/agent-profile/editor/editor-failure.ts
@@ -1190,6 +1247,15 @@ async function openInEditor(profileId) {
 // fork-plugins/agent-profile-editor/src/jsx-runtime.ts
 import { Fragment, jsx, jsxs } from "orca/jsx-runtime";
 
+// fork-plugins/agent-profile-editor/src/panel-weight.tsx
+function WeightLine(props) {
+  const weight = props.strong ? "semibold" : "regular";
+  return /* @__PURE__ */ jsxs(Box, { direction: "row", justify: "between", align: "start", gap: "sm", children: [
+    /* @__PURE__ */ jsx(Box, { grow: true, shrink: true, children: /* @__PURE__ */ jsx(Text, { weight, muted: !props.strong, children: props.label }) }),
+    /* @__PURE__ */ jsx(Box, { shrink: false, children: /* @__PURE__ */ jsx(Text, { weight, children: props.value }) })
+  ] });
+}
+
 // fork-plugins/agent-profile-editor/src/universe-card.tsx
 function PluginLine(props) {
   const { plugin: plugin2 } = props;
@@ -1266,7 +1332,7 @@ function StartResult(props) {
     return null;
   }
   const { answer } = start;
-  const text = answer.code === "runtime_failed" ? U.start.runtime[answer.error.kind] : answer.code === "preflight_failed" && answer.findings?.length ? U.start.preflightFailed : answer.message || U.start.runtime.failed;
+  const text = startFailureText(answer);
   const findings = "findings" in answer ? answer.findings ?? [] : [];
   return /* @__PURE__ */ jsx(Callout, { tone: "danger", title: U.start.failedTitle, children: /* @__PURE__ */ jsxs(Stack, { gap: "xs", children: [
     /* @__PURE__ */ jsx(Text, { size: "sm", children: text }),
@@ -1329,26 +1395,30 @@ function UniverseCard(props) {
     ] }),
     profile.origin === "central" ? /* @__PURE__ */ jsx(CentralWarnings, { warnings: view.warnings }) : null,
     /* @__PURE__ */ jsx(Separator, {}),
-    /* @__PURE__ */ jsx(
-      KeyValue,
-      {
-        label: U.card.weight,
-        items: profile.tokens === null ? [{ label: U.card.weight, value: U.unknownWeight }] : [
-          {
-            label: U.card.weight,
-            value: `${prefix}${formatTokens(profile.tokens.total, locale)}`
-          },
-          {
-            label: U.card.measured,
-            value: `${prefix}${formatTokens(profile.tokens.measured, locale)}`
-          },
-          {
-            label: U.card.estimated,
-            value: formatTokens(profile.tokens.estimated, locale)
-          }
-        ]
-      }
-    ),
+    profile.tokens === null ? /* @__PURE__ */ jsx(WeightLine, { label: U.card.weight, value: U.unknownWeight }) : /* @__PURE__ */ jsxs(Stack, { gap: "xs", children: [
+      /* @__PURE__ */ jsx(
+        WeightLine,
+        {
+          label: U.card.weight,
+          value: `${prefix}${formatTokens(profile.tokens.total, locale)}`,
+          strong: true
+        }
+      ),
+      /* @__PURE__ */ jsx(
+        WeightLine,
+        {
+          label: U.card.measured,
+          value: `${prefix}${formatTokens(profile.tokens.measured, locale)}`
+        }
+      ),
+      /* @__PURE__ */ jsx(
+        WeightLine,
+        {
+          label: U.card.estimated,
+          value: formatTokens(profile.tokens.estimated, locale)
+        }
+      )
+    ] }),
     /* @__PURE__ */ jsxs(Stack, { gap: "xs", children: [
       /* @__PURE__ */ jsx(Heading, { level: 3, children: U.card.brings }),
       profile.implicitPlugins && profile.plugins.length === 0 ? /* @__PURE__ */ jsx(Text, { size: "sm", muted: true, children: U.card.implicitPlugins }) : profile.plugins.length === 0 ? /* @__PURE__ */ jsx(Text, { size: "sm", muted: true, children: U.card.noPlugins }) : profile.plugins.map((plugin2) => /* @__PURE__ */ jsxs(Stack, { gap: "none", children: [

@@ -49,7 +49,11 @@ with every switch, and a plugin your recent runs never called gets a tip.
   system, an HTML panel, from `window.orca.locale` (`src/solar-catalogs.ts`), for its own texts and the
   ones it shares with the map. The panel titles in the right activity bar come from the manifest and stay
   English. Preflight findings are worded here from their code and values (`finding` in the universe
-  catalogs); a finding from an older Orca without those values keeps main's English text.
+  catalogs); a finding from an older Orca without those values keeps main's English text. A refused
+  start is worded from its code as well (`start` in the universe catalogs, rule
+  `src/shared/agent-profile/universe/profile-start-failure-text.ts`): only a code this build does not
+  know shows main's English `message`, and a failed launch puts Orca's own error text, which has no
+  translation, behind a localized lead-in.
 
 ## Profile universe
 
@@ -58,7 +62,10 @@ each profile loads. **Area is context weight** (measured plugin tokens; MCP serv
 warning tone and labelled "MCP estimated").
 
 - A plugin that two or more profiles load is tinted and labelled `shared ×N`. An organization-synced plugin
-  sits in every profile, so it is labelled `synced` instead and never counts as shared.
+  sits in every profile, so it is labelled `synced` instead and never counts as shared. One that Claude's own
+  settings switch off loads only in a profile that names it, so elsewhere it is left out (editor: switch off,
+  “Organization – off in Claude’s settings”, no weight; named, the locked switch is on and badged
+  “… on in this profile”, and only **Back to Claude default** or the profile JSON removes the name).
 - A plugin still being measured is a thin tile with `…`; the map asks again every 3 s while one is measuring
   and the panel is visible. A failed or never-measured plugin is labelled `?` and not counted.
 - The order is the catalog's, never the weight, so nothing moves under the pointer when a number arrives.
@@ -186,5 +193,76 @@ The plugin's own tests in `test/` run with `npx vitest run --root fork-plugins/a
 the runtime and test kit in `resources/plugins/declarative/`, so a test can `mount` a panel with a
 scenario from `src/panel.check.ts` (`test/panel-narrow-layout.test.ts` pins the rows that must wrap in a
 320 px sidebar). Not `orca plugin test`: its Node runner refuses the panel's imports from `src/shared/`.
+
+## Screenshots
+
+Images of the panels for issues and reviews come from `orca plugin shot`. For fixed data, shoot a
+scenario of the panel's check file (`src/panel.check.ts` for `editor`, `src/universe-panel.check.ts`
+for `universe`):
+
+```
+orca plugin shot fork-plugins/agent-profile-editor --panel universe --scenario three-per-role --width 320 --theme dark --out <file>.png --json
+```
+
+- Orca's desktop app runs on this machine with its window minimized or hidden. Minimize it by hand; an
+  agent never steers the user's window. With the window on screen Orca refuses (`invalid_argument`:
+  "shot --scenario draws its preview inside Orca's window, so it needs the window hidden or minimized").
+- Pass the plugin folder. The plugin need not be loaded or approved: the CLI runs the scenario itself,
+  as `orca plugin check` does, and Orca only draws the tree it is sent, without looking up the plugin.
+  That run is not sandboxed: the panel and the worker run on this machine with your user's access, and
+  the worker reaches the running Orca through `orca-runtime.json` for any request the scenario does not
+  stub (see the last point under [Look at every image](#look-at-every-image)).
+- It shoots what is in `dist/`: the built panels and, for `universe`, the scenarios bundled in
+  `dist/universe-panel.check.ts` (the editor's `dist/panel.check.ts` points at `src/panel.check.ts`).
+  After changing `src/` run the [rebuild](#rebuild) first, or the image shows the old panel and a new
+  `universe` scenario is unknown.
+- Components panels only, so not `solar`. An unknown scenario name fails and lists the panel's scenarios.
+- `--theme` always applies here and changes no setting. Without `--out` the PNG lands in the plugin
+  folder's `.orca/shots/` (git-ignored).
+- Without `--scenario`, `orca plugin shot <plugin-key> --panel <id>` shoots the live panel with your
+  real profiles (also `solar`); the plugin must then be loaded and approved (see [Load it](#load-it)).
+  Orca does not refuse it with the window on screen, but then it opens the right sidebar there, switches
+  it to the panel and leaves it there (`--width` resizes it while it shoots), and `--theme` does not apply
+  (`themeApplied: false` with a `themeReason`). So minimize the window by hand for this shot too. Its
+  images show real profile, plugin and MCP server names and paths: check them for customer and personal
+  data before posting them in this public repository.
+
+### Look at every image
+
+A scenario shot can return an old frame of Orca's window instead of the preview without noticing:
+the command still answers `settled: true` (always, for a scenario shot), no `errors` and, with
+`--theme`, `themeApplied: true`. The PNG then shows
+Orca's left sidebar (logo, search, projects; at 480 px also the start of the tab bar) in the theme
+the window last had. On 2026-12-01 this happened to 4 of 6 shots in a dev Orca on `main` 0b46dc0c75
+(branch `evidence/91-live`; the 480 px shots without a theme and with `--theme dark` of the same run
+were right). The 8 shots of 2026-12-02 in the installed Orca 1.4.287 were all right (branch
+`evidence/81-82-plugin-shots`). So:
+
+- Look at each PNG before using it: it must show the panel, e.g. its heading "Profile universe".
+- Two shots that differ only in `--theme` but are byte-identical are an old frame.
+- Shoot again. A `universe` scenario stubs every request and changes nothing in Orca, the plugin or
+  its data. An `editor` scenario (and `orca plugin check`, which `check.ps1` runs) does not stub
+  `editor.takeTarget`: the panel asks for it when it mounts, so the worker takes a profile that Orca holds
+  for the editor after the start picker's "Edit profiles" (one minute, handed out once), and the real
+  editor then does not jump to it.
+
+Why, read from the code (the shot code is the same in Orca 1.4.287 and in this fork, unchanged
+upstream as of 2026-12-02): Orca draws the preview over everything at the window's top-left corner
+(`PluginShotReplaySurface.tsx`), where the left sidebar is. Before capturing it waits until the
+preview has a size in the DOM and for two animation frames, which fall back to a 100 ms timer when a
+hidden window does not tick them (`plugin-view-replay.ts`, `plugin-view-panel-settle.ts`). The
+capture (`capturePage(rect, { stayHidden: true })` in `src/main/plugins/view/plugin-view-capture.ts`)
+then gets the last frame the window composited; if the minimized window has not composited since
+the preview appeared, that is the old window content (the old images of 2026-12-01 show earlier
+relative times in the sidebar, and the 320 px light and dark ones are byte-identical). Its only retry is for a near-empty frame
+(`looksBlank`). Neither flag looks at the image: `settled` is always `true` for a scenario shot, and
+`themeApplied` (only with `--theme`) reads the theme class in the DOM.
+
+Not the cause: a missing plugin approval (the replay never looks the plugin up, and the right shots
+of 2026-12-01 came from the same run, where `orca plugin dev load` still answered
+`approval_required`) and `--theme` (the dark 480 px shot is dark). Not found out: why the window did
+not paint in time on 2026-12-01. The dev build there runs the same shot code and Electron (45.4.1) as 1.4.287; its window
+was minimized with `ShowWindow(SW_MINIMIZE)` from another process, on 2026-12-02 by hand. Not
+reproduced.
 
 Fork rules and the upstream sync checklist: [CLAUDE.md](../../CLAUDE.md#profil-editor-orca-plugin).

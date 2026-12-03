@@ -201,6 +201,38 @@ const strictDraft = (): StoredDraft => {
   }
 }
 
+const ORG_OFF: ProfileWeightReading = {
+  ...FULL,
+  inventory: {
+    ...FULL.inventory,
+    plugins: FULL.inventory.plugins.map((item) =>
+      item.scope === 'synced' ? { ...item, enabled: false } : item
+    )
+  }
+}
+
+// A profile that names the org plugin (from its JSON or an older profile), not saved yet.
+const orgNamedDraft = (): StoredDraft => {
+  const draft: AgentProfileDraft = {
+    id: 'lean-dev',
+    name: 'Lean dev',
+    enabledPlugins: ['lean@m', 'docs@m', 'org@synced'],
+    mcpServerNames: null,
+    pluginDirs: [],
+    profileMcpServerNames: []
+  }
+  return {
+    draft,
+    initial: { ...draft, enabledPlugins: ['lean@m', 'docs@m'] },
+    mode: 'update',
+    baseId: 'lean-dev',
+    baseDigest: 'digest-lean-dev',
+    stash: null,
+    idTouched: true,
+    pluginListNoted: true
+  }
+}
+
 export default defineCheck({
   measured: stubs('lean-dev'),
   measuring: stubs('lean-dev', {
@@ -213,6 +245,13 @@ export default defineCheck({
   failed: stubs('lean-dev', {
     reading: { ...FULL, measurements: { 'lean@m': 800, 'fat@m': 5200 }, failed: ['docs@m'] }
   }),
+  // Claude's own settings switch the org plugin off; a profile leaves it there, so it does not load.
+  'org-off': stubs('lean-dev', { reading: ORG_OFF }),
+  // The same, but the profile names it, so it loads in this profile only.
+  'org-named': {
+    ...stubs('lean-dev', { reading: ORG_OFF }),
+    persisted: { plugin: { draft: orgNamedDraft() } }
+  },
   'unavailable-ssh': stubs('lean-dev', {
     weights: { status: 'ready', reading: FULL, target: SSH_TARGET }
   }),

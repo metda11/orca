@@ -15,6 +15,7 @@ import { useTranslate } from '@/i18n/use-translate'
 import { useAppStore } from '@/store/index'
 import { rememberEffectiveAgentProfiles } from '@/lib/agent-session/launch/profile/effective-agent-profiles'
 import { resolveAgentProfileLaunchRequest } from '@/lib/agent-session/launch/profile/agent-profile-launch-request'
+import { agentProfileRefusalText } from '@/lib/agent-session/launch/profile/agent-profile-refusal-text'
 import { focusTerminalTabSurface } from '@/components/terminal-pane/input/focus/focus-terminal-tab-surface'
 import type { AgentProfileCatalogEntry } from '../../../../shared/agent-profile/agent-profile-catalog'
 import { describeAgentProfile } from '../../../../shared/agent-profile/agent-profile-card'
@@ -89,9 +90,9 @@ export function AgentProfileStartPicker({
         profiles: entries.map((candidate) => candidate.profile),
         hostIsLocal: true
       })
-      return resolved.ok ? null : resolved.message
+      return resolved.ok ? null : agentProfileRefusalText(resolved.code, t)
     },
-    [entries]
+    [entries, t]
   )
   const refusal = selectedEntry ? refusalOf(selectedEntry) : null
 
