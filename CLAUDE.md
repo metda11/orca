@@ -18,7 +18,7 @@ Soll-Liste und Allowlist der Fixes für `orca vm env doctor`: [docs/workstation-
 
 ## Lokal starten und prüfen
 
-- `.\start.ps1`: baut und startet den Fork (Dev-Profil `%APPDATA%\orca-dev`; `-Mode Packaged` für die gebaute App). Braucht PowerShell 7; aus Windows PowerShell 5.1 startet es sich selbst in `pwsh` neu.
+- `.\start.ps1`: baut und startet den Fork (Dev-Profil `%APPDATA%\orca-dev`; `-Mode Packaged` für die gebaute App). Braucht PowerShell 7.2+; aus Windows PowerShell 5.1 startet es sich selbst in `pwsh` neu.
 - `.\check.ps1`: Typecheck und Tests der Fork-Bereiche (Agent-Profile, Claude-Plugins, Automations, unsere RPC-Teile, Settings, Profil-Editor-Plugin mit Bundle-Check, Start des Fixture-Servers). Vitest immer mit `--exclude '.claude/**'`. Neue Fork-Verzeichnisse dort in der Testliste ergänzen.
 
 ## Start-Picker für Agent-Profile
