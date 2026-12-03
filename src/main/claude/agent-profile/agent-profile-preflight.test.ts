@@ -160,6 +160,10 @@ describe('runClaudeProfilePreflight against real files', () => {
     expect(await run(lean, { agentName: 'org:helper', env: {} })).toMatchObject([
       { code: 'agent_unknown', subject: 'org:helper' }
     ])
+    // Without a plugin list the start writes nothing, so those settings decide as well.
+    expect(await run({}, { agentName: 'org:helper', env: {} })).toMatchObject([
+      { code: 'agent_unknown', subject: 'org:helper' }
+    ])
     // Named by the profile, the start writes it on.
     expect(
       await run({ enabledPlugins: ['real@m', 'org@synced'] }, { agentName: 'org:helper', env: {} })

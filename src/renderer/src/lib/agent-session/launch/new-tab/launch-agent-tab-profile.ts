@@ -8,12 +8,13 @@ import type { ClaudeAgentProfile } from '../../../../../../shared/agent-profile/
 import { withAgentProfileSpawnEnv } from '../../../../../../shared/agent-profile/agent-profile-spawn-carrier'
 import { readEffectiveAgentProfiles } from '@/lib/agent-session/launch/profile/effective-agent-profiles'
 import { resolveAgentProfileLaunchRequest } from '@/lib/agent-session/launch/profile/agent-profile-launch-request'
+import {
+  agentProfileChatRefusalText,
+  agentProfilePromptWaitRefusalText
+} from '@/lib/agent-session/launch/profile/agent-profile-refusal-text'
 import type { LaunchAgentInNewTabArgs } from './launch-agent-in-new-tab-args'
 import type { AgentTabLaunchOutcome } from './launch-agent-in-new-tab-host-agents'
 import { refuseAgentTabLaunch } from './launch-agent-tab-refusal'
-
-const CHAT_MESSAGE = 'Agent profiles only start in a terminal.'
-const PROMPT_WAIT_MESSAGE = 'Agent profiles cannot start with a prompt that waits for the agent.'
 
 export type NewTabAgentProfileStart = {
   request: AgentProfileLaunchRequest | undefined
@@ -41,7 +42,7 @@ export function refuseAgentProfileInChat(
   args: LaunchAgentInNewTabArgs,
   notifyFailure: boolean
 ): AgentTabLaunchOutcome {
-  return refuseAgentProfileStart(args, CHAT_MESSAGE, notifyFailure)
+  return refuseAgentProfileStart(args, agentProfileChatRefusalText(), notifyFailure)
 }
 
 /** Profile files live on this machine, so a remote, WSL or web-hosted workspace cannot carry a profile. */
@@ -79,7 +80,9 @@ export function planNewTabAgentProfile(
   }
   // Why: a prompt that waits for the agent starts through the host route, which does not carry a profile.
   if (args.prompt?.trim() && args.promptDelivery === 'submit-after-ready') {
-    return { refused: refuseAgentProfileStart(args, PROMPT_WAIT_MESSAGE, notifyFailure) }
+    return {
+      refused: refuseAgentProfileStart(args, agentProfilePromptWaitRefusalText(), notifyFailure)
+    }
   }
   const profiles = readEffectiveAgentProfiles(store.settings?.agentProfiles)
   const resolved = resolveAgentProfileLaunchRequest({

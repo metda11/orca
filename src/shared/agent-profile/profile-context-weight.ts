@@ -33,6 +33,23 @@ export type ProfileContextWeight = {
 export type WeighableInventory = {
   plugins: Pick<ClaudePluginInventoryEntry, 'id' | 'name' | 'scope' | 'enabled' | 'mcpServers'>[]
   workspaceMcpServers: ClaudePluginInventory['workspaceMcpServers']
+  /** Only the editor reads it: which workspace servers it may offer for a copy. */
+  approvedWorkspaceMcpServers?: ClaudePluginInventory['approvedWorkspaceMcpServers']
+}
+
+/**
+ * Whether a profile start loads this plugin. A plugin the list names loads (the profile's
+ * `settings.json` sets it true). An unnamed org-synced plugin is left to Claude's own settings
+ * (claude-profile-launch-args.ts), so it loads only while they keep it on (`enabled`). Without a
+ * list Claude's own settings decide about every plugin.
+ */
+export function profileLoadsPlugin(
+  chosen: ReadonlySet<string> | null,
+  plugin: Pick<ClaudePluginInventoryEntry, 'id' | 'scope' | 'enabled'>
+): boolean {
+  return chosen
+    ? chosen.has(plugin.id) || (plugin.scope === 'synced' && plugin.enabled)
+    : plugin.enabled
 }
 
 /**
@@ -46,12 +63,7 @@ export function weighProfileContext(
 ): ProfileContextWeight {
   const chosen = profile.enabledPlugins ? new Set(profile.enabledPlugins) : null
   const installed = new Set(inventory.plugins.map((plugin) => plugin.id))
-  const active = inventory.plugins.filter((plugin) =>
-    chosen
-      ? // Org-synced plugins load whatever enabledPlugins says.
-        chosen.has(plugin.id) || plugin.scope === 'synced'
-      : plugin.enabled
-  )
+  const active = inventory.plugins.filter((plugin) => profileLoadsPlugin(chosen, plugin))
 
   const measuredPlugins: ProfileContextWeight['measured']['plugins'] = []
   const pending: string[] = []

@@ -68,8 +68,8 @@ export function WeightSection(props: {
 
 // One weight line: the label wraps, the number never does. KeyValue's value column gave the
 // number almost no width in a 320 px sidebar, so it broke one digit per line (#82). The value
-// box does not shrink, so it keeps the width of the whole number.
-function WeightLine(props: { label: string; value: string; strong?: boolean }) {
+// box does not shrink, so it keeps the width of the whole number. The universe card uses it too (#103).
+export function WeightLine(props: { label: string; value: string; strong?: boolean }) {
   const weight = props.strong ? 'semibold' : 'regular'
   return (
     <Box direction="row" justify="between" align="start" gap="sm">

@@ -21,6 +21,11 @@ export type ClaudePluginInventorySources = {
   installedPlugins: string | null
   /** User, project, then project-local settings, the order Claude merges them in. */
   settings: (string | null)[]
+  /**
+   * Managed settings (`managed-settings.json`, the cached `remote-settings.json`), read only for the
+   * `.mcp.json` approval so the panel decides like main's save check. Absent in a WSL snapshot.
+   */
+  managedSettings?: readonly (string | null)[]
   /** The account's global config (`.claude.json`), which names the signed-in account. */
   globalConfig: string | null
   /** `manifest.json` and folder names of the signed-in account's synced folder. */
