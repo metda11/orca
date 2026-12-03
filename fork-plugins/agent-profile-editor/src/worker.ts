@@ -34,6 +34,10 @@ import {
   createUniverseRequests,
   type UniverseSnapshot
 } from '../../../src/cli/agent-profile-editor-client/universe-requests'
+import {
+  createWorkspaceFingerprints,
+  WORKSPACE_FINGERPRINT_KEY
+} from '../../../src/cli/agent-profile-editor-client/workspace-fingerprint'
 
 const CATALOG_TIMEOUT_MS = 15_000
 const SAVE_TIMEOUT_MS = 15_000
@@ -188,17 +192,6 @@ async function openEditorPanel(): Promise<boolean> {
   return true
 }
 
-// A random token per workspace id: it identifies the workspace to this worker without revealing the id.
-const fingerprints = new Map<string, string>()
-function fingerprintOf(workspaceId: string): string {
-  let token = fingerprints.get(workspaceId)
-  if (token === undefined) {
-    token = globalThis.crypto.randomUUID()
-    fingerprints.set(workspaceId, token)
-  }
-  return token
-}
-
 export default function activate(orca: OrcaWorkerApi): void {
   orca.panels.handle('editor.snapshot', async (): Promise<SnapshotAnswer> => {
     const loaded = await loadSnapshot(orca, true)
@@ -266,7 +259,14 @@ export default function activate(orca: OrcaWorkerApi): void {
         : loaded
     },
     focusedWorkspaceId: async () => (await focusedWorkspace(orca))?.id ?? null,
-    fingerprintOf,
+    // The key stays in the plugin's storage and this worker; panels only get fingerprints.
+    fingerprintOf: createWorkspaceFingerprints({
+      store: {
+        get: () => orca.storage.get(WORKSPACE_FINGERPRINT_KEY),
+        set: (key) => orca.storage.set(WORKSPACE_FINGERPRINT_KEY, key)
+      },
+      log: (message) => orca.log(message)
+    }),
     callRuntime,
     failureOf: failureFromRuntimeError,
     openEditorPanel,

@@ -102,9 +102,20 @@ warning tone and labelled "MCP estimated").
 
 Start goes through Orca's runtime socket (`claudePlugins.profileStart`), not through the host call
 `agent.launch`, because that call takes no profile. The trusted-worker approval is what allows this, plus the
-checks in Orca's main process (known profile, digest, local workspace, no account link). The plugin never gets
-the workspace id: the panel holds a fingerprint of it, and the worker starts only in the workspace that still
-matches.
+checks in Orca's main process (known profile, digest, local workspace, no account link). The worker never
+posts the workspace id to a panel: the panel holds a fingerprint of it, and the worker starts only in the
+workspace that still matches. The fingerprint is an HMAC of the id with a random key the worker keeps in the
+plugin's own storage (`storage:own`); the worker never posts the key either. Orca stops an idle worker after
+five minutes, and the next one reads the same key, so a map left open still starts in its workspace (#156).
+
+For the key this is how the plugin is written, not a boundary Orca enforces: `storage:own` holds for every
+surface of a plugin, so a panel could call `storage.get` itself (a workspace id that carries a path Orca keeps
+from panels on its own). No panel does; panels never call `storage.*` (their drafts are panel state,
+`persist: 'plugin'`, a separate file), and `test/panel-storage.test.ts` fails if a panel source starts to. Orca answers a storage file it cannot read
+for the moment (a virus scanner holding it) like an empty one, so a worker that finds no key looks again
+after 200 ms before it writes a new one. Only if Orca fails to read or write the storage (a host error, not
+expected in normal use) does the worker use a key of its own; a map older than that worker is then refused as
+"another workspace".
 
 ## Profile solar system
 
@@ -175,7 +186,9 @@ organization, a dashed one still measuring or not measured.
 ## Load it
 
 1. Settings → Plugins → turn plugins on, then approve the plugin (it runs a worker with your
-   account's access; it talks to Orca's local runtime like the `orca` CLI does).
+   account's access; it talks to Orca's local runtime like the `orca` CLI does). It asks to read
+   workspaces (`workspace:read`) and for its own storage (`storage:own`, the key behind the map's
+   workspace fingerprint); an update that adds a capability asks for approval again.
 2. For development: Settings → Plugins → Development folders → `<repo>/fork-plugins/agent-profile-editor`,
    or `orca plugin dev load fork-plugins/agent-profile-editor --approve <fingerprint>`.
    Load the folder from the main checkout on `main`, not from a worktree, or the plugin code changes

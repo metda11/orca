@@ -103,7 +103,7 @@ function read(
       },
       weights: options.weights ?? { status: 'ready', reading: READING, target: LOCAL },
       workspace,
-      fingerprintOf: (id) => `fp-${id}`
+      fingerprint: workspace ? `fp-${workspace.id}` : null
     })
   }
 }

@@ -368,7 +368,7 @@ function buildUniverseView(args) {
     weights: weightsNote(weights),
     workspace: {
       label: workspace?.name ?? null,
-      fingerprint: workspace ? args.fingerprintOf(workspace.id) : null,
+      fingerprint: workspace ? args.fingerprint : null,
       host: classifyProfileHost(workspace)
     },
     warnings: catalog.warnings ?? []
@@ -442,7 +442,7 @@ function read(options = {}) {
       },
       weights: options.weights ?? { status: "ready", reading: READING, target: LOCAL },
       workspace,
-      fingerprintOf: (id) => `fp-${id}`
+      fingerprint: workspace ? `fp-${workspace.id}` : null
     })
   };
 }
