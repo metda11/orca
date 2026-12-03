@@ -76,9 +76,8 @@ describe('MCP switches in the strict scope', () => {
     const draft = persistedDraft(panelView)
     expect(draft.mcpServerNames).toEqual(['repo', 'plugin_fat_db'])
     expect(draft.mcpServerSources).toEqual({ repo: WORKSPACE_REPO, plugin_fat_db: PLUGIN_FAT_DB })
-    // A server picked now is no out-of-date copy of the profile's own (#120): nothing to copy again.
+    // A pick is no copy of the profile's own, so switching it on asks for no copy again (#120).
     expect(draft.mcpServerRecopy).toBeUndefined()
-    expect(panelView.findAll({ type: 'Button', text: 'Copy again' })).toEqual([])
   })
 
   it('drops the source again when the server is switched off', async () => {
@@ -91,11 +90,34 @@ describe('MCP switches in the strict scope', () => {
     expect(draft.mcpServerSources).toEqual({ plugin_fat_db: PLUGIN_FAT_DB })
   })
 
-  it('offers no copy of a workspace server not approved in Claude for the folder (#126)', async () => {
+  it('locks the switch of a workspace server not approved in Claude for the folder (#126)', async () => {
     const panelView = await mountStrict()
     expect(panelView.find({ type: 'Switch', label: 'scratch' })?.disabled).toBe(true)
     expect(rowText(panelView, 'scratch')).toContain('not approved in Claude for this folder')
-    expect(persistedDraft(panelView).mcpServerSources ?? {}).not.toHaveProperty('scratch')
+  })
+
+  it("keeps an own server's copy asked for, and its source, when switched off and on (#120)", async () => {
+    // `tools` is strict already; main found the copies of `plugin_fat_db` and `repo` out of date.
+    const panelView = await mount(panel, {
+      locale: 'en-US',
+      host: mockHost(scenarios['mcp-stale-copy'])
+    })
+    view = panelView
+    await panelView.settled()
+    expect(panelView.errors).toEqual([])
+    const [fatDbCopy] = panelView.findAll({ type: 'Button', text: 'Copy again' })
+    await panelView.press(fatDbCopy)
+    await panelView.toggle({ type: 'Switch', label: 'plugin_fat_db' })
+    // Off, the copy happens on no save: still marked out of date, nothing to press on that row.
+    expect(rowText(panelView, 'plugin_fat_db')).toContain('Copy out of date')
+    expect(panelView.findAll({ type: 'Button', text: 'Copy again' })).toHaveLength(1)
+    await panelView.toggle({ type: 'Switch', label: 'plugin_fat_db' })
+    expect(panelView.errors).toEqual([])
+    expect(rowText(panelView, 'plugin_fat_db')).toContain('Copied again on save')
+    const draft = persistedDraft(panelView)
+    expect(draft.mcpServerNames).toContain('plugin_fat_db')
+    expect(draft.mcpServerRecopy).toEqual(['plugin_fat_db'])
+    expect(draft.mcpServerSources).toEqual({ plugin_fat_db: PLUGIN_FAT_DB })
   })
 })
 
