@@ -1,13 +1,18 @@
-import { mkdtemp, readdir, rm } from 'node:fs/promises'
+import { mkdtemp, open, readdir, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { readProfileRuns, recordProfileRun } from '../../claude-usage/loadout/profile-run-registry'
+import {
+  profileRunRegistryPath,
+  readProfileRuns,
+  recordProfileRun
+} from '../../claude-usage/loadout/profile-run-registry'
 import { installProfileRunSessionBinding } from './agent-profile-session-binding'
 
 const SOLL = { enabledPlugins: null, mcpServers: null, model: null, orgPlugins: [] }
 const ROUNDS = 20
 const READ_FOR_MS = 150
+const LONG_LOCK_MS = 1_500
 
 type Status = { paneKey: string; providerSession?: { id: string }; receivedAt: number }
 
@@ -61,7 +66,7 @@ describe.skipIf(process.platform !== 'win32')(
         const reading = readContinuously(dir, READ_FOR_MS)
         emit(status)
         await reading
-        // Claude reports SessionStart twice, a few hundred ms apart.
+        // Claude reports SessionStart twice; the binding skips the second one, the first one's write binds.
         emit({ ...status, receivedAt: Date.now() })
       }
       await vi.waitFor(
@@ -78,5 +83,46 @@ describe.skipIf(process.platform !== 'win32')(
       ).toEqual([])
       stop()
     })
+
+    it('binds a run without a later event although the file stays locked past the registry retries', async () => {
+      const dir = await mkdtemp(join(tmpdir(), 'orca-binding-'))
+      root = dir
+      vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+      let emit: (status: Status) => void = () => undefined
+      const stop = installProfileRunSessionBinding(
+        {
+          subscribeEnrichedStatus: (listener) => {
+            emit = listener
+            return () => undefined
+          }
+        },
+        dir
+      )
+      await recordProfileRun(dir, {
+        runId: 'r0',
+        profileId: 'p',
+        profileName: 'Profile',
+        cwd: null,
+        paneKey: 'tab:0',
+        startedAt: Date.now(),
+        soll: SOLL
+      })
+      // Why 1.5 s: longer than the registry's own retries (~1.2 s); a run without a turn sends no later event.
+      const reader = await open(profileRunRegistryPath(dir), 'r')
+      const closed = new Promise<void>((resolve) => {
+        setTimeout(() => void reader.close().then(resolve), LONG_LOCK_MS)
+      })
+      emit({ paneKey: 'tab:0', providerSession: { id: 's-0' }, receivedAt: Date.now() })
+      await closed
+      await vi.waitFor(async () => expect((await readProfileRuns(dir))[0].sessionId).toBe('s-0'), {
+        timeout: 6_000,
+        interval: 100
+      })
+      expect(console.warn).toHaveBeenCalledTimes(1)
+      expect(
+        (await readdir(join(dir, 'agent-profiles'))).filter((n) => n.endsWith('.tmp'))
+      ).toEqual([])
+      stop()
+    }, 10_000)
   }
 )

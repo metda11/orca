@@ -15,12 +15,10 @@ import {
 } from './profile-run-registry'
 
 const actualFs = vi.hoisted(() => ({
-  rename: null as unknown as typeof fsPromises.rename,
   readFile: null as unknown as typeof fsPromises.readFile
 }))
 vi.mock('node:fs/promises', async (importOriginal) => {
   const actual = await importOriginal<typeof fsPromises>()
-  actualFs.rename = actual.rename
   actualFs.readFile = actual.readFile
   return { ...actual, rename: vi.fn(actual.rename), readFile: vi.fn(actual.readFile) }
 })
@@ -46,8 +44,9 @@ function fsError(code: string): NodeJS.ErrnoException {
 let dir: string | null = null
 
 afterEach(async () => {
-  vi.mocked(fsPromises.rename).mockImplementation(actualFs.rename)
-  vi.mocked(fsPromises.readFile).mockImplementation(actualFs.readFile)
+  // Why mockReset: it also drops unused mock*Once entries, which would leak into the next test.
+  vi.mocked(fsPromises.rename).mockReset()
+  vi.mocked(fsPromises.readFile).mockReset()
   if (dir) {
     await rm(dir, { recursive: true, force: true })
     dir = null

@@ -353,8 +353,9 @@ seinem Pane in `runs.json`.
 Jeder Profil-Start landet in `<userData>/agent-profiles/runs.json` mit dem, was das Profil laden
 sollte. Der erste Hook-Event des Panes ordnet den Lauf der Claude-Session zu. Hält gerade ein anderer
 Leser `runs.json` offen (unter Windows scheitert dann das Ersetzen der Datei), wartet Orca kurz und
-schreibt erneut; scheitert es trotzdem, holt ein späteres Ereignis derselben Session die Zuordnung
-nach (höchstens drei Versuche je Pane und Session). In **Stats & Usage**
+schreibt erneut; scheitert es trotzdem, versucht Orca es nach zwei Sekunden von selbst noch einmal,
+auch ohne weiteres Ereignis, und immer mit der Zeit des ersten Ereignisses der Session (höchstens drei
+Versuche je Pane und Session). In **Stats & Usage**
 steht je Lauf Soll gegen Ist: geladene und tatsächlich benutzte Plugins, MCP-Server, Tools, Skills und
 Subagents, und was angeboten, aber nie benutzt wurde. Je Profil: Anzahl Läufe und Median-Tokens.
 Daraus speist sich auch der Nie-benutzt-Tipp im Editor.
