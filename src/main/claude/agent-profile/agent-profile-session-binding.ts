@@ -7,6 +7,10 @@ export function agentProfileRootDir(): string {
 }
 
 const MAX_SEEN = 500
+/** Registry writes per pane and session before the binding gives up on that pair. */
+const MAX_BIND_ATTEMPTS = 3
+/** Pause before a failed pair is written again; the registry itself already waited ~1.2 s on a lock. */
+export const BIND_RETRY_DELAY_MS = 2_000
 
 type BindableStatus = {
   paneKey: string
@@ -19,9 +23,18 @@ type BindingSource = {
   subscribeEnrichedStatus(listener: (status: BindableStatus) => void): () => void
 }
 
+function errorCode(error: unknown): string {
+  return error instanceof Error && 'code' in error && typeof error.code === 'string'
+    ? error.code
+    : 'unknown'
+}
+
 /**
  * Pins a profile start to the Claude session id its first hook event reports, so usage attribution
- * needs no folder or time window. The registry write is skipped for every pair already seen.
+ * needs no folder or time window. Only the first event of a pane and session writes; later ones are
+ * skipped. A failed write tries again on its own after a pause, because a run without a turn may send
+ * no further event (#164). Every attempt carries the first event's time, so a retry cannot bind the
+ * session to a run the pane started later.
  */
 export function installProfileRunSessionBinding(
   source: BindingSource,
@@ -29,7 +42,27 @@ export function installProfileRunSessionBinding(
 ): () => void {
   const getUserDataDir = typeof userDataDir === 'string' ? () => userDataDir : userDataDir
   const seen = new Set<string>()
-  return source.subscribeEnrichedStatus((status) => {
+  const retryTimers = new Set<ReturnType<typeof setTimeout>>()
+  let stopped = false
+
+  const bind = (paneKey: string, sessionId: string, eventAt: number, attempt: number): void => {
+    bindProfileRunSession(getUserDataDir(), paneKey, sessionId, eventAt).catch((error: unknown) => {
+      console.warn(
+        `[agent-profile] session not bound to run (${errorCode(error)}, attempt ${attempt}/${MAX_BIND_ATTEMPTS})`,
+        error
+      )
+      if (stopped || attempt >= MAX_BIND_ATTEMPTS) {
+        return
+      }
+      const timer = setTimeout(() => {
+        retryTimers.delete(timer)
+        bind(paneKey, sessionId, eventAt, attempt + 1)
+      }, BIND_RETRY_DELAY_MS)
+      retryTimers.add(timer)
+    })
+  }
+
+  const unsubscribe = source.subscribeEnrichedStatus((status) => {
     const sessionId = status.providerSession?.id
     if (!sessionId) {
       return
@@ -42,11 +75,14 @@ export function installProfileRunSessionBinding(
       seen.clear()
     }
     seen.add(key)
-    bindProfileRunSession(
-      getUserDataDir(),
-      status.paneKey,
-      sessionId,
-      status.evidenceObservedAt ?? status.receivedAt
-    ).catch((error: unknown) => console.warn('[agent-profile] session not bound to run', error))
+    bind(status.paneKey, sessionId, status.evidenceObservedAt ?? status.receivedAt, 1)
   })
+  return () => {
+    stopped = true
+    unsubscribe()
+    for (const timer of retryTimers) {
+      clearTimeout(timer)
+    }
+    retryTimers.clear()
+  }
 }

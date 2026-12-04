@@ -73,7 +73,7 @@ if ($Lint) {
 
 Invoke-Step 'vitest (Fork-Bereiche)' {
   npx vitest run --config config/vitest.config.ts --exclude '.claude/**' `
-    src/main/automations src/main/claude src/shared/agent-profile `
+    src/main/automations src/main/claude src/main/claude-usage/loadout src/shared/agent-profile `
     src/main/runtime/rpc/methods/claude-plugins src/main/runtime/rpc/methods/automations `
     src/main/runtime/rpc/methods/agent-launch src/main/runtime/rpc/methods/lazy-rpc-method-registry.test.ts `
     src/shared/settings src/renderer/src/components/agent-profile `
