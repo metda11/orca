@@ -3,7 +3,7 @@ import { requireAcceptedSpawn } from '../spawn/spawn-outcome'
 import { runPtySpawn, normalizePtySpawnSessionId } from '../spawn/spawn-operation'
 import { checkPtyIpcLaunchPane, resolveEarlyPaneKey } from './spawn-begin'
 import { stopReplacedPaneOwner } from '../pane/pane-owner-replacement'
-import { keepAbsentBindingForSwap } from './spawn-absent-binding-swap'
+import { keepsAbsentBindingForSwap } from './spawn-absent-binding-swap'
 import { applyAgentProfileToPtySpawn } from '../../../claude/agent-profile/agent-profile-pty-spawn'
 import { takeAgentProfileSpawnEnv } from '../../../../shared/agent-profile/agent-profile-spawn-carrier'
 import { planPaneAgentLaunch } from './spawn-agent-launch'
@@ -109,7 +109,7 @@ export async function runPtyIpcSpawn(deps: PtySpawnIpcDeps, ipcRequest: PtySpawn
         deps.transitionSpawnHiddenRendererPtyDeliveryState(ctx.preSpawnHiddenMarkId, false)
       }
     },
-    adoption: () => ({ renderer: true, keepAbsentBinding: keepAbsentBindingForSwap(ctx) }),
+    adoption: () => ({ renderer: true, keepAbsentBinding: keepsAbsentBindingForSwap(ctx) }),
     ...(args.replacesPtyId !== undefined
       ? {
           replace: async () => {

@@ -87,7 +87,7 @@ vi.mock('@/lib/agent-session/launch/new-tab/launch-agent-new-tab-host-route', ()
 vi.mock('@/runtime/rpc/calls/runtime-rpc-call', () => ({ callRuntimeRpc: vi.fn() }))
 
 import { launchAgentInNewTabWithOutcome } from '@/lib/agent-session/launch/new-tab/launch-agent-in-new-tab'
-import { startupNeedsWindowSpawn } from '@/store/terminals/tabs/creation/window-tab-start-in-main'
+import { startupNeedsWindowSpawn } from '@/store/terminals/tabs/creation/window-tab-start-request'
 import type { LaunchAgentInNewTabArgs } from '@/lib/agent-session/launch/new-tab/launch-agent-in-new-tab-args'
 
 /** The route is stubbed, so a start needs no launch plan; the args type demands one. */

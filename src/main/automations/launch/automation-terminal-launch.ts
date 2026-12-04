@@ -19,6 +19,7 @@ import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import { deliverTerminalAgentLaunchPrompt } from '../../runtime/rpc/methods/agent-launch/agent-launch-terminal-prompt'
 import { AutomationRunLaunchError, type AutomationLaunch } from './automation-launch'
 import { buildAutomationWorktreeCreateArgs } from './automation-workspace-create'
+import type { AutomationLaunchGate } from './automation-launch-gate'
 import type { AutomationRepoRunTarget } from '../ownership/run-target-resolution'
 import { runOwnHandle } from '../terminal-retention/runtime-run-terminal-retention'
 
@@ -42,15 +43,16 @@ export async function launchAutomationTerminalAgent(
     run: Pick<AutomationRun, 'id' | 'title' | 'scheduledFor' | 'trigger'>
     target: AutomationRepoRunTarget
     runs: readonly AutomationRun[]
-    settings:
+    settings?:
       | Pick<
           GlobalSettings,
           'agentProfiles' | 'agentProfileCentralDir' | 'agentProfileDefaultBaselines'
         >
       | undefined
+    gate: AutomationLaunchGate
   }
 ): Promise<AutomationTerminalAgentLaunch> {
-  const { automation, run, target } = request
+  const { automation, run, target, gate } = request
   const agent = automation.agentId
   const selectedTarget =
     automation.workspaceMode === 'existing'
@@ -87,6 +89,7 @@ export async function launchAutomationTerminalAgent(
   })
   const execution: AgentLaunchSurfaceExecution = {
     runtime,
+    signal: gate.signal,
     intent: {
       agent,
       // The workspace factory supplies create arguments from the automation.
@@ -99,6 +102,7 @@ export async function launchAutomationTerminalAgent(
     terminalOnly: true,
     workspaces: {
       createWorktree: async ({ startupAgent, startupPrompt }) => {
+        gate.check()
         if (startupAgent === undefined) {
           throw new Error(TERMINAL_ONLY_MESSAGE)
         }
@@ -115,6 +119,7 @@ export async function launchAutomationTerminalAgent(
           ...create,
           ...(agentProfile ? { startupAgentProfile: agentProfile } : {}),
           ...(profilePaneKey ? { startupPaneKey: profilePaneKey } : {}),
+          signal: gate.signal,
           startupAgent,
           ...(startupPrompt ? { startupPrompt } : {})
         })
@@ -149,6 +154,7 @@ export async function launchAutomationTerminalAgent(
         throw new Error(TERMINAL_ONLY_MESSAGE)
       },
       createTerminalAgent: async ({ worktreeId, startupPrompt }) => {
+        gate.check()
         const resolved = selectedWorkspace
         if (!resolved) {
           throw new Error('The target workspace is no longer available.')
@@ -165,7 +171,8 @@ export async function launchAutomationTerminalAgent(
             ...(profilePaneKey ? { paneKey: profilePaneKey } : {}),
             // Run now is the user's act and may start a stopped WSL distro; a scheduled run never does.
             ...(run.trigger === 'scheduled' ? {} : { wslUserAct: true as const }),
-            surfaceOwner: false
+            surfaceOwner: false,
+            signal: gate.signal
           },
           {
             worktree: resolved,
@@ -180,8 +187,14 @@ export async function launchAutomationTerminalAgent(
           ...(startupPrompt ? { promptRodeLaunchCommand: true } : {})
         }
       },
-      deliverTerminalPrompt: ({ handle, prompt, terminalCreation }) =>
-        runtime.deliverStartupFollowup(handle, { agent, prompt: prompt.text }, { terminalCreation })
+      deliverTerminalPrompt: ({ handle, prompt, terminalCreation }) => {
+        gate.check()
+        return runtime.deliverStartupFollowup(
+          handle,
+          { agent, prompt: prompt.text },
+          { terminalCreation, signal: gate.signal }
+        )
+      }
     }
   }
   const opened = await openAgentLaunch(execution)
@@ -232,11 +245,13 @@ async function sendToReusableSession(
     runs: readonly AutomationRun[]
     text: string
     target: AutomationRepoRunTarget
+    gate: AutomationLaunchGate
   },
   workspaceDisplayName: string | null,
   physicalHostId: string
 ): Promise<AutomationTerminalAgentLaunch | null> {
   const { automation, text } = request
+  request.gate.check()
   const worktreeId = requireWorkspaceId(automation)
   const session = findReusableAutomationRun({
     automationId: automation.id,
@@ -269,6 +284,7 @@ async function sendToReusableSession(
   if (
     !session ||
     !(await deliverTerminalAgentLaunchPrompt({
+      signal: request.gate.signal,
       runtime,
       handle: session.handle,
       agent: automation.agentId,

@@ -22,7 +22,10 @@ export async function settleAutomationDispatchResult(
   result: AutomationDispatchResult
 ): Promise<AutomationRun> {
   const { completionWatcher, ...usageDeps } = deps
-  const run = await deps.runs.updateRun(result)
+  const { run, committed } = await deps.runs.commitRun(result)
+  if (!committed) {
+    return run
+  }
   clearAutomationDispatchTokens(run.automationId, run.id)
   if (!isFinalAutomationRunStatus(run.status)) {
     if (run.status === 'dispatched') {

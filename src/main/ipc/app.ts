@@ -1,4 +1,3 @@
-import { answerAgentProfilePreflightIpc } from '../claude/agent-profile/agent-profile-preflight-request'
 import { getSystemLanguageDetection } from '../i18n/system-language'
 import { setMainUiLanguage } from '../i18n/main-i18n'
 import { rebuildAppMenu } from '../menu/register-app-menu'
@@ -16,16 +15,17 @@ import {
 } from '../startup/quit/app-relaunch'
 import { setWindowMaterialSuppressed } from '../window/presentation/window-material-suppression'
 import { isTrustedUIRenderer } from './ui'
-import {
-  loadAgentProfileCatalog,
-  resetDefaultAgentProfile
-} from '../claude/agent-profile/agent-profile-catalog-service'
-import { readProfilePaneBindings } from '../claude-usage/loadout/profile-run-registry'
+import { registerAgentProfileAppHandlers } from './agent-profile-app-ipc'
 import { handleAppQuitRequest } from './renderer-requests/app-quit-request'
 import { quitProcess } from '../startup/quit/process-quit-request'
 import type { Store } from '../persistence/loading-store/store'
 import { getDevInstanceIdentity } from '../startup/profile-startup/dev-instance-identity'
-import { destroySystemTray, rebuildSystemTrayMenu } from '../tray/system-tray'
+import { setUnreadDockBadgeCount } from '../dock/unread-badge'
+import {
+  destroySystemTray,
+  inspectSystemTrayForQA,
+  rebuildSystemTrayMenu
+} from '../tray/system-tray'
 import { registerMacSymbolicHotkeysProbeHandler } from './keyboard/macos-symbolic-hotkeys-probe'
 import { registerRendererShutdownCheckpointHandler } from './renderer-shutdown-checkpoint'
 import type { RendererShutdownCheckpointService } from '../core-desktop/renderer-shutdown-checkpoint-service'
@@ -123,6 +123,33 @@ function resolveDevFeatureWallAssetDir(): string {
 }
 
 export function registerAppHandlers(store: Store, options: RegisterAppHandlersOptions): void {
+  if (process.env.ORCA_E2E_MENU_BAR === '1' && process.env.ORCA_E2E_USER_DATA_DIR) {
+    ipcMain.handle('e2e:menuBar', (event, command: unknown) => {
+      if (
+        !isTrustedUIRenderer(event.sender) ||
+        !command ||
+        typeof command !== 'object' ||
+        !('operation' in command)
+      ) {
+        throw new Error('Menu bar QA request unavailable')
+      }
+      if (command.operation === 'inspect' || command.operation === 'tracking') {
+        return inspectSystemTrayForQA({ operation: command.operation })
+      }
+      if (
+        command.operation === 'invoke' &&
+        'action' in command &&
+        (command.action === 'open' ||
+          command.action === 'settings' ||
+          command.action === 'updates' ||
+          command.action === 'quit-completely' ||
+          command.action === 'quit')
+      ) {
+        return inspectSystemTrayForQA({ operation: 'invoke', action: command.action })
+      }
+      throw new Error('Invalid menu bar QA request')
+    })
+  }
   registerRendererShutdownCheckpointHandler(options.rendererCheckpoint)
   registerMacKeyboardLayoutChangeNotifications()
   ipcMain.handle('app:isProfileStateSaveDelayed', isProfileStateSaveDelayed)
@@ -186,8 +213,9 @@ export function registerAppHandlers(store: Store, options: RegisterAppHandlersOp
     }
   )
   ipcMain.handle('pwsh:isAvailable', async (): Promise<boolean> => {
-    const { isPwshAvailableAsync } = await import('../pty/shell-startup/pwsh')
-    return isPwshAvailableAsync()
+    const { isWindowsPwshInstalledAsync } =
+      await import('../providers/shell-launch/windows/powershell-launch-async')
+    return isWindowsPwshInstalledAsync()
   })
   ipcMain.handle('gitBash:isAvailable', async (): Promise<boolean> => {
     const { isGitBashAvailable } = await import('../pty/shell-startup/git-bash')
@@ -265,6 +293,10 @@ export function registerAppHandlers(store: Store, options: RegisterAppHandlersOp
 
   registerMacSymbolicHotkeysProbeHandler(readCommandStdout)
 
+  ipcMain.handle('app:setUnreadDockBadgeCount', (_event, count: number) => {
+    setUnreadDockBadgeCount(Number.isFinite(count) ? count : 0)
+  })
+
   ipcMain.handle(
     'app:getFloatingTerminalCwd',
     async (_event, args?: FloatingTerminalCwdRequest) => {
@@ -274,34 +306,8 @@ export function registerAppHandlers(store: Store, options: RegisterAppHandlersOp
     }
   )
 
-  ipcMain.handle('app:getAgentProfileRoot', (): string => app.getPath('userData'))
-  ipcMain.handle('app:preflightAgentProfile', (event, request: unknown) =>
-    answerAgentProfilePreflightIpc(event, request, store.getSettings())
-  )
-
-  ipcMain.handle('app:getAgentProfileCatalog', async (event) => {
-    if (!isTrustedUIRenderer(event.sender)) {
-      throw new Error('Access denied: unauthorized sender')
-    }
-    return loadAgentProfileCatalog(store)
-  })
-
-  ipcMain.handle('app:getAgentProfilePaneBindings', async (event) => {
-    if (!isTrustedUIRenderer(event.sender)) {
-      throw new Error('Access denied: unauthorized sender')
-    }
-    return readProfilePaneBindings(app.getPath('userData'))
-  })
-
-  ipcMain.handle('app:resetDefaultAgentProfile', async (event, id: unknown) => {
-    if (!isTrustedUIRenderer(event.sender)) {
-      throw new Error('Access denied: unauthorized sender')
-    }
-    if (typeof id !== 'string') {
-      return { ok: false, reason: 'unknown_default' }
-    }
-    return resetDefaultAgentProfile(store, id)
-  })
+  // Fork: agent profile handlers live in their own file to keep this upstream file small.
+  registerAgentProfileAppHandlers(store)
 
   ipcMain.handle('app:getFloatingMarkdownDirectory', async () => {
     const { ensureDefaultFloatingWorkspacePath } =

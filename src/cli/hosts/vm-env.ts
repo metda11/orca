@@ -45,7 +45,7 @@ function formatEnvironmentDoctorResult(result: EnvironmentDoctorResult): string 
   }
   const lines = [`path: ${result.worktreePath}`, ...formatEnvironmentDoctorChecks(result.checks)]
   lines.push(
-    `${counts.pass} passed, ${counts.warn} warnings, ${counts.fail} failed, ${counts.skip} not verifiable`
+    `${counts.pass} passed, ${counts.warn} ${counts.warn === 1 ? 'warning' : 'warnings'}, ${counts.fail} failed, ${counts.skip} not verifiable`
   )
   return lines.join('\n')
 }

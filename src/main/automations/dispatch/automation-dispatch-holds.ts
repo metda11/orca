@@ -79,15 +79,17 @@ export class AutomationDispatchHolds {
 
   /** A run that ends frees its folder, so the writer retries the runs that wait on one. */
   releasingFolderHolds(writer: AutomationRunWriter): AutomationRunWriter {
+    const commitRun: AutomationRunWriter['commitRun'] = async (result) => {
+      const committed = await writer.commitRun(result)
+      if (isFinalAutomationRunStatus(committed.run.status)) {
+        this.retryFolderHolds()
+      }
+      return committed
+    }
     return {
       ...writer,
-      updateRun: async (result) => {
-        const run = await writer.updateRun(result)
-        if (isFinalAutomationRunStatus(run.status)) {
-          this.retryFolderHolds()
-        }
-        return run
-      }
+      commitRun,
+      updateRun: async (result) => (await commitRun(result)).run
     }
   }
 

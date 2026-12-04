@@ -41,6 +41,14 @@ async function setup(opts: { usageLimitHoldUntil?: () => Promise<number | null> 
   return { service, create, launch, statusOf }
 }
 
+// Why real time: run writes flush to disk asynchronously, which fake timers do not advance.
+async function settleRealTime(ms = 200): Promise<void> {
+  const end = performance.now() + ms
+  while (performance.now() < end) {
+    await new Promise((resolve) => setImmediate(resolve))
+  }
+}
+
 describe('held automation runs', () => {
   beforeEach(() => {
     testState.dir = mkdtempSync(join(tmpdir(), 'orca-automations-holds-test-'))
@@ -60,18 +68,16 @@ describe('held automation runs', () => {
     const second = create('Second')
 
     const firstRun = await service.runNow(first.id)
-    await vi.advanceTimersByTimeAsync(10)
+    await vi.waitFor(() => expect(statusOf(first.id, firstRun.id)).toBe('dispatched'))
     const secondRun = await service.runNow(second.id)
-    await vi.advanceTimersByTimeAsync(10)
+    await settleRealTime()
 
-    expect(statusOf(first.id, firstRun.id)).toBe('dispatched')
     expect(statusOf(second.id, secondRun.id)).toBe('pending')
     expect(launch).toHaveBeenCalledTimes(1)
 
     await service.markDispatchResult({ runId: firstRun.id, status: 'completed' })
-    await vi.advanceTimersByTimeAsync(10)
 
-    expect(statusOf(second.id, secondRun.id)).toBe('dispatched')
+    await vi.waitFor(() => expect(statusOf(second.id, secondRun.id)).toBe('dispatched'))
     expect(launch).toHaveBeenCalledTimes(2)
     service.stop()
   })
@@ -83,12 +89,14 @@ describe('held automation runs', () => {
     const automation = create('Limited')
 
     const run = await service.runNow(automation.id)
+    await vi.waitFor(() => expect(usageLimitHoldUntil).toHaveBeenCalled())
+    await settleRealTime()
     await vi.advanceTimersByTimeAsync(3_000_000)
     expect(statusOf(automation.id, run.id)).toBe('pending')
     expect(launch).not.toHaveBeenCalled()
 
     await vi.advanceTimersByTimeAsync(700_000)
-    expect(statusOf(automation.id, run.id)).toBe('dispatched')
+    await vi.waitFor(() => expect(statusOf(automation.id, run.id)).toBe('dispatched'))
     expect(launch).toHaveBeenCalledTimes(1)
     service.stop()
   })

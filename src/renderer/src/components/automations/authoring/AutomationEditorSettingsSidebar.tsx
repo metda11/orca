@@ -58,6 +58,7 @@ type AutomationEditorSettingsSidebarProps = {
   bots: readonly Bot[]
   isEditing: boolean
   onClose: () => void
+  onManageProjects?: (repoId: string | null) => void
 }
 
 export function AutomationEditorSettingsSidebar({
@@ -83,7 +84,8 @@ export function AutomationEditorSettingsSidebar({
   onSetupDecisionTouched,
   bots,
   isEditing,
-  onClose
+  onClose,
+  onManageProjects
 }: AutomationEditorSettingsSidebarProps): React.JSX.Element {
   const t = useTranslate()
   const botTarget = draft.bot
@@ -150,6 +152,7 @@ export function AutomationEditorSettingsSidebar({
         bots={offeredBots}
         selectedBot={targetBot}
         onBotChange={selectBot}
+        onManageProjects={onManageProjects}
       />
     </Field>
   )

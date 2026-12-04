@@ -63,6 +63,7 @@ function opened(worktreeId: string, handle: string | undefined) {
 }
 
 import { launchAutomationTerminalAgent } from './automation-terminal-launch'
+import { createAutomationLaunchGate } from './automation-launch-gate'
 
 const runtime = {
   createManagedWorktree: vi.fn(async () => ({
@@ -88,7 +89,8 @@ function launch(
     run: { id: 'r1', title: 'Run', scheduledFor: 0, trigger: 'manual' } as never,
     target: { repo: { id: 'repo-1', path: '/repo', connectionId: null } } as never,
     runs: [],
-    settings: { agentProfiles: [] }
+    settings: { agentProfiles: [] },
+    gate: createAutomationLaunchGate(() => true)
   })
 }
 

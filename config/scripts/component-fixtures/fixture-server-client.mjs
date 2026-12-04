@@ -1,31 +1,23 @@
 import { spawn } from 'node:child_process'
-import { closeSync, openSync, readFileSync, unlinkSync } from 'node:fs'
+import { randomUUID } from 'node:crypto'
+import { closeSync, openSync, readFileSync, writeFileSync } from 'node:fs'
 import { mkdir } from 'node:fs/promises'
+import path from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import {
   fixtureCacheDir,
   fixtureServerCodeStamp,
   repoRoot,
-  serverLockPath,
   serverLogPath,
   serverScriptPath,
-  serverStatePath
+  serverStatePath,
+  startGuardPath
 } from './fixture-paths.mjs'
-import {
-  SERVER_START_TIMEOUT_MS,
-  isProcessAlive,
-  isRecordedServerBusy,
-  isStartLockFileHeld,
-  isStartLockFileStale,
-  recordStartLockOwner,
-  waitForBusyServer,
-  waitForProcessExit
-} from './fixture-server-liveness.mjs'
+import { SERVER_BUSY_EXIT_CODE, tryHoldLock } from './fixture-locks.mjs'
+import { SERVER_START_TIMEOUT_MS } from './fixture-server-startup-budget.mjs'
 
-// Why: a cold start on Windows (Vite dependency scan, Tailwind source scan, first page load) took up to 14 minutes.
+// Fork (#105): a cold start on Windows (Vite dependency scan, Tailwind source scan, first page load) took up to 14 minutes.
 const STARTUP_TIMEOUT_MS = SERVER_START_TIMEOUT_MS
-const STALE_LOCK_MS = 150_000
-const STOP_TIMEOUT_MS = 15_000
 
 function readServerState() {
   try {
@@ -35,59 +27,44 @@ function readServerState() {
   }
 }
 
-async function probeServer(state) {
-  return Boolean(state) && (await readServerHealth(state))?.pid === state.pid
-}
-
-async function readServerHealth(state) {
+async function readServerHealth(state, timeoutMs = STARTUP_TIMEOUT_MS) {
   if (!state?.url) {
     return null
   }
+  const signal = AbortSignal.timeout(timeoutMs)
   try {
     const response = await fetch(`${state.url}/__fixtures/health`, {
-      signal: AbortSignal.timeout(2000)
+      signal
     })
     const body = await response.json()
     return body.ok === true ? body : null
-  } catch {
+  } catch (error) {
+    if (signal.aborted) {
+      throw new Error('Timed out waiting for the existing fixture server to answer.', {
+        cause: error
+      })
+    }
     return null
   }
 }
 
-function tryAcquireStartLock() {
+function isProcessAlive(pid) {
   try {
-    closeSync(openSync(serverLockPath, 'wx'))
+    process.kill(pid, 0)
     return true
-  } catch {
-    try {
-      if (isStartLockFileStale(serverLockPath, STALE_LOCK_MS, STARTUP_TIMEOUT_MS)) {
-        unlinkSync(serverLockPath)
-        return tryAcquireStartLock()
-      }
-    } catch {
-      return tryAcquireStartLock()
-    }
-    return false
+  } catch (error) {
+    return error?.code === 'EPERM'
   }
 }
 
-// Why lock first: a starting server writes server.json before it removes the lock.
-function isOtherStartPending(existing) {
-  if (isStartLockFileHeld(serverLockPath, STALE_LOCK_MS, STARTUP_TIMEOUT_MS)) {
-    return true
-  }
-  const state = readServerState()
-  return Boolean(state) && state.pid !== existing?.pid && isProcessAlive(state.pid)
-}
-
-function startServerProcess() {
+function startServerProcess(cancelPath) {
   const log = openSync(serverLogPath, 'w')
   const child = spawn(process.execPath, [serverScriptPath], {
     cwd: repoRoot,
     detached: true,
     windowsHide: true,
     stdio: ['ignore', log, log],
-    env: process.env
+    env: { ...process.env, ORCA_FIXTURES_CANCEL_FILE: cancelPath }
   })
   child.unref()
   closeSync(log)
@@ -102,53 +79,135 @@ function readLogTail() {
   }
 }
 
-/** Returns the running fixture server, starting a detached one if needed. */
-export async function ensureFixtureServer({ onStart, onBusy } = {}) {
-  const existing = readServerState()
-  let health = await readServerHealth(existing)
-  if (!health && (await isRecordedServerBusy(existing))) {
-    onBusy?.(existing.pid)
-    health = await waitForBusyServer(existing, readServerHealth, STARTUP_TIMEOUT_MS)
-  }
-  if (health && health.pid === existing?.pid) {
-    if (health.codeStamp === fixtureServerCodeStamp()) {
-      return { url: existing.url, started: false }
+async function stopPreviousServer(state, deadline) {
+  const remaining = () => Math.max(1, deadline - Date.now())
+  try {
+    await callFixtureServer(state.url, 'stop', {}, AbortSignal.timeout(remaining()))
+  } catch (error) {
+    // Why: another caller may already be stopping it. A server still serving refused the stop.
+    const health = await readServerHealth(state, remaining())
+    if (health?.pid === state.pid && !health.stopping) {
+      throw error
     }
-    await callFixtureServer(existing.url, 'stop', {}).catch(() => {})
-    await waitForProcessExit(existing.pid, STOP_TIMEOUT_MS)
   }
-  await mkdir(fixtureCacheDir, { recursive: true })
-  let exited = false
-  let child = null
-  if (tryAcquireStartLock()) {
-    onStart?.()
-    child = startServerProcess()
-    recordStartLockOwner(serverLockPath, child.pid)
-    child.once('exit', () => {
-      exited = true
-    })
-  }
-  const deadline = Date.now() + STARTUP_TIMEOUT_MS
-  while (Date.now() < deadline) {
-    const state = readServerState()
-    if (state && state.pid !== existing?.pid && (await probeServer(state))) {
-      return { url: state.url, started: true }
-    }
-    if (exited) {
-      throw new Error(`Fixture server exited during startup:\n${readLogTail()}`)
-    }
-    if (!child && !isOtherStartPending(existing)) {
+  // Why the pid: a closed or garbled listener does not prove its browser has exited.
+  while (isProcessAlive(state.pid)) {
+    if (Date.now() >= deadline) {
       throw new Error(
-        `Fixture server started by another call stopped before it was ready:\n${readLogTail()}`
+        `Timed out waiting for the previous fixture server (pid ${state.pid}) to stop.`
       )
     }
     await delay(150)
   }
-  throw new Error(`Fixture server did not start in time. Log tail:\n${readLogTail()}`)
 }
 
-export async function callFixtureServer(url, endpoint, body) {
+/** Returns the running fixture server, starting a detached one if needed. */
+export async function ensureFixtureServer({ onStart } = {}) {
+  const deadline = Date.now() + STARTUP_TIMEOUT_MS
+  // Held while this call decides on and starts a server, until that server is up or gone.
+  let startLock = null
+  let child
+  let childCancelPath
+  let retiringPid
+  // The last server this call saw answer as itself; it must exit before a replacement starts.
+  let seen
+  let readyPid
+  let waited = false
+  try {
+    while (Date.now() < deadline) {
+      const state = readServerState()
+      const health = await readServerHealth(state, Math.max(1, deadline - Date.now()))
+      const identified = Boolean(health) && health.pid === state.pid
+      const stopping = identified && health.stopping === true
+      if (identified) {
+        seen = { pid: state.pid, url: state.url }
+      }
+      // Why after the probe: a script edit while it was in flight must not admit old code.
+      if (identified && !stopping && health.codeStamp === fixtureServerCodeStamp()) {
+        readyPid = state.pid
+        return { url: state.url, started: waited }
+      }
+      // Our child is up with an older stamp, was stopped (exit 0) by a client replacing it,
+      // or found another server owning the checkout.
+      if (
+        child &&
+        ((identified && health.pid === child.pid) ||
+          child.exitCode === 0 ||
+          child.exitCode === SERVER_BUSY_EXIT_CODE)
+      ) {
+        child = undefined
+      }
+      if (child && (child.exitCode !== null || child.signalCode !== null)) {
+        throw new Error(`Fixture server exited during startup:\n${readLogTail()}`)
+      }
+      if (!waited) {
+        await mkdir(fixtureCacheDir, { recursive: true })
+      }
+      // A stopping server may still hold its port and browser until its process exits.
+      if (stopping) {
+        retiringPid = state.pid
+      } else if (retiringPid && !isProcessAlive(retiringPid)) {
+        retiringPid = undefined
+      }
+      if (!child && !retiringPid) {
+        startLock ??= tryHoldLock(startGuardPath)
+      }
+      if (!child && !retiringPid && startLock) {
+        const published = readServerState()
+        if (published?.pid !== state?.pid || published?.url !== state?.url) {
+          // Recheck the server published by a concurrent starter.
+          continue
+        }
+        // Why seen: the record can vanish (an older server removes it on stop) while it lives.
+        const previous = identified ? state : seen && isProcessAlive(seen.pid) ? seen : null
+        if (previous) {
+          await stopPreviousServer(previous, deadline)
+        }
+        onStart?.()
+        // A path unique to this start, so a cancel request can never be mistaken for a stale one.
+        childCancelPath = path.join(fixtureCacheDir, `cancel-${randomUUID()}`)
+        child = startServerProcess(childCancelPath)
+      }
+      waited = true
+      await delay(150)
+    }
+    // Why: another caller may already have returned our server just before the deadline.
+    const state = readServerState()
+    const health = child ? await readServerHealth(state, 1000).catch(() => null) : null
+    if (
+      child &&
+      health &&
+      health.pid === child.pid &&
+      !health.stopping &&
+      health.codeStamp === fixtureServerCodeStamp()
+    ) {
+      readyPid = child.pid
+      return { url: state.url, started: true }
+    }
+    throw new Error(`Fixture server did not start in time. Log tail:\n${readLogTail()}`)
+  } finally {
+    try {
+      if (child && child.pid !== readyPid && child.exitCode === null && child.signalCode === null) {
+        // Why: a server this call started but is not returning holds, or waits for, the guard.
+        // SIGTERM runs its own teardown on POSIX. On Windows kill() would skip that teardown, so
+        // the server is asked through its cancel file instead.
+        if (process.platform !== 'win32') {
+          child.kill()
+        } else {
+          try {
+            writeFileSync(childCancelPath, '')
+          } catch {}
+        }
+      }
+    } finally {
+      startLock?.release()
+    }
+  }
+}
+
+export async function callFixtureServer(url, endpoint, body, signal) {
   const response = await fetch(`${url}/__fixtures/${endpoint}`, {
+    signal,
     method: body === undefined ? 'GET' : 'POST',
     headers: body === undefined ? undefined : { 'content-type': 'application/json' },
     body: body === undefined ? undefined : JSON.stringify(body)
@@ -162,7 +221,8 @@ export async function callFixtureServer(url, endpoint, body) {
 
 export async function stopFixtureServer() {
   const state = readServerState()
-  if (!(await probeServer(state))) {
+  const health = await readServerHealth(state)
+  if (!health || health.pid !== state?.pid) {
     return false
   }
   await callFixtureServer(state.url, 'stop', {})
