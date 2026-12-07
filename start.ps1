@@ -4,7 +4,7 @@
 
 .DESCRIPTION
   Passes all arguments to config/scripts/local-fork/start-local-fork.ps1
-  (e.g. -Mode Packaged, -SkipInstall, -SkipBuild). The global Node install stays untouched.
+  (e.g. -Mode Packaged, -SkipInstall, -SkipBuild, -SkipCli). The global Node install stays untouched.
   Needs PowerShell 7.2 or later (pwsh): started from Windows PowerShell, it starts itself again in pwsh.
 
 .EXAMPLE
