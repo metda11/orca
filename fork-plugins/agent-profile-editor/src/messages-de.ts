@@ -217,6 +217,12 @@ export const MESSAGES_DE: Messages = {
     too_large: 'Die Profilliste war zu groß.',
     failed: 'Die Profile konnten nicht geladen werden.'
   },
+  loadRefused: {
+    method_missing:
+      'Dieses Orca kann keine Profile bearbeiten. Dafür ist der INNONAV-Fork von Orca nötig (die Profilmethoden kommen von ihm).',
+    access_denied:
+      'Orca hat den Zugriff des Plugins nicht angenommen. Starte Orca neu und versuche es erneut; bleibt es dabei, erreicht das Plugin wahrscheinlich eine andere Orca-Instanz.'
+  },
   tipsBasis:
     'Tipps stammen aus deinen letzten Läufen. Erkannt werden Skills, Subagenten und MCP-Aufrufe, Slash-Befehle und Hooks nicht.',
   usageUnavailable:

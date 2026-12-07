@@ -433,6 +433,10 @@ var MESSAGES_DE = {
     too_large: "Die Profilliste war zu gro\xDF.",
     failed: "Die Profile konnten nicht geladen werden."
   },
+  loadRefused: {
+    method_missing: "Dieses Orca kann keine Profile bearbeiten. Daf\xFCr ist der INNONAV-Fork von Orca n\xF6tig (die Profilmethoden kommen von ihm).",
+    access_denied: "Orca hat den Zugriff des Plugins nicht angenommen. Starte Orca neu und versuche es erneut; bleibt es dabei, erreicht das Plugin wahrscheinlich eine andere Orca-Instanz."
+  },
   tipsBasis: "Tipps stammen aus deinen letzten L\xE4ufen. Erkannt werden Skills, Subagenten und MCP-Aufrufe, Slash-Befehle und Hooks nicht.",
   usageUnavailable: "Nutzungstipps sind nicht verf\xFCgbar: Die Nutzungserfassung ist aus oder hat noch keine L\xE4ufe."
 };
@@ -628,6 +632,10 @@ var MESSAGES_EN = {
     timeout: "Orca took too long to answer.",
     too_large: "The profile list was too large.",
     failed: "The profiles could not be loaded."
+  },
+  loadRefused: {
+    method_missing: "This Orca cannot edit profiles. The editor needs the INNONAV fork of Orca (the profile methods are fork code).",
+    access_denied: "Orca did not accept the access of this plugin. Restart Orca, then try again; if it persists, the plugin may be reaching a different Orca instance."
   },
   tipsBasis: "Tips come from your recent runs. Skills, subagents and MCP calls are detected; slash commands and hooks are not.",
   usageUnavailable: "Usage tips are not available: usage tracking is off or has no runs yet."
