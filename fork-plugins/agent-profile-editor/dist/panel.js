@@ -726,6 +726,39 @@ function profileWeightBar(draft, reading) {
   };
 }
 
+// src/shared/agent-profile/editor/editor-failure.ts
+function failureFromPanelRequestError(error) {
+  const code = typeof error === "object" && error !== null && "code" in error ? error.code : void 0;
+  switch (code) {
+    case "timeout":
+      return { kind: "timeout" };
+    case "too_large":
+      return { kind: "too_large" };
+    case "capability_denied":
+    case "consent_required":
+    case "not_permitted":
+      return { kind: "refused", detail: code };
+    case "unavailable":
+      return { kind: "failed", detail: "The plugin worker did not start." };
+    default:
+      return { kind: "failed" };
+  }
+}
+function refusalCause(failure) {
+  if (failure.kind !== "refused") {
+    return void 0;
+  }
+  switch (failure.detail) {
+    case "method_not_found":
+      return "method_missing";
+    case "forbidden":
+    case "unauthorized":
+      return "access_denied";
+    default:
+      return void 0;
+  }
+}
+
 // fork-plugins/agent-profile-editor/src/locale.ts
 function catalogLocale(tag) {
   return typeof tag === "string" && /^de(?:[-_]|$)/i.test(tag) ? "de" : "en";
@@ -928,6 +961,10 @@ var MESSAGES_DE = {
     too_large: "Die Profilliste war zu gro\xDF.",
     failed: "Die Profile konnten nicht geladen werden."
   },
+  loadRefused: {
+    method_missing: "Dieses Orca kann keine Profile bearbeiten. Daf\xFCr ist der INNONAV-Fork von Orca n\xF6tig (die Profilmethoden kommen von ihm).",
+    access_denied: "Orca hat den Zugriff des Plugins nicht angenommen. Starte Orca neu und versuche es erneut; bleibt es dabei, erreicht das Plugin wahrscheinlich eine andere Orca-Instanz."
+  },
   tipsBasis: "Tipps stammen aus deinen letzten L\xE4ufen. Erkannt werden Skills, Subagenten und MCP-Aufrufe, Slash-Befehle und Hooks nicht.",
   usageUnavailable: "Nutzungstipps sind nicht verf\xFCgbar: Die Nutzungserfassung ist aus oder hat noch keine L\xE4ufe."
 };
@@ -1124,6 +1161,10 @@ var MESSAGES_EN = {
     too_large: "The profile list was too large.",
     failed: "The profiles could not be loaded."
   },
+  loadRefused: {
+    method_missing: "This Orca cannot edit profiles. The editor needs the INNONAV fork of Orca (the profile methods are fork code).",
+    access_denied: "Orca did not accept the access of this plugin. Restart Orca, then try again; if it persists, the plugin may be reaching a different Orca instance."
+  },
   tipsBasis: "Tips come from your recent runs. Skills, subagents and MCP calls are detected; slash commands and hooks are not.",
   usageUnavailable: "Usage tips are not available: usage tracking is off or has no runs yet."
 };
@@ -1138,25 +1179,6 @@ function uiLocale() {
   }
 }
 var M = localizedCatalog({ en: MESSAGES_EN, de: MESSAGES_DE }, uiLocale);
-
-// src/shared/agent-profile/editor/editor-failure.ts
-function failureFromPanelRequestError(error) {
-  const code = typeof error === "object" && error !== null && "code" in error ? error.code : void 0;
-  switch (code) {
-    case "timeout":
-      return { kind: "timeout" };
-    case "too_large":
-      return { kind: "too_large" };
-    case "capability_denied":
-    case "consent_required":
-    case "not_permitted":
-      return { kind: "refused", detail: code };
-    case "unavailable":
-      return { kind: "failed", detail: "The plugin worker did not start." };
-    default:
-      return { kind: "failed" };
-  }
-}
 
 // src/shared/agent-profile/editor/latest-gate.ts
 function createLatestGate() {
@@ -2295,6 +2317,10 @@ function Editor() {
     ) : null
   ] });
 }
+function loadFailedText(error) {
+  const cause = refusalCause(error);
+  return cause ? M.loadRefused[cause] : M.loadFailed[error.kind];
+}
 function Panel() {
   const state = read(loadState);
   if (state.status === "loading") {
@@ -2302,7 +2328,7 @@ function Panel() {
   }
   if (state.status === "failed") {
     return /* @__PURE__ */ jsxs(Stack, { gap: "sm", children: [
-      /* @__PURE__ */ jsx(Callout, { tone: "danger", title: M.title, children: M.loadFailed[state.error.kind] }),
+      /* @__PURE__ */ jsx(Callout, { tone: "danger", title: M.title, children: loadFailedText(state.error) }),
       /* @__PURE__ */ jsx(Button, { variant: "outline", onPress: () => void refreshSnapshot(), children: M.retry })
     ] });
   }

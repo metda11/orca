@@ -9,7 +9,7 @@ import type {
 } from '../../../src/shared/agent-profile/editor/agent-profile-editor-types'
 import type { ProfileRunUsageSlice } from '../../../src/shared/agent-profile/editor/agent-profile-unused-tips'
 import type { StoredDraft } from './panel-state'
-import type { McpCopiesAnswer, WeightsAnswer } from './protocol'
+import type { McpCopiesAnswer, SnapshotAnswer, WeightsAnswer } from './protocol'
 
 const plugin = (id: string, mcpServers: string[] = [], scope: 'user' | 'synced' = 'user') => ({
   id,
@@ -163,6 +163,13 @@ const stubs = (
   }
 })
 
+// An Orca without the fork's methods, or one that does not accept the worker's token.
+const snapshotRefused = (detail: string) => ({
+  requests: {
+    'editor.snapshot': (): SnapshotAnswer => ({ ok: false, error: { kind: 'refused', detail } })
+  }
+})
+
 const staleDraft = (): StoredDraft => {
   const draft = {
     id: 'lean-dev',
@@ -299,5 +306,7 @@ export default defineCheck({
       run(['lean', 'docs'], ['lean']),
       run(['lean', 'docs'], ['lean'])
     ])
-  })
+  }),
+  'method-missing': snapshotRefused('method_not_found'),
+  'access-denied': snapshotRefused('unauthorized')
 })

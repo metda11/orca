@@ -29,3 +29,21 @@ export function failureFromPanelRequestError(error: unknown): EditorFailure {
       return { kind: 'failed' }
   }
 }
+
+/** Why Orca refused, when its answer says so: this Orca lacks the fork's runtime methods, or the worker's token was not accepted. */
+export type RefusalCause = 'method_missing' | 'access_denied'
+
+export function refusalCause(failure: EditorFailure): RefusalCause | undefined {
+  if (failure.kind !== 'refused') {
+    return undefined
+  }
+  switch (failure.detail) {
+    case 'method_not_found':
+      return 'method_missing'
+    case 'forbidden':
+    case 'unauthorized':
+      return 'access_denied'
+    default:
+      return undefined
+  }
+}

@@ -5,7 +5,10 @@ import type {
   AgentProfileResetDefaultRefusal,
   AgentProfileSaveRefusal
 } from '../../../src/shared/agent-profile/editor/agent-profile-editor-types'
-import type { EditorFailure } from '../../../src/shared/agent-profile/editor/editor-failure'
+import type {
+  EditorFailure,
+  RefusalCause
+} from '../../../src/shared/agent-profile/editor/editor-failure'
 import { plural } from './locale'
 
 export const MESSAGES_EN = {
@@ -219,6 +222,12 @@ export const MESSAGES_EN = {
     too_large: 'The profile list was too large.',
     failed: 'The profiles could not be loaded.'
   } satisfies Record<EditorFailure['kind'], string>,
+  loadRefused: {
+    method_missing:
+      'This Orca cannot edit profiles. The editor needs the INNONAV fork of Orca (the profile methods are fork code).',
+    access_denied:
+      'Orca did not accept the access of this plugin. Restart Orca, then try again; if it persists, the plugin may be reaching a different Orca instance.'
+  } satisfies Record<RefusalCause, string>,
   tipsBasis:
     'Tips come from your recent runs. Skills, subagents and MCP calls are detected; slash commands and hooks are not.',
   usageUnavailable: 'Usage tips are not available: usage tracking is off or has no runs yet.'

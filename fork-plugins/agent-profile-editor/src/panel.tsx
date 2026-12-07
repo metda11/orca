@@ -16,6 +16,10 @@ import {
 import { unusedPluginTips } from '../../../src/shared/agent-profile/editor/agent-profile-unused-tips'
 import { profileEditorSwitchRows } from '../../../src/shared/agent-profile/editor/agent-profile-switch-rows'
 import { profileWeightBar } from '../../../src/shared/agent-profile/editor/agent-profile-weight-bar'
+import {
+  refusalCause,
+  type EditorFailure
+} from '../../../src/shared/agent-profile/editor/editor-failure'
 import { M } from './messages'
 import {
   applyEditorTarget,
@@ -157,6 +161,11 @@ function Editor() {
   )
 }
 
+function loadFailedText(error: EditorFailure): string {
+  const cause = refusalCause(error)
+  return cause ? M.loadRefused[cause] : M.loadFailed[error.kind]
+}
+
 export default function Panel() {
   const state = read(loadState)
   if (state.status === 'loading') {
@@ -166,7 +175,7 @@ export default function Panel() {
     return (
       <Stack gap="sm">
         <Callout tone="danger" title={M.title}>
-          {M.loadFailed[state.error.kind]}
+          {loadFailedText(state.error)}
         </Callout>
         <Button variant="outline" onPress={() => void refreshSnapshot()}>
           {M.retry}
