@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-  Prüft die Fork-Bereiche (Agent-Profile, Claude-Plugins, Automations, unsere RPC-Teile, Settings, Profil-Plugin mit Editor und Universum, Start des Fixture-Servers): Typecheck und Tests.
+  Prüft die Fork-Bereiche (Agent-Profile, Claude-Plugins, Automations, unsere RPC-Teile, Settings, Profil-Plugin mit Editor und Universum, Start des Fixture-Servers, CLI-Bau in start.ps1): Typecheck und Tests.
 
 .DESCRIPTION
   Aktiviert wie start.ps1 Node 24 per fnm für diese Sitzung. Vitest läuft mit
@@ -84,6 +84,9 @@ Invoke-Step 'vitest (Fork-Bereiche)' {
     src/renderer/src/components/automations/authoring/automation-profile-weight.test.ts `
     config/scripts/component-fixtures
 }
+
+# Why: when .\start.ps1 builds the fork CLI (#167); plain PowerShell, Windows ships only Pester 3.4.
+Invoke-Step 'Start: CLI-Bau-Entscheidung' { & (Join-Path $PSScriptRoot 'config/scripts/local-fork/fork-cli-build.test.ps1') }
 
 $editorPlugin = 'fork-plugins/agent-profile-editor'
 Invoke-Step 'Profil-Plugin: Bundle passt zu den Quellen' { node "$editorPlugin/build.mjs" --check }

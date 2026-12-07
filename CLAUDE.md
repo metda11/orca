@@ -18,8 +18,8 @@ Soll-Liste und Allowlist der Fixes für `orca vm env doctor`: [docs/workstation-
 
 ## Lokal starten und prüfen
 
-- `.\start.ps1`: baut und startet den Fork (Dev-Profil `%APPDATA%\orca-dev`; `-Mode Packaged` für die gebaute App). Braucht PowerShell 7.2+; aus Windows PowerShell 5.1 startet es sich selbst in `pwsh` neu.
-- `.\check.ps1`: Typecheck und Tests der Fork-Bereiche (Agent-Profile, Claude-Plugins, Automations, unsere RPC-Teile, Settings, Profil-Editor-Plugin mit Bundle-Check, Start des Fixture-Servers). Vitest immer mit `--exclude '.claude/**'`. Neue Fork-Verzeichnisse dort in der Testliste ergänzen.
+- `.\start.ps1`: baut und startet den Fork (Dev-Profil `%APPDATA%\orca-dev`; `-Mode Packaged` für die gebaute App). Braucht PowerShell 7.2+; aus Windows PowerShell 5.1 startet es sich selbst in `pwsh` neu. Im Dev-Modus baut es vorher bei Bedarf die CLI (`out\cli`, #167; Details im CHANGELOG).
+- `.\check.ps1`: Typecheck und Tests der Fork-Bereiche (Agent-Profile, Claude-Plugins, Automations, unsere RPC-Teile, Settings, Profil-Editor-Plugin mit Bundle-Check, Start des Fixture-Servers, CLI-Bau-Entscheidung von `start.ps1`). Vitest immer mit `--exclude '.claude/**'`. Neue Fork-Verzeichnisse dort in der Testliste ergänzen.
 
 ## Start-Picker für Agent-Profile
 
@@ -83,5 +83,6 @@ Remotes: `origin` = metda11/orca, `upstream` = stablyai/orca (einmalig:
   `PANEL_WATCHDOG_*` in `plugin-frame-bridge.ts`, das Halten von `unresponsive` bis zum Remount in
   `use-plugin-frame-entry.ts` und die Meldung in `PluginPanel.tsx` (etwa eine Aktion „Reload panel“). Ändert sich dort
   etwas, den Hinweis unter „Grenzen“ in `docs/agent-profiles.md` (Ursache, Abhilfe) und den Verweis im Plugin-README anpassen.
+- CLI-Bau im Start (`config/scripts/local-fork/fork-cli-build.ps1`, #167): spiegelt die Schritte von `build:cli` und `prepare:cli-output` ohne `install-dev-cli.mjs` und die Ausschlüsse von `config/tsconfig.build.cli.json`, und liest die kompilierten `src\main`-Dateien aus dem tsc-Ausgabeort `out\main`. Ändert Upstream eines davon, die Datei nachziehen; die Skripte prüft `fork-cli-build.test.ps1` (rot bei Abweichung, läuft in `check.ps1` und `/sync-upstream`).
 - Vor jedem Sync ein Backup-Branch `backup/pre-sync-<datum>` nach `origin` pushen (macht `/sync-upstream`).
 - Alternativ GitHub „Sync fork“ → „Update branch“, danach lokal `git pull`. **Nie „Discard commits“ wählen**: das wirft unsere Commits weg.
