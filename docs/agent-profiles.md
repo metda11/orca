@@ -364,6 +364,15 @@ Daraus speist sich auch der Nie-benutzt-Tipp im Editor.
 
 - Das Plugin sitzt in der **rechten** Activity-Bar: Ein Plugin kann keinen Eintrag in der linken
   Sidebar beitragen.
+- **„Dieses Plugin-Panel reagiert nicht mehr und wurde angehalten.“** kann auch bei einem gesunden
+  Panel erscheinen (Editor, Universum und Sonnensystem gleichermaßen), wenn Orca selbst hängt. Orca
+  pingt jedes Plugin-Panel alle 10 s an und hält es an, sobald **eine** Antwort länger als 5 s
+  ausbleibt. In der Desktop-App laufen Ping und Antwort über Orcas Hauptprozess; steht der 5 s oder
+  länger (etwa bei blockierender Datei-I/O), bleibt die Antwort aus, ohne dass das Plugin etwas falsch
+  macht. Das Plugin kann das nicht verhindern und sich nicht selbst neu laden. Abhilfe: in der rechten
+  Seitenleiste einen anderen Tab wählen und zurück, oder **Ansicht → Neu laden**. Das Plugin neu zu
+  laden, ohne dass sich seine Dateien geändert haben, holt das Panel nicht zurück. Upstream offen:
+  [stablyai/orca#48409](https://github.com/stablyai/orca/issues/48409); Analyse im Fork: #166.
 - Prüfstand des Sonnensystems: gezeichnet und gestartet gegen eine nachgebaute Orca-Schnittstelle
   (`window.orca`) in Edge bei 320 und 480 px. In einer laufenden Orca-App belegt ist ein Lauf am
   2026-12-02 im Fork mit Dev-Profil (`%APPDATA%\orca-dev`): Das Panel lud mit den Profilen, der
