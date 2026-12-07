@@ -5,6 +5,9 @@
 .DESCRIPTION
   -Mode Dev (default): runs `pnpm dev`. Uses the isolated dev profile (%APPDATA%\orca-dev),
   so it can run next to an installed Orca. Ends with Ctrl+C.
+  Before that it builds the fork CLI (out\cli, what `orca` runs in the dev Orca's terminals) when
+  out\cli is missing or a CLI source changed after the last build (see fork-cli-build.ps1); otherwise
+  it skips that build. A failed CLI build warns and the dev build starts anyway.
 
   -Mode Packaged: runs `pnpm build:unpack` and starts dist\win-unpacked\Orca.exe.
   This is the real packaged app and shares the profile of the installed Orca (%APPDATA%\orca),
@@ -19,6 +22,10 @@
 .PARAMETER SkipBuild
   Packaged only: starts the existing dist\win-unpacked\Orca.exe without rebuilding.
 
+.PARAMETER SkipCli
+  Dev only: skips the fork CLI build, even when out\cli is missing or older than its sources.
+  (Packaged builds the CLI as part of `pnpm build:unpack`.)
+
 .EXAMPLE
   pwsh config/scripts/local-fork/start-local-fork.ps1
 .EXAMPLE
@@ -29,7 +36,8 @@ param(
   [ValidateSet('Dev', 'Packaged')]
   [string]$Mode = 'Dev',
   [switch]$SkipInstall,
-  [switch]$SkipBuild
+  [switch]$SkipBuild,
+  [switch]$SkipCli
 )
 
 $ErrorActionPreference = 'Stop'
@@ -83,6 +91,40 @@ if ($needsInstall -and -not $SkipInstall) {
   # Why: postinstall rebuilds native modules (node-pty etc.) and needs the VS C++ build tools.
   Invoke-Step 'Install dependencies' @('install', '--frozen-lockfile')
   Set-Content -Path $installStamp -Value (Get-Date -Format o)
+}
+
+# --- Fork CLI (Dev only) ---------------------------------------------------
+# Why: pnpm dev writes out\bin\orca.cmd for the dev Orca's terminals but does not build the
+# out\cli\index.js it runs, so every `orca` call there failed with MODULE_NOT_FOUND (#167).
+if ($Mode -eq 'Dev') {
+  . (Join-Path $PSScriptRoot 'fork-cli-build.ps1')
+  $cliStamp = Join-Path $repoRoot 'node_modules\.local-fork-cli-build-ok'
+  $cliReason = $null
+  if ($SkipCli) {
+    Write-Host "`n==> Fork CLI build skipped (-SkipCli); out\cli stays as it is." -ForegroundColor Cyan
+  } else {
+    $cliReason = Get-ForkCliBuildReason -RepoRoot $repoRoot -StampPath $cliStamp
+    if (-not $cliReason) { Write-Host "`n==> Fork CLI is current (out\cli), build skipped." -ForegroundColor Cyan }
+  }
+  if ($cliReason) {
+    Write-Host "`n==> Building fork CLI: $cliReason" -ForegroundColor Cyan
+    $drift = @(Get-ForkCliBuildScriptDrift -RepoRoot $repoRoot)
+    if ($drift.Count -gt 0) {
+      Write-Warning "package.json changed '$($drift -join "', '")'; this start still runs the old steps of build:cli (fork-cli-build.ps1). Check whether a step is missing."
+    }
+    $cliStartedUtc = [DateTime]::UtcNow
+    try {
+      # Why: the steps of `pnpm run build:cli` without install-dev-cli.mjs (see fork-cli-build.ps1).
+      Invoke-Step 'Build workspace packages' @('run', 'build:packages')
+      Invoke-Step 'Compile CLI into out\cli' @('exec', 'node', 'config/scripts/cli-build/build-cli.mjs')
+      Invoke-Step 'Write out\package.json' @('exec', 'node', 'config/scripts/cli-build/verify-cli-bin.mjs', '--fix-executable', '--fix-package-json')
+      Set-ForkCliBuildStamp -StampPath $cliStamp -StartedUtc $cliStartedUtc
+    } catch {
+      # Why: the app is what this script starts, and pnpm dev neither typechecks nor needs the CLI; a type
+      # error in work in progress must not block it. No stamp is written, so the next start builds again.
+      Write-Warning "Fork CLI build failed: $($_.Exception.Message) The dev build starts anyway; 'orca' in its terminals runs the previous out\cli or fails with MODULE_NOT_FOUND. Fix the error and start again, or pass -SkipCli."
+    }
+  }
 }
 
 # --- Build and start -------------------------------------------------------
