@@ -78,8 +78,10 @@ Remotes: `origin` = metda11/orca, `upstream` = stablyai/orca (einmalig:
   geänderte Einträge, sonst nicht committen. Überzählige Einträge meldet `verify:localization-runtime-catalog` nur als
   Hinweis („no longer required“); steht dort eine Zahl, Herkunft klären (#121: 527 kamen mit #52 aus dem Fork, Upstream
   hatte keine). Hat Upstream selbst Überhang, ihn stehen lassen und Fork-Schlüssel von Hand ergänzen.
-- Panel-Wächter (#166, upstream stablyai/orca#48409): ein einziges ausgebliebenes Pong (5 s) hält ein Plugin-Panel an,
-  auch wenn nur Main stand. Beim Sync `plugin-panel-watchdog.ts` prüfen; ist das behoben, den Hinweis unter „Grenzen“ in
-  `docs/agent-profiles.md` (und den Verweis im Plugin-README) anpassen.
+- Panel-Wächter (#166): ein einziges zu spätes Pong (Frist 5 s) hält ein Plugin-Panel an, auch wenn nur Main stand.
+  Beim Sync den Stand von stablyai/orca#48409 prüfen und diese Stellen: `plugin-panel-watchdog.ts` (Frist, Fehlversuche),
+  `PANEL_WATCHDOG_*` in `plugin-frame-bridge.ts`, das Halten von `unresponsive` bis zum Remount in
+  `use-plugin-frame-entry.ts` und die Meldung in `PluginPanel.tsx` (etwa eine Aktion „Reload panel“). Ändert sich dort
+  etwas, den Hinweis unter „Grenzen“ in `docs/agent-profiles.md` (Ursache, Abhilfe) und den Verweis im Plugin-README anpassen.
 - Vor jedem Sync ein Backup-Branch `backup/pre-sync-<datum>` nach `origin` pushen (macht `/sync-upstream`).
 - Alternativ GitHub „Sync fork“ → „Update branch“, danach lokal `git pull`. **Nie „Discard commits“ wählen**: das wirft unsere Commits weg.

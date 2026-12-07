@@ -150,7 +150,7 @@ organization, a dashed one still measuring or not measured.
 - The panels need Orca 1.4.248 or later (the `Box` component), the desktop app (components panels do not run
   in the browser client or on mobile) and the INNONAV fork of Orca (the runtime methods are fork code).
 - "This plugin panel stopped responding and was suspended" can show for a healthy panel when Orca's main
-  process stalls for 5 s or more; the plugin cannot prevent it. Cause and how to bring the panel back:
+  process stalls; the plugin cannot prevent it. When that happens and how to bring the panel back:
   [docs/agent-profiles.md](../../docs/agent-profiles.md#grenzen-stand-dieser-seite) (Grenzen).
 
 - MCP: a copied workspace or plugin server is a snapshot. A later change to the `.mcp.json`, a plugin update
