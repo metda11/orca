@@ -8,6 +8,7 @@ import type { ProfilePreflightAnswer } from '../../../../../shared/agent-profile
 export const PROFILE_START_METHOD = defineMethod({
   name: 'claudePlugins.profileStart',
   permission: 'workspace',
+  share: 'not-shared',
   params: ProfileStartParams,
   handler: async (params, { runtime }): Promise<ProfileStartAnswer> => {
     // Loaded on first use so the profile start code stays out of the eager boot graph.
@@ -21,6 +22,7 @@ export const PROFILE_START_METHOD = defineMethod({
 export const PROFILE_PREFLIGHT_METHOD = defineMethod({
   name: 'claudePlugins.profilePreflight',
   permission: 'workspace',
+  share: 'not-shared',
   params: ProfilePreflightParams,
   handler: async (params, { runtime }): Promise<ProfilePreflightAnswer> => {
     const { previewProfileFromMap } =

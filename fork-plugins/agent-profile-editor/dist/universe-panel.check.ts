@@ -9,8 +9,11 @@ var BACKSLASH_CHAR_CODE = "\\".charCodeAt(0);
 function isPathSeparatorCharCode(charCode) {
   return charCode === SLASH_CHAR_CODE || charCode === BACKSLASH_CHAR_CODE;
 }
+function startsWithTwoPathSeparators(path) {
+  return isPathSeparatorCharCode(path.charCodeAt(0)) && isPathSeparatorCharCode(path.charCodeAt(1));
+}
 function parseWslUncPath(path) {
-  if (!isPathSeparatorCharCode(path.charCodeAt(0)) || !isPathSeparatorCharCode(path.charCodeAt(1))) {
+  if (!startsWithTwoPathSeparators(path)) {
     return null;
   }
   const normalized = path.includes("\\") ? path.replace(/\\/g, "/") : path;

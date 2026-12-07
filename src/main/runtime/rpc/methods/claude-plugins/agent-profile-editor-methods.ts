@@ -25,6 +25,7 @@ import { profileEditorTarget } from '../../../../claude/agent-profile/profile-ed
 export const PROFILE_EDITOR_CATALOG_METHOD = defineMethod({
   name: 'claudePlugins.profileEditorCatalog',
   permission: 'workspace',
+  share: 'not-shared',
   params: ProfileEditorCatalogParams,
   handler: async (_params, { runtime }) => {
     const store = agentProfileSettingsStoreOf(runtime.requireStore())
@@ -38,6 +39,7 @@ export const PROFILE_EDITOR_CATALOG_METHOD = defineMethod({
 export const PROFILE_EDITOR_SAVE_METHOD = defineMethod({
   name: 'claudePlugins.profileEditorSave',
   permission: 'settings-write',
+  share: 'not-shared',
   params: ProfileEditorSaveParams,
   handler: async (params, { runtime }): Promise<AgentProfileSaveResult> => {
     const store = agentProfileSettingsStoreOf(runtime.requireStore())
@@ -58,6 +60,7 @@ export const PROFILE_EDITOR_SAVE_METHOD = defineMethod({
 export const PROFILE_EDITOR_MCP_COPIES_METHOD = defineMethod({
   name: 'claudePlugins.profileEditorMcpCopies',
   permission: 'workspace',
+  share: 'not-shared',
   params: ProfileEditorMcpCopiesParams,
   handler: async (params, { runtime }): Promise<AgentProfileMcpCopies> => {
     const store = agentProfileSettingsStoreOf(runtime.requireStore())
@@ -74,6 +77,7 @@ export const PROFILE_EDITOR_MCP_COPIES_METHOD = defineMethod({
 export const PROFILE_EDITOR_RESET_DEFAULT_METHOD = defineMethod({
   name: 'claudePlugins.profileEditorResetDefault',
   permission: 'settings-write',
+  share: 'not-shared',
   params: ProfileEditorResetDefaultParams,
   handler: async (params, { runtime }): Promise<AgentProfileResetDefaultResult> => {
     const store = agentProfileSettingsStoreOf(runtime.requireStore())
@@ -88,6 +92,7 @@ export const PROFILE_EDITOR_RESET_DEFAULT_METHOD = defineMethod({
 export const PROFILE_EDITOR_TAKE_TARGET_METHOD = defineMethod({
   name: 'claudePlugins.profileEditorTakeTarget',
   permission: 'workspace',
+  share: 'not-shared',
   params: ProfileEditorCatalogParams,
   handler: async (): Promise<{ profileId: string | null }> => profileEditorTarget.take()
 })

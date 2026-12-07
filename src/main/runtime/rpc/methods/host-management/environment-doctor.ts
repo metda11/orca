@@ -19,6 +19,7 @@ export const ENVIRONMENT_DOCTOR_METHODS = [
   defineMethod({
     name: ENVIRONMENT_DOCTOR_METHOD,
     permission: 'workspace',
+    share: 'not-shared',
     params: EnvironmentDoctorParams,
     handler: async ({ path }) => runEnvironmentDoctor({ worktreePath: path }, hostDeps())
   }),
@@ -27,6 +28,7 @@ export const ENVIRONMENT_DOCTOR_METHODS = [
   defineMethod({
     name: ENVIRONMENT_DOCTOR_FIX_METHOD,
     permission: 'workspace',
+    share: 'not-shared',
     params: EnvironmentDoctorFixParams,
     handler: async ({ path, checkId }) => runWorkstationFix(checkId, hostDeps(), path)
   })

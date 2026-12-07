@@ -93,6 +93,7 @@ export const CLAUDE_PLUGIN_METHODS = [
   defineMethod({
     name: 'claudePlugins.inventory',
     permission: 'workspace',
+    share: 'not-shared',
     params: ClaudePluginInventoryParams,
     handler: async (params, { runtime }) =>
       readClaudePluginInventory(await claudePluginReadRequest(params, runtime))
@@ -101,6 +102,7 @@ export const CLAUDE_PLUGIN_METHODS = [
   defineMethod({
     name: 'claudePlugins.weights',
     permission: 'workspace',
+    share: 'not-shared',
     params: ClaudePluginInventoryParams,
     handler: async (params, { runtime }) =>
       readClaudePluginWeights(await claudePluginWeightRequest(params, runtime))

@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- Why (fork): the agent-profile start guards (#61) tip this upstream file past the limit; splitting an upstream file for it would conflict on every sync. */
 import type { RuntimeAccountController } from '../../agent-session/environment/runtime-account-controller'
 import { applyRemoteViewerLaunchEnv } from './remote-viewer-launch-env'
 import type { SessionOptionValue } from '../../../../shared/native-chat/input/native-chat-session-options'
@@ -41,7 +42,7 @@ import { assertTuiAgentLaunchEnabled } from '../../../agent-launch/disabled-agen
 import { assertAgentProfileHostIsLocal } from '../../../claude/agent-profile/agent-profile-host-check'
 import { assertNoUnreadAgentProfileSpawnEnv } from '../../../../shared/agent-profile/agent-profile-spawn-carrier'
 import { resolveWslHostAgentLaunchInputs } from './wsl-host-agent-terminal-launch'
-import { WINDOWS_GIT_BASH_SHELL } from '../../../../shared/shell/launch/windows-terminal-shell'
+import { isWindowsGitBashShell } from '../../../../shared/shell/launch/windows-terminal-shell'
 import { warmGitBashAvailabilityCache } from '../../../pty/shell-startup/git-bash'
 
 /** No launch command could be built for a requested `startupAgent`. */
@@ -125,7 +126,7 @@ export async function resolveAgentTerminalCreateOptions(
   if (
     process.platform === 'win32' &&
     !workspace.connectionId &&
-    configuredShell?.trim() === WINDOWS_GIT_BASH_SHELL
+    isWindowsGitBashShell(configuredShell)
   ) {
     await warmGitBashAvailabilityCache()
   }
@@ -245,8 +246,15 @@ async function buildRuntimeAgentTerminalStartupOptions(
     }
     return opts
   }
+  const fallbackPrompt =
+    forceLine &&
+    promptCarried &&
+    'followupPrompt' in startupPlan &&
+    typeof startupPlan.followupPrompt === 'string'
+      ? startupPlan.followupPrompt
+      : null
   if (opts.startupPrompt) {
-    opts.onStartupPromptCarry?.(promptCarried)
+    opts.onStartupPromptCarry?.(promptCarried && !fallbackPrompt)
   }
 
   // Account routing rides over the plan's own env, as a local launch's auth patch does.
@@ -257,6 +265,9 @@ async function buildRuntimeAgentTerminalStartupOptions(
     ...(env ? { env } : {}),
     launchConfig: startupPlan.launchConfig,
     launchAgent: agent,
+    ...(fallbackPrompt && !opts.onStartupPromptCarry
+      ? { startupFollowup: { agent, prompt: fallbackPrompt } }
+      : {}),
     startupCommandDelivery: startupPlan.startupCommandDelivery,
     // A bare command the user typed stays out of launch accounting, as before.
     ...(opts.startupAgent ? { telemetry: agentStartedTelemetry(agent, opts.launchSource) } : {})
