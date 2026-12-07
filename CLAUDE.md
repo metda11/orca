@@ -78,6 +78,11 @@ Remotes: `origin` = metda11/orca, `upstream` = stablyai/orca (einmalig:
   geänderte Einträge, sonst nicht committen. Überzählige Einträge meldet `verify:localization-runtime-catalog` nur als
   Hinweis („no longer required“); steht dort eine Zahl, Herkunft klären (#121: 527 kamen mit #52 aus dem Fork, Upstream
   hatte keine). Hat Upstream selbst Überhang, ihn stehen lassen und Fork-Schlüssel von Hand ergänzen.
+- Panel-Wächter (#166): ein einziges zu spätes Pong (Frist 5 s) hält ein Plugin-Panel an, auch wenn nur Main stand.
+  Beim Sync den Stand von stablyai/orca#48409 prüfen und diese Stellen: `plugin-panel-watchdog.ts` (Frist, Fehlversuche),
+  `PANEL_WATCHDOG_*` in `plugin-frame-bridge.ts`, das Halten von `unresponsive` bis zum Remount in
+  `use-plugin-frame-entry.ts` und die Meldung in `PluginPanel.tsx` (etwa eine Aktion „Reload panel“). Ändert sich dort
+  etwas, den Hinweis unter „Grenzen“ in `docs/agent-profiles.md` (Ursache, Abhilfe) und den Verweis im Plugin-README anpassen.
 - CLI-Bau im Start (`config/scripts/local-fork/fork-cli-build.ps1`, #167): spiegelt die Schritte von `build:cli` und `prepare:cli-output` ohne `install-dev-cli.mjs` und die Ausschlüsse von `config/tsconfig.build.cli.json`, und liest die kompilierten `src\main`-Dateien aus dem tsc-Ausgabeort `out\main`. Ändert Upstream eines davon, die Datei nachziehen; die Skripte prüft `fork-cli-build.test.ps1` (rot bei Abweichung, läuft in `check.ps1` und `/sync-upstream`).
 - Vor jedem Sync ein Backup-Branch `backup/pre-sync-<datum>` nach `origin` pushen (macht `/sync-upstream`).
 - Alternativ GitHub „Sync fork“ → „Update branch“, danach lokal `git pull`. **Nie „Discard commits“ wählen**: das wirft unsere Commits weg.
