@@ -7,6 +7,7 @@
   for the dev Orca's terminals, but not the out\cli\index.js that wrapper runs (#167).
   Tests: fork-cli-build.test.ps1 (run by check.ps1).
 #>
+. (Join-Path $PSScriptRoot 'fork-bun-store.ps1')
 
 function Get-ForkCliBuildScriptDrift {
   # Returns the names of package.json scripts that no longer match the steps Invoke-ForkCliBuild mirrors.
@@ -162,6 +163,14 @@ function Invoke-ForkCliBuild {
   Write-Host "`n==> Building fork CLI: $reason" -ForegroundColor Cyan
   if ($drift.Count -gt 0) {
     Write-Warning "package.json changed '$($drift -join "', '")'; this start still runs the old steps of build:cli (fork-cli-build.ps1). Check whether a step is missing."
+  }
+  # Why: build-cli.mjs typechecks with Bun on Windows; with the placeholder it fails with a hint
+  # ("run pnpm install") that does not help here (#181). Name the real cause and its repair instead.
+  $bunState = $null
+  try { $bunState = Get-ForkBunStoreState -RepoRoot $RepoRoot } catch { $bunState = $null }
+  if ($bunState) {
+    Write-Warning "Fork CLI not built: $(Format-ForkBunStoreWarning -State $bunState) The dev build starts anyway; 'orca' in its terminals runs the previous out\cli or fails with MODULE_NOT_FOUND."
+    return
   }
   $startedUtc = [DateTime]::UtcNow
   try {
