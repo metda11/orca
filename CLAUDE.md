@@ -18,7 +18,7 @@ Soll-Liste und Allowlist der Fixes für `orca vm env doctor`: [docs/workstation-
 
 ## Lokal starten und prüfen
 
-- `.\start.ps1`: baut und startet den Fork (Dev-Profil `%APPDATA%\orca-dev`; `-Mode Packaged` für die gebaute App). Braucht PowerShell 7.2+; aus Windows PowerShell 5.1 startet es sich selbst in `pwsh` neu. Im Dev-Modus baut es vorher bei Bedarf die CLI (`out\cli`, #167; Details im CHANGELOG).
+- `.\start.ps1`: baut und startet den Fork (Dev-Profil `%APPDATA%\orca-dev`; `-Mode Packaged` für die gebaute App). Braucht PowerShell 7.2+; aus Windows PowerShell 5.1 startet es sich selbst in `pwsh` neu. Im Dev-Modus baut es vorher bei Bedarf die CLI (`out\cli`, #167; Details im CHANGELOG). Warnt es, Bun sei nur der npm-Platzhalter, einmal `config\scripts\local-fork\repair-bun.ps1` ausführen (Bun-Postinstall leert den geteilten pnpm-Store, #181); nicht `pnpm install` allein, das hilft nicht.
 - `.\check.ps1`: Typecheck und Tests der Fork-Bereiche (Agent-Profile, Claude-Plugins, Automations, unsere RPC-Teile, Settings, Profil-Editor-Plugin mit Bundle-Check, Start des Fixture-Servers, CLI-Bau-Entscheidung von `start.ps1`). Vitest immer mit `--exclude '.claude/**'`. Neue Fork-Verzeichnisse dort in der Testliste ergänzen.
 
 ## Start-Picker für Agent-Profile
