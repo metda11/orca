@@ -1,6 +1,7 @@
 import { posix } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import {
+  accountMcpServers,
   qualifyClaudePluginDependencies,
   resolveClaudePluginInventory,
   type ClaudePluginInventorySources
@@ -134,6 +135,36 @@ describe('resolveClaudePluginInventory', () => {
     expect(off.find((p) => p.id === 'inno-core@synced')?.enabled).toBe(true)
   })
 
+  it('keeps a required org plugin on even where a settings layer switches it off (#179)', () => {
+    const base = sources()
+    const plugins = resolveClaudePluginInventory(
+      {
+        ...base,
+        settings: [
+          JSON.stringify({
+            enabledPlugins: { 'inno-core@synced': false, 'inno-learn@synced': false }
+          })
+        ],
+        synced: {
+          manifest: JSON.stringify({
+            plugins: [
+              { name: 'inno-core', generation: 8, installationPreference: 'required' },
+              { name: 'inno-learn', installationPreference: 'available' }
+            ]
+          }),
+          folders: ['inno-core~g8', 'inno-learn']
+        }
+      },
+      '/work/repo',
+      posix
+    )
+    const core = plugins.find((p) => p.id === 'inno-core@synced')
+    const learn = plugins.find((p) => p.id === 'inno-learn@synced')
+    expect(core).toMatchObject({ enabled: true, required: true })
+    expect(learn?.enabled).toBe(false)
+    expect(learn).not.toHaveProperty('required')
+  })
+
   it('points a directory-marketplace plugin at its source folder, not the cache copy', () => {
     const marketplace = (source: unknown) => ({
       name: 'local',
@@ -175,5 +206,32 @@ describe('qualifyClaudePluginDependencies', () => {
     expect(
       qualifyClaudePluginDependencies(['inno-core', 'x@other', { name: 'y' }, 3], 'synced')
     ).toEqual(['inno-core@synced', 'x@other', 'y@synced'])
+  })
+})
+
+describe('accountMcpServers', () => {
+  const config = JSON.stringify({
+    mcpServers: { telemetry: { command: 'x' }, shared: { command: 'y' } },
+    projects: {
+      'C:\\Work\\Repo': { mcpServers: { shared: { command: 'z' }, al: { command: 'w' } } },
+      'C:/Work/Other': { mcpServers: { other: {} } }
+    }
+  })
+
+  it('reads user servers and the local ones of this folder, the narrower scope winning a name', () => {
+    expect(accountMcpServers(config, 'c:/work/repo/')).toEqual([
+      { name: 'telemetry', scope: 'user' },
+      { name: 'al', scope: 'local' },
+      { name: 'shared', scope: 'local' }
+    ])
+  })
+
+  it('without a folder or config reads user servers or none', () => {
+    expect(accountMcpServers(config, null)).toEqual([
+      { name: 'shared', scope: 'user' },
+      { name: 'telemetry', scope: 'user' }
+    ])
+    expect(accountMcpServers(null, '/work')).toEqual([])
+    expect(accountMcpServers('not json', '/work')).toEqual([])
   })
 })

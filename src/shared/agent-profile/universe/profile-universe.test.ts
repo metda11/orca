@@ -251,6 +251,27 @@ describe('buildProfileUniverse', () => {
     expect(implicit.tokens?.measured).toBe(600)
   })
 
+  it('loads a required org plugin in every profile and never lists it as switched off (#179)', () => {
+    const base = withSynced()
+    const required: ProfileWeightReading = {
+      ...base,
+      inventory: {
+        ...base.inventory,
+        plugins: base.inventory.plugins.map((p) =>
+          p.scope === 'synced' ? { ...p, required: true as const } : p
+        )
+      }
+    }
+    const universe = buildProfileUniverse({
+      entries: [entry('lean', { plugins: [] })],
+      reading: required
+    })
+    const [lean] = profilesOf(universe)
+    expect(lean.plugins.map((x) => x.id)).toEqual(['org@s'])
+    expect(lean.tokens?.measured).toBe(50)
+    expect(lean.switchesOff).not.toContain('org')
+  })
+
   it('marks central and default profiles read-only and passes shadowsLocal through', () => {
     const universe = buildProfileUniverse({
       entries: [

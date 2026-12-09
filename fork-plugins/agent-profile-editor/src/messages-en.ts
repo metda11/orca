@@ -98,6 +98,7 @@ export const MESSAGES_EN = {
       'Switching one plugin turns the Claude default into a fixed list: plugins you install later stay off for this profile.',
     organization: 'Organization',
     organizationOff: 'Organization – off in Claude’s settings',
+    organizationRequired: 'Organization – required, always loads',
     notInstalled: 'Not installed',
     empty: 'No plugins are installed.',
     switchLabel: (name: string) => `Plugin ${name}`
@@ -120,6 +121,7 @@ export const MESSAGES_EN = {
       'This profile has no MCP servers of its own yet. Switch on a server of the workspace or a plugin below, or add a new one.',
     fromPlugin: 'from a plugin',
     fromWorkspace: 'from the workspace',
+    fromAccount: 'your own server (.claude.json), off with a strict scope',
     newServer: 'new, not saved yet',
     notLoaded: 'not loaded',
     unapproved: 'not approved in Claude for this folder',

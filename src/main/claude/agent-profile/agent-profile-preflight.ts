@@ -91,6 +91,7 @@ export async function runClaudeProfilePreflight(args: {
       name: plugin.name,
       ...(plugin.problem ? { problem: plugin.problem } : {}),
       enabled: plugin.enabled,
+      ...(plugin.required ? { required: plugin.required } : {}),
       agents: plugin.agents,
       mcpServers: plugin.mcpServers
     })),

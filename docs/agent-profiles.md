@@ -96,6 +96,15 @@ Einstellungen aus“, wenn Claude es abschaltet), Gesamtbalken, Picker-Gewicht, 
 und Preflight folgen derselben Regel. Bis #177 schrieb ein Profil sie nie auf `false` (#109); Läufe aus
 dieser Zeit führen sie in Stats & Usage noch als „von der Organisation“.
 
+Ausnahme **Pflicht-Plugins** (#179): Führt das Org-Manifest
+(`~/.claude/plugins/synced/<konto>/manifest.json`) ein Plugin mit `installationPreference: 'required'`
+(z. B. `inno-core`), lädt Claude es in jedem Profil, auch wenn dessen `settings.json` es auf `false`
+setzt (gemessen mit Claude Code 2.1.332; `/plugin` zeigt „required by your organization“). Orca zählt es
+darum in jedem Profil als geladen: im Gewicht, in Karte, Universum und Sonnensystem, im Preflight und
+im Soll eines Laufs (Stats & Usage, „von der Organisation“).
+Im Editor ist sein Schalter an und gesperrt, Badge „Organisation – Pflicht, lädt immer“. Plugins mit
+`available` bleiben schaltbar.
+
 ### Drei Herkünfte
 
 - **Lokal**: in deinen Orca-Settings. Nur diese bearbeitet der Editor.
@@ -119,6 +128,15 @@ CLI keine Zahl her, daher **geschätzt** pauschal 3.000 Tokens je Server, immer 
   genauso wie in Editor, Karte und Sonnensystem.
 - Gilt für das Konto des Rechners. Bei SSH-, WSL- oder Paired-Workspaces werden nur die Plugins des
   Kontos gewogen; die Oberfläche sagt das dazu.
+- Gezählte MCP-Server ohne strikten MCP-Scope: die der geladenen Plugins, die der `.mcp.json` des
+  Arbeitsbereichs und die eigenen Server des Kontos aus `~/.claude.json` (Benutzerebene `mcpServers`,
+  lokale Ebene unter `projects.<Ordner>.mcpServers`; #179). Im Editor steht so ein Server als nicht
+  schaltbare Zeile „eigener Server (.claude.json), mit striktem Scope aus“. Mit striktem Scope zählen
+  nur die Server des Profils: Claude lädt dann keinen anderen, auch keinen aus Plugins (gemessen
+  2026-12-09 mit Claude Code 2.1.332).
+- **Nicht gezählt** werden die Connectoren des claude.ai-Kontos (z. B. „claude.ai Gmail“): Ihre Liste
+  kommt beim Start vom Server, lokal gibt es keine verlässliche Kopie davon. Ob ein strikter MCP-Scope
+  sie abschaltet, ist nicht geprüft.
 
 ## Preflight: Prüfung vor jedem Start
 

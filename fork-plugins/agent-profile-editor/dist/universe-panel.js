@@ -323,6 +323,7 @@ var MESSAGES_DE = {
     firstSwitchNote: "Ein geschaltetes Plugin macht aus dem Claude-Standard eine feste Liste: Sp\xE4ter installierte Plugins bleiben f\xFCr dieses Profil aus.",
     organization: "Organisation",
     organizationOff: "Organisation \u2013 in Claudes Einstellungen aus",
+    organizationRequired: "Organisation \u2013 Pflicht, l\xE4dt immer",
     notInstalled: "Nicht installiert",
     empty: "Keine Plugins installiert.",
     switchLabel: (name) => `Plugin ${name}`
@@ -343,6 +344,7 @@ var MESSAGES_DE = {
     noProfileServers: "Dieses Profil hat noch keine eigenen MCP-Server. Schalte unten einen Server des Arbeitsbereichs oder eines Plugins ein oder lege einen neuen an.",
     fromPlugin: "aus einem Plugin",
     fromWorkspace: "aus dem Arbeitsbereich",
+    fromAccount: "eigener Server (.claude.json), mit striktem Scope aus",
     newServer: "neu, noch nicht gespeichert",
     notLoaded: "nicht geladen",
     unapproved: "in Claude f\xFCr diesen Ordner nicht freigegeben",
@@ -521,6 +523,7 @@ var MESSAGES_EN = {
     firstSwitchNote: "Switching one plugin turns the Claude default into a fixed list: plugins you install later stay off for this profile.",
     organization: "Organization",
     organizationOff: "Organization \u2013 off in Claude\u2019s settings",
+    organizationRequired: "Organization \u2013 required, always loads",
     notInstalled: "Not installed",
     empty: "No plugins are installed.",
     switchLabel: (name) => `Plugin ${name}`
@@ -541,6 +544,7 @@ var MESSAGES_EN = {
     noProfileServers: "This profile has no MCP servers of its own yet. Switch on a server of the workspace or a plugin below, or add a new one.",
     fromPlugin: "from a plugin",
     fromWorkspace: "from the workspace",
+    fromAccount: "your own server (.claude.json), off with a strict scope",
     newServer: "new, not saved yet",
     notLoaded: "not loaded",
     unapproved: "not approved in Claude for this folder",
@@ -766,7 +770,7 @@ var UNIVERSE_DE = {
     shared: { term: "Geteiltes Plugin", text: "von zwei oder mehr Profilen geladen." },
     synced: {
       term: "Synchronisiert",
-      text: "von deiner Organisation; ein Profil mit Plugin-Liste l\xE4dt es nur, wenn es das Plugin nennt."
+      text: "von deiner Organisation; ein Profil mit Plugin-Liste l\xE4dt es nur, wenn es das Plugin nennt, ein Pflicht-Plugin immer."
     },
     mcp: { term: "MCP-Server", text: "ein Pauschalwert, keine Messung." },
     pending: "Wird gemessen: als schmale Kachel, bis die Zahl da ist."
@@ -909,7 +913,7 @@ var UNIVERSE_EN = {
     shared: { term: "Shared plugin", text: "loaded by two or more profiles." },
     synced: {
       term: "Synced",
-      text: "from your organization; a profile with a plugin list loads it only when it names it."
+      text: "from your organization; a profile with a plugin list loads it only when it names it, a required one always."
     },
     mcp: { term: "MCP servers", text: "a flat estimate, not a measurement." },
     pending: "Measuring: shown as a thin tile until the number arrives."

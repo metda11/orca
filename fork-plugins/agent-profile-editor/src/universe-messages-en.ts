@@ -35,7 +35,7 @@ export const UNIVERSE_EN = {
     shared: { term: 'Shared plugin', text: 'loaded by two or more profiles.' },
     synced: {
       term: 'Synced',
-      text: 'from your organization; a profile with a plugin list loads it only when it names it.'
+      text: 'from your organization; a profile with a plugin list loads it only when it names it, a required one always.'
     },
     mcp: { term: 'MCP servers', text: 'a flat estimate, not a measurement.' },
     pending: 'Measuring: shown as a thin tile until the number arrives.'

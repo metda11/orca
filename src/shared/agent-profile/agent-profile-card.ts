@@ -3,13 +3,14 @@ import type { AgentProfileCatalogEntry, AgentProfileOrigin } from './agent-profi
 import { agentProfileDisplayFields } from './agent-profile-display'
 import type { ClaudeAgentProfile, ClaudeProfilePermissionMode } from './agent-profile-types'
 import {
+  profileLoadsPlugin,
   weighProfileContext,
   type PluginAlwaysOnMeasurements,
   type ProfileContextWeight
 } from './profile-context-weight'
 
 export type AgentProfileCardReading = {
-  inventory: Pick<ClaudePluginInventory, 'plugins' | 'workspaceMcpServers'>
+  inventory: Pick<ClaudePluginInventory, 'plugins' | 'workspaceMcpServers' | 'accountMcpServers'>
   measurements: PluginAlwaysOnMeasurements
 }
 
@@ -91,13 +92,14 @@ export function describeAgentProfile(
   const pluginsOff = !chosen
     ? []
     : reading
-      ? installed.filter((p) => p.enabled && !chosen.has(p.id)).map((p) => p.id)
+      ? installed.filter((p) => p.enabled && !profileLoadsPlugin(chosen, p)).map((p) => p.id)
       : null
   const mcpOff = !strictMcp
     ? []
     : reading
       ? [
           ...reading.inventory.workspaceMcpServers,
+          ...(reading.inventory.accountMcpServers ?? []).map((server) => server.name),
           ...installed
             .filter((p) => p.enabled)
             .flatMap((p) => p.mcpServers.map((server) => `${p.name}:${server}`))

@@ -10,7 +10,10 @@ import {
   asRecord,
   parseJsonObject
 } from '../../../shared/workspace-setup/setup-script-import-parsers'
-import type { ClaudePluginInventoryScope } from '../../../shared/claude-plugins/claude-plugin-inventory'
+import type {
+  ClaudeAccountMcpServer,
+  ClaudePluginInventoryScope
+} from '../../../shared/claude-plugins/claude-plugin-inventory'
 
 const SYNCED_MARKETPLACE = 'synced'
 const defaultPathApi: SkillDiscoveryPathApi = { basename, isAbsolute, join, relative, sep }
@@ -41,6 +44,8 @@ export type ResolvedClaudePlugin = {
   marketplace: string
   scope: ClaudePluginInventoryScope
   enabled: boolean
+  /** Org-synced and marked `required`: Claude loads it whatever `enabledPlugins` says (#179). */
+  required?: true
   installPath: string
   /**
    * Where the CLI reads the plugin from when that is not `installPath`: a plugin of a directory
@@ -111,6 +116,9 @@ function resolveSyncedPlugins(
       continue
     }
     const id = `${name}@${SYNCED_MARKETPLACE}`
+    // Measured 2026-12-09 (Claude Code 2.1.332, #179): a `required` plugin loads even when a
+    // `--settings` file sets its id false; `/plugin` badges it "required by your organization".
+    const required = entry?.installationPreference === 'required'
     plugins.push({
       id,
       name,
@@ -118,7 +126,8 @@ function resolveSyncedPlugins(
       scope: 'synced',
       // The manifest lists what is installed for the account (`required` and `available` alike); the CLI
       // loads each unless `enabledPlugins` switches its id off (ClaudeFleetManager workstation.js, measured 2026-09-23).
-      enabled: enabled.get(id) !== false,
+      enabled: required || enabled.get(id) !== false,
+      ...(required ? { required: true as const } : {}),
       // No version: the manifest's is the sync's counter; the CLI shows the folder's plugin.json version.
       installPath: pathApi.join(sources.configDir, 'plugins', 'synced', accountFolder, folder)
     })
@@ -193,6 +202,48 @@ export function resolveClaudePluginInventory(
     ...plugins,
     ...resolveSyncedPlugins(sources, enabled, pathApi).filter((plugin) => !listed.has(plugin.id))
   ].sort((a, b) => a.id.localeCompare(b.id))
+}
+
+// `projects` keys are the folder as Claude saw it; on Windows both separators occur
+// (`C:\Users\x` next to `C:/Users/x`, measured 2026-12-09) and drive letters vary in case.
+function sameProjectFolder(key: string, cwd: string): boolean {
+  const norm = (path: string): string => {
+    const unified = path.replace(/\\/g, '/').replace(/\/+$/, '')
+    return /^[A-Za-z]:/.test(unified) ? unified.toLowerCase() : unified
+  }
+  return norm(key) === norm(cwd)
+}
+
+function serverNamesOf(value: unknown): string[] {
+  const servers = asRecord(value)
+  return servers ? Object.keys(servers).sort() : []
+}
+
+/**
+ * MCP servers the account's global config adds: `mcpServers` at the top (scope user) and in the
+ * entry of `cwd` under `projects` (scope local), as `claude mcp add --scope` writes them. A session
+ * without `--strict-mcp-config` loads them; with it, none (measured 2026-12-09, Claude Code 2.1.332,
+ * #179). A name in both counts once, as local: Claude lets the narrower scope win.
+ */
+export function accountMcpServers(
+  globalConfig: string | null,
+  cwd: string | null
+): ClaudeAccountMcpServer[] {
+  const config = parseJsonObject(globalConfig)
+  if (!config) {
+    return []
+  }
+  const projects = asRecord(config.projects)
+  const projectKey =
+    cwd && projects ? Object.keys(projects).find((key) => sameProjectFolder(key, cwd)) : undefined
+  const local = projectKey ? serverNamesOf(asRecord(projects?.[projectKey])?.mcpServers) : []
+  const localNames = new Set(local)
+  return [
+    ...serverNamesOf(config.mcpServers)
+      .filter((name) => !localNames.has(name))
+      .map((name) => ({ name, scope: 'user' as const })),
+    ...local.map((name) => ({ name, scope: 'local' as const }))
+  ]
 }
 
 /** Declared dependency names -> ids as the CLI resolves them: a bare name means the plugin's own marketplace. */

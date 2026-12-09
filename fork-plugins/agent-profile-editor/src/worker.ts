@@ -70,13 +70,17 @@ function slimReading(reading: ProfileWeightReading): ProfileWeightReading {
       workspaceMcpServers: reading.inventory.workspaceMcpServers,
       // Without it the editor offers no workspace server for a copy.
       approvedWorkspaceMcpServers: reading.inventory.approvedWorkspaceMcpServers ?? [],
-      plugins: reading.inventory.plugins.map(({ id, name, scope, enabled, mcpServers }) => ({
-        id,
-        name,
-        scope,
-        enabled,
-        mcpServers
-      }))
+      accountMcpServers: reading.inventory.accountMcpServers ?? [],
+      plugins: reading.inventory.plugins.map(
+        ({ id, name, scope, enabled, required, mcpServers }) => ({
+          id,
+          name,
+          scope,
+          enabled,
+          ...(required ? { required } : {}),
+          mcpServers
+        })
+      )
     }
   }
 }

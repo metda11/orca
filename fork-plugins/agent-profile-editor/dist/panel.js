@@ -77,6 +77,9 @@ function unusedPluginTips(report, scope) {
 // src/shared/agent-profile/profile-context-weight.ts
 var ESTIMATED_TOKENS_PER_MCP_SERVER = 3e3;
 function profileLoadsPlugin(chosen, plugin2) {
+  if (plugin2.required) {
+    return true;
+  }
   return chosen ? chosen.has(plugin2.id) : plugin2.enabled;
 }
 function weighProfileContext(profile, inventory, measurements) {
@@ -113,6 +116,9 @@ function weighProfileContext(profile, inventory, measurements) {
     }
     for (const name of inventory.workspaceMcpServers) {
       addServer(name, "workspace");
+    }
+    for (const server of inventory.accountMcpServers ?? []) {
+      addServer(server.name, "account");
     }
   }
   return {
@@ -553,13 +559,20 @@ function pluginRows(draft, reading) {
       togglePluginInDraft(draft, reading.inventory, plugin2.id, true),
       reading
     );
-    const without = weigh(togglePluginInDraft(draft, reading.inventory, plugin2.id, false), reading);
+    const without = plugin2.required ? weigh(draft, {
+      ...reading,
+      inventory: {
+        ...reading.inventory,
+        plugins: plugins.filter((other) => other.id !== plugin2.id)
+      }
+    }) : weigh(togglePluginInDraft(draft, reading.inventory, plugin2.id, false), reading);
     const deltaOf = (pick) => pick(withPlugin) - pick(without);
     return {
       id: plugin2.id,
       name: plugin2.name,
       on: profileLoadsPlugin(chosen, plugin2),
       synced: plugin2.scope === "synced",
+      required: plugin2.required === true,
       onInClaude: plugin2.enabled,
       notInstalled: false,
       status,
@@ -575,6 +588,7 @@ function pluginRows(draft, reading) {
         name: id,
         on: true,
         synced: false,
+        required: false,
         onInClaude: false,
         notInstalled: true,
         status: "none",
@@ -828,6 +842,7 @@ var MESSAGES_DE = {
     firstSwitchNote: "Ein geschaltetes Plugin macht aus dem Claude-Standard eine feste Liste: Sp\xE4ter installierte Plugins bleiben f\xFCr dieses Profil aus.",
     organization: "Organisation",
     organizationOff: "Organisation \u2013 in Claudes Einstellungen aus",
+    organizationRequired: "Organisation \u2013 Pflicht, l\xE4dt immer",
     notInstalled: "Nicht installiert",
     empty: "Keine Plugins installiert.",
     switchLabel: (name) => `Plugin ${name}`
@@ -848,6 +863,7 @@ var MESSAGES_DE = {
     noProfileServers: "Dieses Profil hat noch keine eigenen MCP-Server. Schalte unten einen Server des Arbeitsbereichs oder eines Plugins ein oder lege einen neuen an.",
     fromPlugin: "aus einem Plugin",
     fromWorkspace: "aus dem Arbeitsbereich",
+    fromAccount: "eigener Server (.claude.json), mit striktem Scope aus",
     newServer: "neu, noch nicht gespeichert",
     notLoaded: "nicht geladen",
     unapproved: "in Claude f\xFCr diesen Ordner nicht freigegeben",
@@ -1026,6 +1042,7 @@ var MESSAGES_EN = {
     firstSwitchNote: "Switching one plugin turns the Claude default into a fixed list: plugins you install later stay off for this profile.",
     organization: "Organization",
     organizationOff: "Organization \u2013 off in Claude\u2019s settings",
+    organizationRequired: "Organization \u2013 required, always loads",
     notInstalled: "Not installed",
     empty: "No plugins are installed.",
     switchLabel: (name) => `Plugin ${name}`
@@ -1046,6 +1063,7 @@ var MESSAGES_EN = {
     noProfileServers: "This profile has no MCP servers of its own yet. Switch on a server of the workspace or a plugin below, or add a new one.",
     fromPlugin: "from a plugin",
     fromWorkspace: "from the workspace",
+    fromAccount: "your own server (.claude.json), off with a strict scope",
     newServer: "new, not saved yet",
     notLoaded: "not loaded",
     unapproved: "not approved in Claude for this folder",
@@ -1997,6 +2015,9 @@ function pluginDelta(row, locale) {
   return parts.length > 0 ? parts.join(" \xB7 ") : M.delta.none;
 }
 function organizationBadge(row) {
+  if (row.required) {
+    return M.plugins.organizationRequired;
+  }
   return row.onInClaude ? M.plugins.organization : M.plugins.organizationOff;
 }
 function PluginRow(props) {
@@ -2008,7 +2029,7 @@ function PluginRow(props) {
         {
           label: row.name,
           checked: row.on,
-          disabled: !props.editable,
+          disabled: !props.editable || row.required,
           onChange: (on2) => togglePlugin(row.id, on2)
         }
       ),
@@ -2050,6 +2071,9 @@ function mcpNote(row) {
   }
   if (row.source === "new") {
     return M.mcp.newServer;
+  }
+  if (row.source === "account") {
+    return M.mcp.fromAccount;
   }
   return row.source === "workspace" ? M.mcp.fromWorkspace : null;
 }

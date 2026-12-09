@@ -387,6 +387,9 @@ function groupAgentProfileEntries(entries) {
 // src/shared/agent-profile/profile-context-weight.ts
 var ESTIMATED_TOKENS_PER_MCP_SERVER = 3e3;
 function profileLoadsPlugin(chosen, plugin) {
+  if (plugin.required) {
+    return true;
+  }
   return chosen ? chosen.has(plugin.id) : plugin.enabled;
 }
 function weighProfileContext(profile, inventory, measurements) {
@@ -423,6 +426,9 @@ function weighProfileContext(profile, inventory, measurements) {
     }
     for (const name of inventory.workspaceMcpServers) {
       addServer(name, "workspace");
+    }
+    for (const server of inventory.accountMcpServers ?? []) {
+      addServer(server.name, "account");
     }
   }
   return {
@@ -533,7 +539,7 @@ function buildProfile(entry, reading) {
     ).length,
     unknownPlugins: weight.unknownPlugins,
     plugins,
-    switchesOff: chosen ? reading.inventory.plugins.filter((plugin) => plugin.enabled && !chosen.has(plugin.id)).map((plugin) => plugin.name).sort() : [],
+    switchesOff: chosen ? reading.inventory.plugins.filter((plugin) => plugin.enabled && !profileLoadsPlugin(chosen, plugin)).map((plugin) => plugin.name).sort() : [],
     mcp: { count: weight.estimated.mcpServers.length, tokens: weight.estimated.tokens }
   };
 }
@@ -815,13 +821,17 @@ function slimReading(reading) {
       workspaceMcpServers: reading.inventory.workspaceMcpServers,
       // Without it the editor offers no workspace server for a copy.
       approvedWorkspaceMcpServers: reading.inventory.approvedWorkspaceMcpServers ?? [],
-      plugins: reading.inventory.plugins.map(({ id, name, scope, enabled, mcpServers }) => ({
-        id,
-        name,
-        scope,
-        enabled,
-        mcpServers
-      }))
+      accountMcpServers: reading.inventory.accountMcpServers ?? [],
+      plugins: reading.inventory.plugins.map(
+        ({ id, name, scope, enabled, required, mcpServers }) => ({
+          id,
+          name,
+          scope,
+          enabled,
+          ...required ? { required } : {},
+          mcpServers
+        })
+      )
     }
   };
 }

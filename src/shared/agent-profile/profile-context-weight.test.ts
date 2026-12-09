@@ -79,4 +79,34 @@ describe('weighProfileContext', () => {
     expect(weight.unknownPlugins).toEqual(['gone@m'])
     expect(weight.measured.tokens).toBe(100)
   })
+
+  it('counts a required org plugin in every profile, list or not (#179)', () => {
+    const required = {
+      ...inventory,
+      plugins: [
+        plugin('lean@m'),
+        plugin('core@synced', { scope: 'synced', required: true, mcpServers: ['kb'] })
+      ]
+    }
+    const lean = weighProfileContext({ enabledPlugins: [] }, required, { 'core@synced': 500 })
+    expect(lean.measured.plugins).toEqual([{ id: 'core@synced', tokens: 500 }])
+    expect(lean.estimated.mcpServers.map((server) => server.name)).toEqual(['core:kb', 'repo'])
+  })
+
+  it('counts the account’s own servers only without a strict MCP scope (#179)', () => {
+    const withAccount = {
+      ...inventory,
+      accountMcpServers: [
+        { name: 'telemetry', scope: 'user' as const },
+        { name: 'repo', scope: 'local' as const }
+      ]
+    }
+    const loose = weighProfileContext({ enabledPlugins: [] }, withAccount, {})
+    expect(loose.estimated.mcpServers).toEqual([
+      { name: 'repo', source: 'workspace', tokens: ESTIMATED_TOKENS_PER_MCP_SERVER },
+      { name: 'telemetry', source: 'account', tokens: ESTIMATED_TOKENS_PER_MCP_SERVER }
+    ])
+    const strict = weighProfileContext({ enabledPlugins: [], mcpServers: {} }, withAccount, {})
+    expect(strict.estimated.mcpServers).toEqual([])
+  })
 })

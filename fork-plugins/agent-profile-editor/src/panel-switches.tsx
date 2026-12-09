@@ -45,6 +45,9 @@ function pluginDelta(row: PluginSwitchRow, locale: string): string {
 }
 
 function organizationBadge(row: PluginSwitchRow): string {
+  if (row.required) {
+    return M.plugins.organizationRequired
+  }
   return row.onInClaude ? M.plugins.organization : M.plugins.organizationOff
 }
 
@@ -63,7 +66,7 @@ function PluginRow(props: {
         <Switch
           label={row.name}
           checked={row.on}
-          disabled={!props.editable}
+          disabled={!props.editable || row.required}
           onChange={(on) => togglePlugin(row.id, on)}
         />
         <Row gap="xs" align="center">
@@ -128,6 +131,9 @@ function mcpNote(row: McpSwitchRow): string | null {
   }
   if (row.source === 'new') {
     return M.mcp.newServer
+  }
+  if (row.source === 'account') {
+    return M.mcp.fromAccount
   }
   return row.source === 'workspace' ? M.mcp.fromWorkspace : null
 }

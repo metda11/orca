@@ -82,6 +82,29 @@ describe('describeAgentProfile', () => {
     expect(card.weight?.estimated.tokens).toBe(ESTIMATED_TOKENS_PER_MCP_SERVER)
   })
 
+  it('never lists a required org plugin as switched off and counts it as brought (#179)', () => {
+    const required: AgentProfileCardReading = {
+      ...reading,
+      inventory: {
+        ...reading.inventory,
+        plugins: reading.inventory.plugins.map((p) =>
+          p.scope === 'synced' ? { ...p, required: true as const } : p
+        )
+      }
+    }
+    const card = describeAgentProfile(local({ id: 'p', name: 'P', enabledPlugins: [] }), required)
+    expect(card.switchesOff.plugins).toEqual(['a@m'])
+    expect(card.brings.plugins?.map((p) => p.id)).toEqual(['b@m'])
+  })
+
+  it('counts the account’s own servers as off under a strict MCP scope (#179)', () => {
+    const card = describeAgentProfile(local({ id: 'p', name: 'P', mcpServers: {} }), {
+      ...reading,
+      inventory: { ...reading.inventory, accountMcpServers: [{ name: 'tele', scope: 'user' }] }
+    })
+    expect(card.switchesOff.mcp).toEqual(['wsrv', 'tele', 'a:files'])
+  })
+
   it('does not claim "nothing off" before the plugin list is known', () => {
     const card = describeAgentProfile(
       local({ id: 'p', name: 'P', enabledPlugins: ['a@m'], mcpServers: {} }),

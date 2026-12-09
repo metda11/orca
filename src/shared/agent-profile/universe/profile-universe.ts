@@ -7,7 +7,7 @@ import type {
   RedactedAgentProfile
 } from '../editor/agent-profile-editor-types'
 import { pluginMeasurementStatus } from '../editor/agent-profile-switch-rows'
-import { weighProfileContext } from '../profile-context-weight'
+import { profileLoadsPlugin, weighProfileContext } from '../profile-context-weight'
 
 /** `unknown`: no reading at all, so nothing is measured; `unmeasurable`: the meter never measures this plugin. */
 export type UniversePluginState = 'measured' | 'pending' | 'failed' | 'unmeasurable' | 'unknown'
@@ -193,7 +193,7 @@ function buildProfile(
     plugins,
     switchesOff: chosen
       ? reading.inventory.plugins
-          .filter((plugin) => plugin.enabled && !chosen.has(plugin.id))
+          .filter((plugin) => plugin.enabled && !profileLoadsPlugin(chosen, plugin))
           .map((plugin) => plugin.name)
           .sort()
       : [],
