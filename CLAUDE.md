@@ -74,6 +74,7 @@ Remotes: `origin` = metda11/orca, `upstream` = stablyai/orca (einmalig:
 - Eigene Änderungen in neuen Dateien/Verzeichnissen halten (z. B. `src/shared/agent-profile/`), Änderungen
   an Upstream-Dateien klein halten. Konflikt im Merge lösen und committen, beide Seiten erhalten.
 - Offene Feature-Branches danach mit `git merge main` nachziehen.
+- Electron-Pin (Fork 45.6.2 vor Upstream, Entscheidung des Nutzers 2026-12-09): `package.json`, `pnpm-lock.yaml`, `pnpm-workspace.yaml` (Fork-Eintrag in `minimumReleaseAgeExclude`) und `node-runtime-pin.ts` weichen ab. Pinnt Upstream 45.6.2 oder neuer, dessen Seite nehmen und den Fork-Eintrag streichen; pinnt es noch älter, unsere Version halten und danach `pnpm install`. Prüfung: `node config/scripts/node-runtime/pin-policy/check-node-runtime-pin.mjs`.
 - `src/renderer/src/i18n/en-runtime-required.json` (Upstream-Datei, generiert) = Upstream-Stand plus die Pluralschlüssel
   des Forks (`agentProfile.*`, `automations.agentProfile.*`, `stats.profileLoadout.*`). Nach dem Merge und bei neuen
   Fork-Schlüsseln `pnpm run sync:localization-runtime-catalog`, dann den Diff ansehen: nur Fork-Schlüssel und vom Merge
