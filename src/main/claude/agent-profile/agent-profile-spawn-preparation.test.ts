@@ -86,15 +86,15 @@ describe('prepareAgentProfileForPtySpawn', () => {
     expect(JSON.parse(mcp)).toEqual({ mcpServers: { s: { command: 'x' } } })
   })
 
-  it('leaves org-synced plugins out of the settings file and records them as org plugins', async () => {
+  it('writes an unnamed org-synced plugin off and expects no org plugin in the run (#177)', async () => {
     root = await mkdtemp(join(tmpdir(), 'orca-profile-'))
     await prepareAgentProfileForPtySpawn({ profileId: 'lean', settings, userDataDir: root })
     const written = await readFile(join(root, 'agent-profiles', 'lean', 'settings.json'), 'utf8')
     expect(JSON.parse(written)).toEqual({
-      enabledPlugins: { 'lean@m': true, 'playwright@official': false }
+      enabledPlugins: { 'lean@m': true, 'playwright@official': false, 'inno-core@synced': false }
     })
     const [run] = await readProfileRuns(root)
-    expect(run.soll).toMatchObject({ enabledPlugins: ['lean'], orgPlugins: ['inno-core'] })
+    expect(run.soll).toMatchObject({ enabledPlugins: ['lean'], orgPlugins: [] })
   })
 
   it('blocks the start, naming what is wrong, and writes nothing', async () => {

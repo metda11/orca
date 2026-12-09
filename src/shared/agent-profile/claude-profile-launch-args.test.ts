@@ -42,7 +42,7 @@ describe('buildClaudeProfileLaunch', () => {
     })
   })
 
-  it('never writes an org-synced plugin off, so it loads as editor, picker and map show it', () => {
+  it('writes an org-synced plugin the profile leaves out off, like any other (#177)', () => {
     const launch = buildClaudeProfileLaunch(
       { id: 'p4', name: 'Lean', enabledPlugins: ['a@m'] },
       {
@@ -55,7 +55,7 @@ describe('buildClaudeProfileLaunch', () => {
       }
     )
     expect(JSON.parse(launch.settings!.content)).toEqual({
-      enabledPlugins: { 'a@m': true, 'playwright@official': false }
+      enabledPlugins: { 'a@m': true, 'playwright@official': false, 'inno-core@synced': false }
     })
   })
 

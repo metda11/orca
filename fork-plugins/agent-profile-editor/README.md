@@ -70,10 +70,9 @@ each profile loads. **Area is context weight** (measured plugin tokens; MCP serv
 warning tone and labelled "MCP estimated").
 
 - A plugin that two or more profiles load is tinted and labelled `shared ×N`. An organization-synced plugin
-  sits in every profile, so it is labelled `synced` instead and never counts as shared. One that Claude's own
-  settings switch off loads only in a profile that names it, so elsewhere it is left out (editor: switch off,
-  “Organization – off in Claude’s settings”, no weight; named, the locked switch is on and badged
-  “… on in this profile”, and only **Back to Claude default** or the profile JSON removes the name).
+  is labelled `synced`; a profile with a plugin list switches it like any other (#177), so it sits only in the
+  profiles that name it, or that have no list and follow Claude's own settings (editor: an ordinary switch,
+  badged “Organization”, or “Organization – off in Claude’s settings” while Claude switches it off).
 - A plugin still being measured is a thin tile with `…`; the map asks again every 3 s while one is measuring
   and the panel is visible. A failed or never-measured plugin is labelled `?` and not counted.
 - The order is the catalog's, never the weight, so nothing moves under the pointer when a number arrives.

@@ -56,7 +56,7 @@ describe('profileEditorSwitchRows plugins', () => {
     const rows = profileEditorSwitchRows(draft(), reading())
     expect(pluginRow(rows, 'fat@m')).toMatchObject({
       on: true,
-      locked: false,
+      synced: false,
       status: 'measured',
       measuredDelta: 900,
       estimatedDelta: 2 * ESTIMATED_TOKENS_PER_MCP_SERVER
@@ -85,18 +85,20 @@ describe('profileEditorSwitchRows plugins', () => {
     expect(pluginRow(rows, 'fat@m').estimatedDelta).toBe(0)
   })
 
-  it('keeps an organization plugin on and locked, and its weight still counts', () => {
+  it('switches an organization plugin like any other and weighs it by its delta (#177)', () => {
     const rows = profileEditorSwitchRows(draft({ enabledPlugins: ['lean@m'] }), reading())
     expect(pluginRow(rows, 'org@synced')).toMatchObject({
-      on: true,
-      locked: true,
+      on: false,
+      synced: true,
+      onInClaude: true,
       measuredDelta: 400,
       estimatedDelta: ESTIMATED_TOKENS_PER_MCP_SERVER
     })
-    expect(pluginRow(rows, 'fat@m').on).toBe(false)
+    const named = profileEditorSwitchRows(draft({ enabledPlugins: ['org@synced'] }), reading())
+    expect(pluginRow(named, 'org@synced')).toMatchObject({ on: true, synced: true })
   })
 
-  it('shows an organization plugin Claude’s own settings switch off as off and weightless', () => {
+  it('follows Claude’s own settings for an organization plugin only without a list', () => {
     const orgOff = reading({
       inventory: {
         ...reading().inventory,
@@ -105,27 +107,16 @@ describe('profileEditorSwitchRows plugins', () => {
         )
       }
     })
-    for (const enabledPlugins of [['lean@m'], null]) {
-      const rows = profileEditorSwitchRows(draft({ enabledPlugins }), orgOff)
-      expect(pluginRow(rows, 'org@synced')).toMatchObject({
-        on: false,
-        locked: true,
-        onByProfile: false,
-        measuredDelta: 0,
-        estimatedDelta: 0
-      })
-      expect(rows.mcp.some((row) => row.name === 'org:wiki')).toBe(false)
-    }
+    const byDefault = profileEditorSwitchRows(draft({ enabledPlugins: null }), orgOff)
+    expect(pluginRow(byDefault, 'org@synced')).toMatchObject({ on: false, onInClaude: false })
+    expect(byDefault.mcp.some((row) => row.name === 'org:wiki')).toBe(false)
     // Named by the profile, it loads after all (the profile's settings.json says true).
     const named = profileEditorSwitchRows(draft({ enabledPlugins: ['org@synced'] }), orgOff)
     expect(pluginRow(named, 'org@synced')).toMatchObject({
       on: true,
-      onByProfile: true,
+      onInClaude: false,
       measuredDelta: 400
     })
-    // On in Claude's settings it loads anyway, named or not.
-    const onInClaude = profileEditorSwitchRows(draft({ enabledPlugins: ['org@synced'] }), reading())
-    expect(pluginRow(onInClaude, 'org@synced')).toMatchObject({ on: true, onByProfile: false })
   })
 
   it('lists an enabled plugin that is not installed as a row that can be switched off', () => {
@@ -136,7 +127,7 @@ describe('profileEditorSwitchRows plugins', () => {
     expect(pluginRow(rows, 'ghost@m')).toMatchObject({
       on: true,
       notInstalled: true,
-      locked: false,
+      synced: false,
       measuredDelta: 0
     })
   })

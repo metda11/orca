@@ -87,16 +87,14 @@ starten mit Orcas Berechtigung wie bisher.
 Die Profil-Dateien (`--settings`, `--mcp-config`) schreibt Orca direkt vor dem Start nach
 `<userData>/agent-profiles/<id>/`.
 
-Org-synchronisierte Plugins (`<name>@synced`) trägt die `settings.json` eines Profils nie mit `false`
-ein: Über sie entscheiden Claudes eigene Einstellungen, wie ohne Profil. Nur wenn ein Profil eines
-ausdrücklich nennt, steht es dort auf `true`. Schalten Claudes eigene Einstellungen ein solches Plugin
-ab (`"<name>@synced": false`), lädt es also nur in einem Profil, das es nennt. Danach richten sich
-Editor (Schalter aus, „Organisation – in Claudes Einstellungen aus“, kein Gewicht; nennt das Profil
-es, Schalter an mit „… in diesem Profil an“), Gesamtbalken (sein Maximum zählt ein solches Plugin
-nur, wenn das Profil es nennt), Picker-Gewicht, Universum, Sonnensystem und der Preflight (seine
-Agents zählen dann nicht als ladbar; ohne Plugin-Liste gilt für jedes Plugin, was Claudes
-Einstellungen sagen). Der Schalter bleibt gesperrt; eine solche Nennung nimmt nur **Zurück zum
-Claude-Standard** oder die Profil-JSON zurück.
+Org-synchronisierte Plugins (`<name>@synced`) schaltet ein Profil mit Plugin-Liste wie jedes andere
+(#177): Genannte stehen in seiner `settings.json` auf `true`, nicht genannte auf `false`, und Claude
+lädt sie dann nicht. Das gilt auch, wenn Claudes eigene Einstellungen ein solches Plugin an- oder
+abschalten. Ohne Plugin-Liste schreibt das Profil nichts, dann entscheiden Claudes Einstellungen wie ohne
+Profil. Editor (Schalter wie bei jedem Plugin, Badge „Organisation“, „Organisation – in Claudes
+Einstellungen aus“, wenn Claude es abschaltet), Gesamtbalken, Picker-Gewicht, Universum, Sonnensystem
+und Preflight folgen derselben Regel. Bis #177 schrieb ein Profil sie nie auf `false` (#109); Läufe aus
+dieser Zeit führen sie in Stats & Usage noch als „von der Organisation“.
 
 ### Drei Herkünfte
 
@@ -291,8 +289,8 @@ Eine Flächenkarte deiner Profile: Rolle, darin Profile, darin die Plugins jedes
 Kontextgewicht.**
 
 - Ein Plugin, das zwei oder mehr Profile laden, ist eingefärbt und mit `shared ×N` beschriftet;
-  org-synchronisierte Plugins stecken in jedem Profil und heißen `synced` (schalten Claudes eigene
-  Einstellungen eines ab, steht es nur in Profilen, die es nennen).
+  org-synchronisierte Plugins heißen zusätzlich `synced` und stehen nur in Profilen, die sie nennen
+  (oder die keine Plugin-Liste haben und Claudes Einstellungen folgen).
 - MCP-Server erscheinen im Warnton als „MCP estimated“; noch messende Plugins als schmale Kachel `…`,
   fehlgeschlagene als `?`.
 - Die Reihenfolge ist die des Katalogs, nie das Gewicht: Nichts springt unter dem Mauszeiger, wenn

@@ -208,16 +208,25 @@ describe('buildProfileUniverse', () => {
     expect(universe.sharedPlugins).toEqual([{ id: 'a@m', name: 'a', count: 3 }])
   })
 
-  it('counts a pending plugin as shared and keeps a synced plugin apart from the shared ones', () => {
+  it('counts a pending plugin as shared, and a synced plugin only where a profile names it (#177)', () => {
     const universe = buildProfileUniverse({
-      entries: [entry('p', { plugins: ['a@m'] }), entry('q', { plugins: ['a@m'] })],
+      entries: [
+        entry('p', { plugins: ['a@m', 'org@s'] }),
+        entry('q', { plugins: ['a@m', 'org@s'] })
+      ],
       reading: withSynced({ measurements: { 'org@s': 50 }, pending: ['a@m'] })
     })
     const [p] = profilesOf(universe)
     expect(p.plugins.find((x) => x.id === 'a@m')).toMatchObject({ state: 'pending', shared: true })
     const synced = p.plugins.find((x) => x.id === 'org@s')
-    expect(synced).toMatchObject({ synced: true, shared: false, sharedCount: 2 })
-    expect(universe.sharedPlugins.map((x) => x.id)).toEqual(['a@m'])
+    expect(synced).toMatchObject({ synced: true, shared: true, sharedCount: 2 })
+    expect(universe.sharedPlugins.map((x) => x.id)).toEqual(['a@m', 'org@s'])
+
+    const unnamed = buildProfileUniverse({
+      entries: [entry('p', { plugins: ['a@m'] })],
+      reading: withSynced()
+    })
+    expect(profilesOf(unnamed)[0].plugins.map((x) => x.id)).toEqual(['a@m'])
   })
 
   it('leaves out a synced plugin Claude’s own settings switch off, in its tiles and its weight', () => {

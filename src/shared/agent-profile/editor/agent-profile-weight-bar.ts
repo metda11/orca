@@ -25,16 +25,13 @@ export function profileWeightBar(
   const weigh = (target: AgentProfileDraft) =>
     weighProfileContext(weighableProfile(target), reading.inventory, reading.measurements)
   const current = weigh(draft)
-  // Why: an org-synced plugin has no switch. Naming it would load one that Claude's own settings
-  // switch off, which no switch can reach, so the maximum leaves it to profileLoadsPlugin.
+  // Every installed plugin has a switch, org-synced ones included (#177).
   const everything = weigh({
     ...draft,
     enabledPlugins: [
       ...new Set([
         ...(draft.enabledPlugins ?? []),
-        ...reading.inventory.plugins
-          .filter((plugin) => plugin.scope !== 'synced')
-          .map((plugin) => plugin.id)
+        ...reading.inventory.plugins.map((plugin) => plugin.id)
       ])
     ],
     mcpServerNames: null

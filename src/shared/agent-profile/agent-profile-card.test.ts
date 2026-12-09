@@ -42,14 +42,14 @@ const local = (profile: AgentProfileCatalogEntry['profile']): AgentProfileCatalo
 })
 
 describe('describeAgentProfile', () => {
-  it('lists what an enabledPlugins profile switches off, never synced or disabled plugins', () => {
+  it('lists what an enabledPlugins profile switches off, synced ones included, never disabled plugins', () => {
     const card = describeAgentProfile(
       local({ id: 'p', name: 'P', enabledPlugins: ['x@m'] }),
       reading
     )
-    expect(card.switchesOff.plugins).toEqual(['a@m'])
+    expect(card.switchesOff.plugins).toEqual(['a@m', 'b@m'])
     expect(card.unknownPlugins).toEqual(['x@m'])
-    expect(card.brings.plugins?.map((p) => [p.id, p.locked])).toEqual([['b@m', true]])
+    expect(card.brings.plugins).toEqual([])
   })
 
   it('neither lists nor weighs a synced plugin Claude’s own settings switch off', () => {

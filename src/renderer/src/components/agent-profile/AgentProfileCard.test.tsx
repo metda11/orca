@@ -43,8 +43,7 @@ function plugin(skills: number, agents: number, commands: number): AgentProfileC
     skills,
     agents,
     commands,
-    tokens: 900,
-    locked: false
+    tokens: 900
   }
 }
 

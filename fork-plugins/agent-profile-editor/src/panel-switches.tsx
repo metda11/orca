@@ -45,10 +45,7 @@ function pluginDelta(row: PluginSwitchRow, locale: string): string {
 }
 
 function organizationBadge(row: PluginSwitchRow): string {
-  if (!row.on) {
-    return M.plugins.organizationOff
-  }
-  return row.onByProfile ? M.plugins.organizationByProfile : M.plugins.organization
+  return row.onInClaude ? M.plugins.organization : M.plugins.organizationOff
 }
 
 function PluginRow(props: {
@@ -66,20 +63,18 @@ function PluginRow(props: {
         <Switch
           label={row.name}
           checked={row.on}
-          disabled={!props.editable || row.locked}
+          disabled={!props.editable}
           onChange={(on) => togglePlugin(row.id, on)}
         />
         <Row gap="xs" align="center">
-          {row.locked ? <Badge tone="neutral">{organizationBadge(row)}</Badge> : null}
+          {row.synced ? <Badge tone="neutral">{organizationBadge(row)}</Badge> : null}
           {row.notInstalled && props.inventoryKnown ? (
             <Badge tone="warning">{M.plugins.notInstalled}</Badge>
           ) : null}
         </Row>
       </Row>
       <Text size="xs" muted>
-        {row.notInstalled || !props.weightsKnown || (row.locked && !row.on)
-          ? M.delta.none
-          : pluginDelta(row, props.locale)}
+        {row.notInstalled || !props.weightsKnown ? M.delta.none : pluginDelta(row, props.locale)}
       </Text>
       {tip ? (
         <Row>

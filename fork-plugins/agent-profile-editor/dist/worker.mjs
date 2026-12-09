@@ -387,7 +387,7 @@ function groupAgentProfileEntries(entries) {
 // src/shared/agent-profile/profile-context-weight.ts
 var ESTIMATED_TOKENS_PER_MCP_SERVER = 3e3;
 function profileLoadsPlugin(chosen, plugin) {
-  return chosen ? chosen.has(plugin.id) || plugin.scope === "synced" && plugin.enabled : plugin.enabled;
+  return chosen ? chosen.has(plugin.id) : plugin.enabled;
 }
 function weighProfileContext(profile, inventory, measurements) {
   const chosen = profile.enabledPlugins ? new Set(profile.enabledPlugins) : null;
@@ -400,11 +400,7 @@ function weighProfileContext(profile, inventory, measurements) {
     if (tokens === void 0) {
       pending.push(plugin.id);
     } else {
-      measuredPlugins.push({
-        id: plugin.id,
-        tokens,
-        locked: chosen !== null && !chosen.has(plugin.id)
-      });
+      measuredPlugins.push({ id: plugin.id, tokens });
     }
   }
   const servers = [];
@@ -537,7 +533,7 @@ function buildProfile(entry, reading) {
     ).length,
     unknownPlugins: weight.unknownPlugins,
     plugins,
-    switchesOff: chosen ? reading.inventory.plugins.filter((plugin) => plugin.enabled && plugin.scope !== "synced" && !chosen.has(plugin.id)).map((plugin) => plugin.name).sort() : [],
+    switchesOff: chosen ? reading.inventory.plugins.filter((plugin) => plugin.enabled && !chosen.has(plugin.id)).map((plugin) => plugin.name).sort() : [],
     mcp: { count: weight.estimated.mcpServers.length, tokens: weight.estimated.tokens }
   };
 }
@@ -575,7 +571,7 @@ function buildProfileUniverse(args) {
           ...plugin,
           sharedCount,
           sharedInRole: countByRole[index].get(plugin.id) ?? 1,
-          shared: !plugin.synced && sharedCount >= 2
+          shared: sharedCount >= 2
         };
       })
     }));
@@ -595,7 +591,7 @@ function buildProfileUniverse(args) {
       }
     }
   }
-  const sharedPlugins = [...countAll].filter(([id, count]) => count >= 2 && !isSynced(roles, id)).map(([id, count]) => ({ id, name: names.get(id) ?? nameOfPluginId(id), count })).sort(byName);
+  const sharedPlugins = [...countAll].filter(([, count]) => count >= 2).map(([id, count]) => ({ id, name: names.get(id) ?? nameOfPluginId(id), count })).sort(byName);
   return {
     roles,
     sharedPlugins,
@@ -604,13 +600,6 @@ function buildProfileUniverse(args) {
       (role) => role.profiles.some((profile) => profile.plugins.some((plugin) => plugin.state === "pending"))
     )
   };
-}
-function isSynced(roles, id) {
-  return roles.some(
-    (role) => role.profiles.some(
-      (profile) => profile.plugins.some((plugin) => plugin.id === id && plugin.synced)
-    )
-  );
 }
 
 // src/shared/agent-profile/universe/universe-view.ts

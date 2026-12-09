@@ -398,9 +398,8 @@ var MESSAGES_DE = {
     mode: { default: "Claude-Standard", custom: "Eigene Auswahl" },
     backToDefault: "Zur\xFCck zum Claude-Standard",
     firstSwitchNote: "Ein geschaltetes Plugin macht aus dem Claude-Standard eine feste Liste: Sp\xE4ter installierte Plugins bleiben f\xFCr dieses Profil aus.",
-    organization: "Organisation \u2013 l\xE4dt immer",
+    organization: "Organisation",
     organizationOff: "Organisation \u2013 in Claudes Einstellungen aus",
-    organizationByProfile: "Organisation \u2013 in Claudes Einstellungen aus, in diesem Profil an",
     notInstalled: "Nicht installiert",
     empty: "Keine Plugins installiert.",
     switchLabel: (name) => `Plugin ${name}`
@@ -597,9 +596,8 @@ var MESSAGES_EN = {
     mode: { default: "Claude default", custom: "Custom selection" },
     backToDefault: "Back to Claude default",
     firstSwitchNote: "Switching one plugin turns the Claude default into a fixed list: plugins you install later stay off for this profile.",
-    organization: "Organization \u2013 always loads",
+    organization: "Organization",
     organizationOff: "Organization \u2013 off in Claude\u2019s settings",
-    organizationByProfile: "Organization \u2013 off in Claude\u2019s settings, on in this profile",
     notInstalled: "Not installed",
     empty: "No plugins are installed.",
     switchLabel: (name) => `Plugin ${name}`
@@ -735,7 +733,7 @@ var SOLAR_DE = {
     area: "Die Fl\xE4che von Planet und Mond ist das Kontextgewicht.",
     roles: "Jede Rolle ist ein farbiger Sektor um die Sonne.",
     shared: "Mond mit Ring: ein Plugin, das zwei oder mehr Profile teilen.",
-    synced: "Grauer Mond: von deiner Organisation synchronisiert; l\xE4dt, solange Claudes eigene Einstellungen es anlassen oder das Profil es nennt.",
+    synced: "Grauer Mond: von deiner Organisation synchronisiert; ein Profil mit Plugin-Liste l\xE4dt es nur, wenn es das Plugin nennt.",
     mcp: "Bernsteinfarbener Mond: MCP-Server, ein Pauschalwert.",
     pending: "Gestrichelter Mond: wird noch gemessen oder ist nicht gemessen."
   },
@@ -764,7 +762,7 @@ var SOLAR_EN = {
     area: "Planet and satellite area is context weight.",
     roles: "Each role is a coloured sector around the sun.",
     shared: "Ringed satellite: a plugin shared by two or more profiles.",
-    synced: "Grey satellite: synced by your organization; loads while Claude\u2019s own settings keep it on or the profile names it.",
+    synced: "Grey satellite: synced by your organization; a profile with a plugin list loads it only when it names it.",
     mcp: "Amber satellite: MCP servers, a flat estimate.",
     pending: "Dashed satellite: still measuring or not measured."
   },
@@ -809,7 +807,7 @@ var UNIVERSE_DE = {
     shared: { term: "Geteiltes Plugin", text: "von zwei oder mehr Profilen geladen." },
     synced: {
       term: "Synchronisiert",
-      text: "von deiner Organisation; l\xE4dt, solange Claudes eigene Einstellungen es anlassen oder das Profil es nennt."
+      text: "von deiner Organisation; ein Profil mit Plugin-Liste l\xE4dt es nur, wenn es das Plugin nennt."
     },
     mcp: { term: "MCP-Server", text: "ein Pauschalwert, keine Messung." },
     pending: "Wird gemessen: als schmale Kachel, bis die Zahl da ist."
@@ -952,7 +950,7 @@ var UNIVERSE_EN = {
     shared: { term: "Shared plugin", text: "loaded by two or more profiles." },
     synced: {
       term: "Synced",
-      text: "from your organization; loads while Claude\u2019s own settings keep it on or the profile names it."
+      text: "from your organization; a profile with a plugin list loads it only when it names it."
     },
     mcp: { term: "MCP servers", text: "a flat estimate, not a measurement." },
     pending: "Measuring: shown as a thin tile until the number arrives."

@@ -91,8 +91,6 @@ export async function runClaudeProfilePreflight(args: {
       name: plugin.name,
       ...(plugin.problem ? { problem: plugin.problem } : {}),
       enabled: plugin.enabled,
-      // Why: a start leaves an unnamed org-synced plugin to Claude's own settings, so their `false` wins.
-      ...(plugin.scope === 'synced' && plugin.enabled ? { orgSyncedOn: true } : {}),
       agents: plugin.agents,
       mcpServers: plugin.mcpServers
     })),

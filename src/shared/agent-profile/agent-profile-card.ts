@@ -22,8 +22,6 @@ export type AgentProfileCardPlugin = {
   commands: number
   /** Null while the measurement is pending. */
   tokens: number | null
-  /** An org-synced plugin the profile cannot switch off. */
-  locked: boolean
 }
 
 /**
@@ -72,8 +70,8 @@ export function describeAgentProfile(
 
   const plugins = weight
     ? [
-        ...weight.measured.plugins.map((p) => ({ id: p.id, tokens: p.tokens, locked: p.locked })),
-        ...weight.pending.map((id) => ({ id, tokens: null, locked: false }))
+        ...weight.measured.plugins.map((p) => ({ id: p.id, tokens: p.tokens })),
+        ...weight.pending.map((id) => ({ id, tokens: null }))
       ].map((active): AgentProfileCardPlugin => {
         const plugin = byId.get(active.id)
         return {
@@ -83,8 +81,7 @@ export function describeAgentProfile(
           skills: plugin?.skills.length ?? 0,
           agents: plugin?.agents.length ?? 0,
           commands: plugin?.commands.length ?? 0,
-          tokens: active.tokens,
-          locked: active.locked
+          tokens: active.tokens
         }
       })
     : null
@@ -94,9 +91,7 @@ export function describeAgentProfile(
   const pluginsOff = !chosen
     ? []
     : reading
-      ? installed
-          .filter((p) => p.enabled && p.scope !== 'synced' && !chosen.has(p.id))
-          .map((p) => p.id)
+      ? installed.filter((p) => p.enabled && !chosen.has(p.id)).map((p) => p.id)
       : null
   const mcpOff = !strictMcp
     ? []
