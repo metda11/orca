@@ -64,26 +64,31 @@ describe('togglePluginInDraft', () => {
   it('turns the Claude default into an explicit list on the first switch without changing the weight of the rest', () => {
     expect(measuredTokens(blank)).toBe(1400)
     const same = togglePluginInDraft(blank, inventory, 'lean@m', true)
-    expect(same.enabledPlugins).toEqual(['lean@m', 'fat@m'])
+    expect(same.enabledPlugins).toEqual(['lean@m', 'fat@m', 'org@synced'])
     expect(measuredTokens(same)).toBe(1400)
 
     const without = togglePluginInDraft(blank, inventory, 'fat@m', false)
-    expect(without.enabledPlugins).toEqual(['lean@m'])
+    expect(without.enabledPlugins).toEqual(['lean@m', 'org@synced'])
     expect(measuredTokens(without)).toBe(500)
   })
 
   it('adds a plugin that was off by default and never lists the same id twice', () => {
     const on = togglePluginInDraft(blank, inventory, 'off@m', true)
-    expect(on.enabledPlugins).toEqual(['lean@m', 'fat@m', 'off@m'])
+    expect(on.enabledPlugins).toEqual(['lean@m', 'fat@m', 'org@synced', 'off@m'])
     expect(togglePluginInDraft(on, inventory, 'off@m', true).enabledPlugins).toEqual(
       on.enabledPlugins
     )
   })
 
-  it('cannot switch an organization plugin', () => {
-    expect(togglePluginInDraft(blank, inventory, 'org@synced', false)).toBe(blank)
+  it('switches an organization plugin like any other (#177)', () => {
+    const off = togglePluginInDraft(blank, inventory, 'org@synced', false)
+    expect(off.enabledPlugins).toEqual(['lean@m', 'fat@m'])
+    expect(measuredTokens(off)).toBe(1000)
     const listed = { ...blank, enabledPlugins: ['lean@m'] }
-    expect(togglePluginInDraft(listed, inventory, 'org@synced', true)).toBe(listed)
+    expect(togglePluginInDraft(listed, inventory, 'org@synced', true).enabledPlugins).toEqual([
+      'lean@m',
+      'org@synced'
+    ])
   })
 
   it('keeps a plugin that is not installed until it is switched off explicitly', () => {

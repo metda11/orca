@@ -53,9 +53,6 @@ function unusedPluginTips(report, scope) {
   );
   const tips = {};
   for (const id of scope.pluginIds) {
-    if (scope.syncedIds.includes(id)) {
-      continue;
-    }
     const name = pluginNameOf(id);
     const offered = runs.filter((run) => run.ist?.plugins.includes(name));
     if (offered.length < MIN_RUNS_FOR_UNUSED_TIP) {
@@ -80,7 +77,7 @@ function unusedPluginTips(report, scope) {
 // src/shared/agent-profile/profile-context-weight.ts
 var ESTIMATED_TOKENS_PER_MCP_SERVER = 3e3;
 function profileLoadsPlugin(chosen, plugin2) {
-  return chosen ? chosen.has(plugin2.id) || plugin2.scope === "synced" && plugin2.enabled : plugin2.enabled;
+  return chosen ? chosen.has(plugin2.id) : plugin2.enabled;
 }
 function weighProfileContext(profile, inventory, measurements) {
   const chosen = profile.enabledPlugins ? new Set(profile.enabledPlugins) : null;
@@ -93,11 +90,7 @@ function weighProfileContext(profile, inventory, measurements) {
     if (tokens === void 0) {
       pending.push(plugin2.id);
     } else {
-      measuredPlugins.push({
-        id: plugin2.id,
-        tokens,
-        locked: chosen !== null && !chosen.has(plugin2.id)
-      });
+      measuredPlugins.push({ id: plugin2.id, tokens });
     }
   }
   const servers = [];
@@ -263,10 +256,7 @@ function isAgentProfileDraftDirty(base, draft) {
   return comparable(base) !== comparable(draft);
 }
 function togglePluginInDraft(draft, inventory, id, on2) {
-  if (inventory.plugins.some((plugin2) => plugin2.id === id && plugin2.scope === "synced")) {
-    return draft;
-  }
-  const current = draft.enabledPlugins ?? inventory.plugins.filter((plugin2) => plugin2.enabled && plugin2.scope !== "synced").map((plugin2) => plugin2.id);
+  const current = draft.enabledPlugins ?? inventory.plugins.filter((plugin2) => plugin2.enabled).map((plugin2) => plugin2.id);
   const next = on2 ? unique([...current, id]) : current.filter((entry) => entry !== id);
   return { ...draft, enabledPlugins: next };
 }
@@ -559,32 +549,22 @@ function pluginRows(draft, reading) {
   const chosen = draft.enabledPlugins ? new Set(draft.enabledPlugins) : null;
   const rows = plugins.map((plugin2) => {
     const status = pluginMeasurementStatus(plugin2.id, reading);
-    const locked = plugin2.scope === "synced";
-    const on2 = profileLoadsPlugin(chosen, plugin2);
-    const onByProfile = locked && on2 && !plugin2.enabled;
-    const row = {
-      id: plugin2.id,
-      name: plugin2.name,
-      on: on2,
-      locked,
-      onByProfile,
-      notInstalled: false,
-      status
-    };
-    if (locked && !on2) {
-      return { ...row, measuredDelta: 0, estimatedDelta: 0 };
-    }
     const withPlugin = weigh(
       togglePluginInDraft(draft, reading.inventory, plugin2.id, true),
       reading
     );
-    const without = locked ? null : weigh(togglePluginInDraft(draft, reading.inventory, plugin2.id, false), reading);
-    const strict = draft.mcpServerNames !== null;
-    const deltaOf = (pick) => without ? pick(withPlugin) - pick(without) : 0;
+    const without = weigh(togglePluginInDraft(draft, reading.inventory, plugin2.id, false), reading);
+    const deltaOf = (pick) => pick(withPlugin) - pick(without);
     return {
-      ...row,
-      measuredDelta: status !== "measured" ? null : locked ? reading.measurements[plugin2.id] ?? 0 : deltaOf((weight) => weight.measured.tokens),
-      estimatedDelta: locked ? strict ? 0 : lockedServerEstimate(withPlugin, plugin2.name) : deltaOf((weight) => weight.estimated.tokens)
+      id: plugin2.id,
+      name: plugin2.name,
+      on: profileLoadsPlugin(chosen, plugin2),
+      synced: plugin2.scope === "synced",
+      onInClaude: plugin2.enabled,
+      notInstalled: false,
+      status,
+      measuredDelta: status !== "measured" ? null : deltaOf((weight) => weight.measured.tokens),
+      estimatedDelta: deltaOf((weight) => weight.estimated.tokens)
     };
   });
   const installed = new Set(plugins.map((plugin2) => plugin2.id));
@@ -594,8 +574,8 @@ function pluginRows(draft, reading) {
         id,
         name: id,
         on: true,
-        locked: false,
-        onByProfile: false,
+        synced: false,
+        onInClaude: false,
         notInstalled: true,
         status: "none",
         measuredDelta: 0,
@@ -604,9 +584,6 @@ function pluginRows(draft, reading) {
     }
   }
   return rows;
-}
-function lockedServerEstimate(weight, pluginName) {
-  return weight.estimated.mcpServers.filter((server) => server.source === "plugin" && server.name.startsWith(`${pluginName}:`)).reduce((sum, server) => sum + server.tokens, 0);
 }
 function strictMcpServerCandidates(draft, reading, workspaceCwd) {
   const picks = Object.entries(draft.mcpServerSources ?? {}).map(([name, source]) => ({
@@ -708,7 +685,7 @@ function profileWeightBar(draft, reading) {
     enabledPlugins: [
       .../* @__PURE__ */ new Set([
         ...draft.enabledPlugins ?? [],
-        ...reading.inventory.plugins.filter((plugin2) => plugin2.scope !== "synced").map((plugin2) => plugin2.id)
+        ...reading.inventory.plugins.map((plugin2) => plugin2.id)
       ])
     ],
     mcpServerNames: null
@@ -849,9 +826,8 @@ var MESSAGES_DE = {
     mode: { default: "Claude-Standard", custom: "Eigene Auswahl" },
     backToDefault: "Zur\xFCck zum Claude-Standard",
     firstSwitchNote: "Ein geschaltetes Plugin macht aus dem Claude-Standard eine feste Liste: Sp\xE4ter installierte Plugins bleiben f\xFCr dieses Profil aus.",
-    organization: "Organisation \u2013 l\xE4dt immer",
+    organization: "Organisation",
     organizationOff: "Organisation \u2013 in Claudes Einstellungen aus",
-    organizationByProfile: "Organisation \u2013 in Claudes Einstellungen aus, in diesem Profil an",
     notInstalled: "Nicht installiert",
     empty: "Keine Plugins installiert.",
     switchLabel: (name) => `Plugin ${name}`
@@ -1048,9 +1024,8 @@ var MESSAGES_EN = {
     mode: { default: "Claude default", custom: "Custom selection" },
     backToDefault: "Back to Claude default",
     firstSwitchNote: "Switching one plugin turns the Claude default into a fixed list: plugins you install later stay off for this profile.",
-    organization: "Organization \u2013 always loads",
+    organization: "Organization",
     organizationOff: "Organization \u2013 off in Claude\u2019s settings",
-    organizationByProfile: "Organization \u2013 off in Claude\u2019s settings, on in this profile",
     notInstalled: "Not installed",
     empty: "No plugins are installed.",
     switchLabel: (name) => `Plugin ${name}`
@@ -2022,10 +1997,7 @@ function pluginDelta(row, locale) {
   return parts.length > 0 ? parts.join(" \xB7 ") : M.delta.none;
 }
 function organizationBadge(row) {
-  if (!row.on) {
-    return M.plugins.organizationOff;
-  }
-  return row.onByProfile ? M.plugins.organizationByProfile : M.plugins.organization;
+  return row.onInClaude ? M.plugins.organization : M.plugins.organizationOff;
 }
 function PluginRow(props) {
   const { row, tip } = props;
@@ -2036,16 +2008,16 @@ function PluginRow(props) {
         {
           label: row.name,
           checked: row.on,
-          disabled: !props.editable || row.locked,
+          disabled: !props.editable,
           onChange: (on2) => togglePlugin(row.id, on2)
         }
       ),
       /* @__PURE__ */ jsxs(Row, { gap: "xs", align: "center", children: [
-        row.locked ? /* @__PURE__ */ jsx(Badge, { tone: "neutral", children: organizationBadge(row) }) : null,
+        row.synced ? /* @__PURE__ */ jsx(Badge, { tone: "neutral", children: organizationBadge(row) }) : null,
         row.notInstalled && props.inventoryKnown ? /* @__PURE__ */ jsx(Badge, { tone: "warning", children: M.plugins.notInstalled }) : null
       ] })
     ] }),
-    /* @__PURE__ */ jsx(Text, { size: "xs", muted: true, children: row.notInstalled || !props.weightsKnown || row.locked && !row.on ? M.delta.none : pluginDelta(row, props.locale) }),
+    /* @__PURE__ */ jsx(Text, { size: "xs", muted: true, children: row.notInstalled || !props.weightsKnown ? M.delta.none : pluginDelta(row, props.locale) }),
     tip ? /* @__PURE__ */ jsx(Row, { children: /* @__PURE__ */ jsx(Badge, { tone: "warning", children: M.tip.badge(tip.runs) }) }) : null
   ] });
 }
@@ -2268,8 +2240,7 @@ function Editor() {
     { runs: usage.runs },
     {
       profileIds: [stored.draft.id, ...stored.baseId ? [stored.baseId] : []],
-      pluginIds: reading.inventory.plugins.map((plugin2) => plugin2.id),
-      syncedIds: reading.inventory.plugins.filter((plugin2) => plugin2.scope === "synced").map((plugin2) => plugin2.id)
+      pluginIds: reading.inventory.plugins.map((plugin2) => plugin2.id)
     }
   ) : {};
   const usageNote = usage !== null && usage !== "loading" && usage.status === "unavailable" ? M.usageUnavailable : null;

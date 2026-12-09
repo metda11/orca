@@ -68,7 +68,7 @@ describe('profileWeightBar', () => {
     expect(off.percent).toBeLessThan(before.percent)
   })
 
-  it('reaches 100 with every switch on while Claude’s own settings keep an org plugin off', () => {
+  it('counts an org plugin in the maximum, since it has a switch like any other (#177)', () => {
     const orgOff = reading({
       inventory: {
         ...reading().inventory,
@@ -79,9 +79,13 @@ describe('profileWeightBar', () => {
       },
       measurements: { ...reading().measurements, 'org@synced': 400 }
     })
-    const allOn = profileWeightBar(draft({ enabledPlugins: ['lean@m', 'fat@m', 'off@m'] }), orgOff)
-    expect(allOn).toMatchObject({ measured: 2000, estimated: MCP, percent: 100 })
-    // Named by the profile it loads, and the maximum counts it as well.
+    const withoutOrg = profileWeightBar(
+      draft({ enabledPlugins: ['lean@m', 'fat@m', 'off@m'] }),
+      orgOff
+    )
+    expect(withoutOrg).toMatchObject({ measured: 2000, estimated: MCP })
+    expect(withoutOrg.percent).toBeLessThan(100)
+    // Named by the profile it loads even though Claude's settings keep it off.
     const named = profileWeightBar(
       draft({ enabledPlugins: ['lean@m', 'fat@m', 'off@m', 'org@synced'] }),
       orgOff

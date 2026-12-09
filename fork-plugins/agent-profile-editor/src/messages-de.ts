@@ -91,9 +91,8 @@ export const MESSAGES_DE: Messages = {
     backToDefault: 'Zurück zum Claude-Standard',
     firstSwitchNote:
       'Ein geschaltetes Plugin macht aus dem Claude-Standard eine feste Liste: Später installierte Plugins bleiben für dieses Profil aus.',
-    organization: 'Organisation – lädt immer',
+    organization: 'Organisation',
     organizationOff: 'Organisation – in Claudes Einstellungen aus',
-    organizationByProfile: 'Organisation – in Claudes Einstellungen aus, in diesem Profil an',
     notInstalled: 'Nicht installiert',
     empty: 'Keine Plugins installiert.',
     switchLabel: (name: string) => `Plugin ${name}`

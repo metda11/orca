@@ -1,5 +1,5 @@
-// An org-synced plugin loads unless Claude's own settings switch it off: a profile start leaves it
-// to them (#109). The editor's row has to say which of the two it is (#115).
+// An org-synced plugin is switched like any other plugin of a profile's list (#177); its row only
+// adds a badge, and says when Claude's own settings switch it off (they decide without a list).
 import { afterEach, describe, expect, it } from 'vitest'
 import { mockHost, mount, type TestPanel, type TreeSnapshot } from 'orca/testing'
 import * as panel from '../src/panel'
@@ -55,28 +55,28 @@ function pluginRow(tree: TreeSnapshot, label: string) {
 }
 
 describe('organization plugin row', () => {
-  it('shows an org plugin Claude’s own settings switch off as off, without weight', async () => {
+  it('shows an org plugin the profile leaves out and Claude switches off as off, switchable', async () => {
     const { toggle, text } = pluginRow(await treeOf('org-off'), 'org')
     expect(toggle.props?.checked).toBe(false)
-    expect(toggle.props?.disabled).toBe(true)
+    expect(toggle.props?.disabled).toBe(false)
     expect(text).toContain('Organization – off in Claude’s settings')
     expect(text).not.toContain('always loads')
-    expect(text).not.toContain('measured')
   })
 
-  it('says an org plugin off in Claude’s settings loads only because the profile names it', async () => {
+  it('loads an org plugin the profile names although Claude switches it off', async () => {
     const { toggle, text } = pluginRow(await treeOf('org-named'), 'org')
     expect(toggle.props?.checked).toBe(true)
-    expect(toggle.props?.disabled).toBe(true)
-    expect(text).toContain('Organization – off in Claude’s settings, on in this profile')
-    expect(text).not.toContain('always loads')
+    expect(toggle.props?.disabled).toBe(false)
+    expect(text).toContain('Organization – off in Claude’s settings')
     expect(text).toContain('measured')
   })
 
-  it('keeps an org plugin that is on as loading in every profile, with its weight', async () => {
+  it('switches an org plugin the profile names like any other, with its weight', async () => {
     const { toggle, text } = pluginRow(await treeOf('measured'), 'org')
     expect(toggle.props?.checked).toBe(true)
-    expect(text).toContain('Organization – always loads')
+    expect(toggle.props?.disabled).toBe(false)
+    expect(text).toContain('Organization')
+    expect(text).not.toContain('always loads')
     expect(text).toContain('measured')
   })
 })

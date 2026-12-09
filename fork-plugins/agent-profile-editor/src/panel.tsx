@@ -110,10 +110,7 @@ function Editor() {
           { runs: usage.runs },
           {
             profileIds: [stored.draft.id, ...(stored.baseId ? [stored.baseId] : [])],
-            pluginIds: reading.inventory.plugins.map((plugin) => plugin.id),
-            syncedIds: reading.inventory.plugins
-              .filter((plugin) => plugin.scope === 'synced')
-              .map((plugin) => plugin.id)
+            pluginIds: reading.inventory.plugins.map((plugin) => plugin.id)
           }
         )
       : {}

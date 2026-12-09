@@ -18,13 +18,13 @@ export type UniversePlugin = {
   /** Null when not measured, which is not the same as 0. */
   tokens: number | null
   state: UniversePluginState
-  /** Organization-synced: loads in every profile unless Claude's own settings switch it off. */
+  /** Organization-synced; a profile's list switches it like any other plugin (#177). */
   synced: boolean
   /** Profiles on the whole map that load this plugin. */
   sharedCount: number
   /** Profiles of the same role that load it. */
   sharedInRole: number
-  /** Loaded by two or more profiles; a synced plugin never counts, it would colour everything. */
+  /** Loaded by two or more profiles. */
   shared: boolean
 }
 
@@ -193,7 +193,7 @@ function buildProfile(
     plugins,
     switchesOff: chosen
       ? reading.inventory.plugins
-          .filter((plugin) => plugin.enabled && plugin.scope !== 'synced' && !chosen.has(plugin.id))
+          .filter((plugin) => plugin.enabled && !chosen.has(plugin.id))
           .map((plugin) => plugin.name)
           .sort()
       : [],
@@ -250,7 +250,7 @@ export function buildProfileUniverse(args: {
           ...plugin,
           sharedCount,
           sharedInRole: countByRole[index].get(plugin.id) ?? 1,
-          shared: !plugin.synced && sharedCount >= 2
+          shared: sharedCount >= 2
         }
       })
     }))
@@ -272,7 +272,7 @@ export function buildProfileUniverse(args: {
     }
   }
   const sharedPlugins = [...countAll]
-    .filter(([id, count]) => count >= 2 && !isSynced(roles, id))
+    .filter(([, count]) => count >= 2)
     .map(([id, count]) => ({ id, name: names.get(id) ?? nameOfPluginId(id), count }))
     .sort(byName)
 
@@ -284,12 +284,4 @@ export function buildProfileUniverse(args: {
       role.profiles.some((profile) => profile.plugins.some((plugin) => plugin.state === 'pending'))
     )
   }
-}
-
-function isSynced(roles: readonly UniverseRole[], id: string): boolean {
-  return roles.some((role) =>
-    role.profiles.some((profile) =>
-      profile.plugins.some((plugin) => plugin.id === id && plugin.synced)
-    )
-  )
 }

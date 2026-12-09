@@ -20,7 +20,7 @@ export const SOLAR_DE: SolarMessages = {
     roles: 'Jede Rolle ist ein farbiger Sektor um die Sonne.',
     shared: 'Mond mit Ring: ein Plugin, das zwei oder mehr Profile teilen.',
     synced:
-      'Grauer Mond: von deiner Organisation synchronisiert; lädt, solange Claudes eigene Einstellungen es anlassen oder das Profil es nennt.',
+      'Grauer Mond: von deiner Organisation synchronisiert; ein Profil mit Plugin-Liste lädt es nur, wenn es das Plugin nennt.',
     mcp: 'Bernsteinfarbener Mond: MCP-Server, ein Pauschalwert.',
     pending: 'Gestrichelter Mond: wird noch gemessen oder ist nicht gemessen.'
   },

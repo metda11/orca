@@ -60,7 +60,12 @@ const entry = (
 }
 
 const ENTRIES: Record<string, AgentProfileEditorEntry> = {
-  'lean-dev': entry('lean-dev', { profile: { id: 'lean-dev', name: 'Lean dev', group: 'Dev' } }),
+  // Names the org plugin: a list switches org-synced plugins like any other (#177).
+  'lean-dev': entry('lean-dev', {
+    plugins: ['lean@m', 'docs@m', 'org@synced'],
+    profile: { id: 'lean-dev', name: 'Lean dev', group: 'Dev' }
+  }),
+  plain: entry('plain', { profile: { id: 'plain', name: 'Plain', group: 'Dev' } }),
   review: entry('review', {
     origin: 'default',
     editability: { kind: 'copy-only', reason: 'default' },
@@ -273,8 +278,8 @@ export default defineCheck({
   failed: stubs('lean-dev', {
     reading: { ...FULL, measurements: { 'lean@m': 800, 'fat@m': 5200 }, failed: ['docs@m'] }
   }),
-  // Claude's own settings switch the org plugin off; a profile leaves it there, so it does not load.
-  'org-off': stubs('lean-dev', { reading: ORG_OFF }),
+  // Claude's own settings switch the org plugin off and the profile does not name it.
+  'org-off': stubs('plain', { reading: ORG_OFF }),
   // The same, but the profile names it, so it loads in this profile only.
   'org-named': {
     ...stubs('lean-dev', { reading: ORG_OFF }),

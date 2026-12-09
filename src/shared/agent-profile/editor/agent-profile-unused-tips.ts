@@ -29,7 +29,6 @@ export function unusedPluginTips(
     /** The profile's own id plus, for a copy, the id it was copied from. */
     profileIds: readonly string[]
     pluginIds: readonly string[]
-    syncedIds: readonly string[]
   }
 ): Record<string, UnusedPluginTip> {
   const runs = report.runs.filter(
@@ -41,9 +40,6 @@ export function unusedPluginTips(
   )
   const tips: Record<string, UnusedPluginTip> = {}
   for (const id of scope.pluginIds) {
-    if (scope.syncedIds.includes(id)) {
-      continue
-    }
     const name = pluginNameOf(id)
     const offered = runs.filter((run) => run.ist?.plugins.includes(name))
     if (offered.length < MIN_RUNS_FOR_UNUSED_TIP) {

@@ -26,7 +26,10 @@ export type ClaudeProfileSoll = {
   /** Strict MCP scope keys; null when the profile leaves MCP servers at Claude's default. */
   mcpServers: string[] | null
   model: string | null
-  /** Org-synced plugin names that were installed at start; these show up regardless of the profile. */
+  /**
+   * Org-synced plugin names that load on Claude's own settings: those installed at start while the
+   * profile has no plugin list, none with a list (#177; runs recorded before it list them all).
+   */
   orgPlugins: string[]
 }
 

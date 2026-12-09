@@ -19,13 +19,10 @@ export type PluginSwitchRow = {
   id: string
   name: string
   on: boolean
-  /**
-   * Organization-synced: a profile leaves it to Claude's own settings, so the switch cannot move;
-   * `on` is false while those settings switch it off (it then adds nothing).
-   */
-  locked: boolean
-  /** Locked and switched off in Claude's own settings, but on because this profile names it. */
-  onByProfile: boolean
+  /** Organization-synced: switched like any other plugin (#177), only marked for the badge. */
+  synced: boolean
+  /** Switched on in Claude's own settings, which decide while the profile has no plugin list. */
+  onInClaude: boolean
   notInstalled: boolean
   status: PluginMeasurementStatus
   /** Tokens the plugin adds when on; null while it is not measured, which is not the same as 0. */
@@ -93,46 +90,23 @@ function pluginRows(draft: AgentProfileDraft, reading: ProfileWeightReading): Pl
   const chosen = draft.enabledPlugins ? new Set(draft.enabledPlugins) : null
   const rows = plugins.map((plugin): PluginSwitchRow => {
     const status = pluginMeasurementStatus(plugin.id, reading)
-    const locked = plugin.scope === 'synced'
-    const on = profileLoadsPlugin(chosen, plugin)
-    const onByProfile = locked && on && !plugin.enabled
-    const row = {
-      id: plugin.id,
-      name: plugin.name,
-      on,
-      locked,
-      onByProfile,
-      notInstalled: false,
-      status
-    }
-    // Switched off in Claude's own settings: the profile leaves it there, so it adds nothing.
-    if (locked && !on) {
-      return { ...row, measuredDelta: 0, estimatedDelta: 0 }
-    }
     const withPlugin = weigh(
       togglePluginInDraft(draft, reading.inventory, plugin.id, true),
       reading
     )
-    // A locked plugin has no off state to compare with: it adds its whole weight.
-    const without = locked
-      ? null
-      : weigh(togglePluginInDraft(draft, reading.inventory, plugin.id, false), reading)
-    const strict = draft.mcpServerNames !== null
+    const without = weigh(togglePluginInDraft(draft, reading.inventory, plugin.id, false), reading)
     const deltaOf = (pick: (weight: ProfileContextWeight) => number): number =>
-      without ? pick(withPlugin) - pick(without) : 0
+      pick(withPlugin) - pick(without)
     return {
-      ...row,
-      measuredDelta:
-        status !== 'measured'
-          ? null
-          : locked
-            ? (reading.measurements[plugin.id] ?? 0)
-            : deltaOf((weight) => weight.measured.tokens),
-      estimatedDelta: locked
-        ? strict
-          ? 0
-          : lockedServerEstimate(withPlugin, plugin.name)
-        : deltaOf((weight) => weight.estimated.tokens)
+      id: plugin.id,
+      name: plugin.name,
+      on: profileLoadsPlugin(chosen, plugin),
+      synced: plugin.scope === 'synced',
+      onInClaude: plugin.enabled,
+      notInstalled: false,
+      status,
+      measuredDelta: status !== 'measured' ? null : deltaOf((weight) => weight.measured.tokens),
+      estimatedDelta: deltaOf((weight) => weight.estimated.tokens)
     }
   })
   const installed = new Set(plugins.map((plugin) => plugin.id))
@@ -142,8 +116,8 @@ function pluginRows(draft: AgentProfileDraft, reading: ProfileWeightReading): Pl
         id,
         name: id,
         on: true,
-        locked: false,
-        onByProfile: false,
+        synced: false,
+        onInClaude: false,
         notInstalled: true,
         status: 'none',
         measuredDelta: 0,
@@ -152,12 +126,6 @@ function pluginRows(draft: AgentProfileDraft, reading: ProfileWeightReading): Pl
     }
   }
   return rows
-}
-
-function lockedServerEstimate(weight: ProfileContextWeight, pluginName: string): number {
-  return weight.estimated.mcpServers
-    .filter((server) => server.source === 'plugin' && server.name.startsWith(`${pluginName}:`))
-    .reduce((sum, server) => sum + server.tokens, 0)
 }
 
 /**

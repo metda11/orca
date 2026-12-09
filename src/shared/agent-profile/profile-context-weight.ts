@@ -14,7 +14,7 @@ export type ProfileContextWeight = {
   /** Plugin skill/agent listings as `claude plugin details` projects them. */
   measured: {
     tokens: number
-    plugins: { id: string; tokens: number; locked: boolean }[]
+    plugins: { id: string; tokens: number }[]
   }
   /** MCP tool schemas: a flat per-server guess, never a measurement. */
   estimated: {
@@ -38,18 +38,16 @@ export type WeighableInventory = {
 }
 
 /**
- * Whether a profile start loads this plugin. A plugin the list names loads (the profile's
- * `settings.json` sets it true). An unnamed org-synced plugin is left to Claude's own settings
- * (claude-profile-launch-args.ts), so it loads only while they keep it on (`enabled`). Without a
- * list Claude's own settings decide about every plugin.
+ * Whether a profile start loads this plugin. With a list, exactly the plugins it names load: the
+ * profile's `settings.json` sets those true and every other installed plugin false, org-synced
+ * ones included (#177, claude-profile-launch-args.ts). Without a list Claude's own settings decide
+ * about every plugin.
  */
 export function profileLoadsPlugin(
   chosen: ReadonlySet<string> | null,
-  plugin: Pick<ClaudePluginInventoryEntry, 'id' | 'scope' | 'enabled'>
+  plugin: Pick<ClaudePluginInventoryEntry, 'id' | 'enabled'>
 ): boolean {
-  return chosen
-    ? chosen.has(plugin.id) || (plugin.scope === 'synced' && plugin.enabled)
-    : plugin.enabled
+  return chosen ? chosen.has(plugin.id) : plugin.enabled
 }
 
 /**
@@ -72,11 +70,7 @@ export function weighProfileContext(
     if (tokens === undefined) {
       pending.push(plugin.id)
     } else {
-      measuredPlugins.push({
-        id: plugin.id,
-        tokens,
-        locked: chosen !== null && !chosen.has(plugin.id)
-      })
+      measuredPlugins.push({ id: plugin.id, tokens })
     }
   }
 

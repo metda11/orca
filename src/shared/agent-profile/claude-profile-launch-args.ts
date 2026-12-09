@@ -39,12 +39,11 @@ export function buildClaudeProfileLaunch(
   if (profile.enabledPlugins) {
     const enabled = new Set(profile.enabledPlugins)
     const enabledPlugins: Record<string, boolean> = {}
+    // Why: an org-synced plugin is switched like any other (#177, reverting #109): Claude honours
+    // `"<name>@synced": false` from `--settings`, so a list that leaves one out keeps it unloaded.
+    // Editor, picker and map follow the same rule (profileLoadsPlugin).
     for (const plugin of options.installedPlugins) {
-      // Why: a profile never writes an org-synced plugin off; Claude's own settings decide about it,
-      // as they do without a profile. Editor, picker and map follow them (profileLoadsPlugin).
-      if (plugin.scope !== 'synced') {
-        enabledPlugins[plugin.id] = enabled.has(plugin.id)
-      }
+      enabledPlugins[plugin.id] = enabled.has(plugin.id)
     }
     for (const id of enabled) {
       enabledPlugins[id] = true

@@ -148,8 +148,8 @@ export function isAgentProfileDraftDirty(
 }
 
 /**
- * Switch one plugin. From Claude's default the first switch writes the list the default stands for
- * (enabled, not organization-synced), so the other plugins keep their weight.
+ * Switch one plugin, org-synced ones included (#177). From Claude's default the first switch writes
+ * the list the default stands for (every plugin Claude's settings keep on), so the others keep their weight.
  */
 export function togglePluginInDraft(
   draft: AgentProfileDraft,
@@ -157,14 +157,9 @@ export function togglePluginInDraft(
   id: string,
   on: boolean
 ): AgentProfileDraft {
-  if (inventory.plugins.some((plugin) => plugin.id === id && plugin.scope === 'synced')) {
-    return draft
-  }
   const current =
     draft.enabledPlugins ??
-    inventory.plugins
-      .filter((plugin) => plugin.enabled && plugin.scope !== 'synced')
-      .map((plugin) => plugin.id)
+    inventory.plugins.filter((plugin) => plugin.enabled).map((plugin) => plugin.id)
   const next = on ? unique([...current, id]) : current.filter((entry) => entry !== id)
   return { ...draft, enabledPlugins: next }
 }

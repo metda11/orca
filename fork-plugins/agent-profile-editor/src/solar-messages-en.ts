@@ -20,7 +20,7 @@ export const SOLAR_EN = {
     roles: 'Each role is a coloured sector around the sun.',
     shared: 'Ringed satellite: a plugin shared by two or more profiles.',
     synced:
-      'Grey satellite: synced by your organization; loads while Claude’s own settings keep it on or the profile names it.',
+      'Grey satellite: synced by your organization; a profile with a plugin list loads it only when it names it.',
     mcp: 'Amber satellite: MCP servers, a flat estimate.',
     pending: 'Dashed satellite: still measuring or not measured.'
   },

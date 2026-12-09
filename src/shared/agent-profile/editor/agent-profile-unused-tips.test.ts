@@ -50,8 +50,7 @@ const report = (runs: ClaudeProfileRunReport[]): ClaudeProfileLoadoutReport => (
 
 const scope = {
   profileIds: ['mine'],
-  pluginIds: ['review@m', 'lint@m', 'org@synced'],
-  syncedIds: ['org@synced']
+  pluginIds: ['review@m', 'lint@m', 'org@synced']
 }
 
 describe('unusedPluginTips', () => {
@@ -115,8 +114,8 @@ describe('unusedPluginTips', () => {
     expect(tips['review_x@m']).toBeUndefined()
   })
 
-  it('never tips an organization plugin', () => {
+  it('tips an organization plugin too, since a profile can switch it off (#177)', () => {
     const runs = [1, 2, 3].map(() => run({ plugins: ['review', 'org'] }))
-    expect(unusedPluginTips(report(runs), scope)['org@synced']).toBeUndefined()
+    expect(unusedPluginTips(report(runs), scope)['org@synced']).toEqual({ runs: 3 })
   })
 })

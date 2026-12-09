@@ -1,4 +1,5 @@
 import type { ClaudeAgentProfile } from './agent-profile-types'
+import { profileLoadsPlugin } from './profile-context-weight'
 
 export type AgentProfilePreflightCode =
   | 'plugin_missing'
@@ -41,11 +42,6 @@ export type AgentProfilePreflightInputs = {
     problem?: string
     /** On in Claude's own settings; a start without a plugin list leaves every plugin to them. */
     enabled: boolean
-    /**
-     * Org-synced and on in Claude's own settings: a profile never writes it off
-     * (claude-profile-launch-args.ts), so those settings keep it loaded and its agents stay loadable.
-     */
-    orgSyncedOn?: boolean
     agents: readonly string[]
     mcpServers: readonly string[]
   }[]
@@ -274,9 +270,8 @@ function agentFindings(
   const enabled = profile.enabledPlugins ? new Set(profile.enabledPlugins) : null
   const known = new Set<string>([...BUILT_IN_AGENTS, ...inputs.folderAgents])
   for (const plugin of inputs.plugins) {
-    // Same rule as profileLoadsPlugin (profile-context-weight.ts), which the weights and switches use.
-    const loads = enabled ? enabled.has(plugin.id) || plugin.orgSyncedOn : plugin.enabled
-    if (!loads) {
+    // Same rule as the weights and switches use: a list loads exactly what it names (#177).
+    if (!profileLoadsPlugin(enabled, plugin)) {
       continue
     }
     for (const name of plugin.agents) {

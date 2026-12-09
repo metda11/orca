@@ -137,7 +137,7 @@ describe('runClaudeProfilePreflight against real files', () => {
     ])
   })
 
-  it('counts an org-synced agent the profile does not list, unless Claude itself switches the plugin off', async () => {
+  it('counts an org-synced agent only when the list names it, and without a list as Claude decides', async () => {
     await writeJson(join(configDir, '.claude.json'), {
       oauthAccount: { organizationUuid: 'org-1', accountUuid: 'acc-1' }
     })
@@ -150,9 +150,13 @@ describe('runClaudeProfilePreflight against real files', () => {
     await writeFile(join(folder, 'agents', 'helper.md'), '---\nname: helper\n---\n', 'utf8')
     clearClaudePluginInventoryCache()
     const lean = { enabledPlugins: ['real@m'] }
-    expect(await run(lean, { agentName: 'org:helper', env: {} })).toEqual([])
+    // A list that leaves it out writes it off (#177).
+    expect(await run(lean, { agentName: 'org:helper', env: {} })).toMatchObject([
+      { code: 'agent_unknown', subject: 'org:helper' }
+    ])
+    // Without a list Claude's own settings decide; they keep it on here.
+    expect(await run({}, { agentName: 'org:helper', env: {} })).toEqual([])
 
-    // The start leaves the plugin to Claude's own settings, so their `false` keeps it unloaded.
     await writeJson(join(configDir, 'settings.json'), {
       enabledPlugins: { 'real@m': true, 'org@synced': false }
     })
