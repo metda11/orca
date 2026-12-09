@@ -42,6 +42,8 @@ export type AgentProfilePreflightInputs = {
     problem?: string
     /** On in Claude's own settings; a start without a plugin list leaves every plugin to them. */
     enabled: boolean
+    /** Required by the organization: loads with or without a plugin list (#179). */
+    required?: true
     agents: readonly string[]
     mcpServers: readonly string[]
   }[]

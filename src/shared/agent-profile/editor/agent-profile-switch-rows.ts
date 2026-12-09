@@ -21,6 +21,8 @@ export type PluginSwitchRow = {
   on: boolean
   /** Organization-synced: switched like any other plugin (#177), only marked for the badge. */
   synced: boolean
+  /** The organization requires it: Claude loads it in every profile, so its switch stays on and locked (#179). */
+  required: boolean
   /** Switched on in Claude's own settings, which decide while the profile has no plugin list. */
   onInClaude: boolean
   notInstalled: boolean
@@ -34,8 +36,11 @@ export type PluginSwitchRow = {
 export type McpSwitchRow = {
   /** The server's name; in strict mode also its key in the profile (a plugin's server as `plugin_<plugin>_<server>`). */
   name: string
-  /** `new`: typed into the editor's form, not saved yet. */
-  source: 'profile' | McpServerSourceKind
+  /**
+   * `new`: typed into the editor's form, not saved yet. `account`: the account's own server
+   * (`.claude.json`), loaded only without a strict scope and offered for no copy (#179).
+   */
+  source: 'profile' | McpServerSourceKind | 'account'
   on: boolean
   /** Only while the MCP scope is strict; a workspace, plugin or new server is copied into the profile on save. */
   switchable: boolean
@@ -94,7 +99,16 @@ function pluginRows(draft: AgentProfileDraft, reading: ProfileWeightReading): Pl
       togglePluginInDraft(draft, reading.inventory, plugin.id, true),
       reading
     )
-    const without = weigh(togglePluginInDraft(draft, reading.inventory, plugin.id, false), reading)
+    // A required plugin loads whatever the draft says; its delta is what it costs, weighed as if it were gone.
+    const without = plugin.required
+      ? weigh(draft, {
+          ...reading,
+          inventory: {
+            ...reading.inventory,
+            plugins: plugins.filter((other) => other.id !== plugin.id)
+          }
+        })
+      : weigh(togglePluginInDraft(draft, reading.inventory, plugin.id, false), reading)
     const deltaOf = (pick: (weight: ProfileContextWeight) => number): number =>
       pick(withPlugin) - pick(without)
     return {
@@ -102,6 +116,7 @@ function pluginRows(draft: AgentProfileDraft, reading: ProfileWeightReading): Pl
       name: plugin.name,
       on: profileLoadsPlugin(chosen, plugin),
       synced: plugin.scope === 'synced',
+      required: plugin.required === true,
       onInClaude: plugin.enabled,
       notInstalled: false,
       status,
@@ -117,6 +132,7 @@ function pluginRows(draft: AgentProfileDraft, reading: ProfileWeightReading): Pl
         name: id,
         on: true,
         synced: false,
+        required: false,
         onInClaude: false,
         notInstalled: true,
         status: 'none',

@@ -128,6 +128,9 @@ function groupAgentProfileEntries(entries) {
 // src/shared/agent-profile/profile-context-weight.ts
 var ESTIMATED_TOKENS_PER_MCP_SERVER = 3e3;
 function profileLoadsPlugin(chosen, plugin2) {
+  if (plugin2.required) {
+    return true;
+  }
   return chosen ? chosen.has(plugin2.id) : plugin2.enabled;
 }
 function weighProfileContext(profile, inventory, measurements) {
@@ -164,6 +167,9 @@ function weighProfileContext(profile, inventory, measurements) {
     }
     for (const name of inventory.workspaceMcpServers) {
       addServer(name, "workspace");
+    }
+    for (const server of inventory.accountMcpServers ?? []) {
+      addServer(server.name, "account");
     }
   }
   return {
@@ -274,7 +280,7 @@ function buildProfile(entry2, reading) {
     ).length,
     unknownPlugins: weight.unknownPlugins,
     plugins,
-    switchesOff: chosen ? reading.inventory.plugins.filter((plugin2) => plugin2.enabled && !chosen.has(plugin2.id)).map((plugin2) => plugin2.name).sort() : [],
+    switchesOff: chosen ? reading.inventory.plugins.filter((plugin2) => plugin2.enabled && !profileLoadsPlugin(chosen, plugin2)).map((plugin2) => plugin2.name).sort() : [],
     mcp: { count: weight.estimated.mcpServers.length, tokens: weight.estimated.tokens }
   };
 }

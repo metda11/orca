@@ -16,7 +16,13 @@ export type ClaudePluginInventoryEntry = ClaudePluginContents & {
   name: string
   marketplace: string
   scope: ClaudePluginInventoryScope
+  /** Loads in a session; a `required` plugin always does, whatever the settings say. */
   enabled: boolean
+  /**
+   * Org-synced with `installationPreference: 'required'` in the account's synced `manifest.json`:
+   * Claude loads it whatever `enabledPlugins` says, a profile's `false` included (#179).
+   */
+  required?: true
   version?: string
   description?: string
   installPath: string
@@ -30,6 +36,8 @@ export type ClaudePluginInventoryEntry = ClaudePluginContents & {
   /** Set when the folder or its manifest could not be read; contents are then empty. */
   problem?: 'missing-folder' | 'unreadable-manifest'
 }
+
+export type ClaudeAccountMcpServer = { name: string; scope: 'user' | 'local' }
 
 export type ClaudePluginInventory = {
   /** The Claude config folder the inventory was read from (the account's `CLAUDE_CONFIG_DIR`). */
@@ -46,5 +54,11 @@ export type ClaudePluginInventory = {
    * cannot approve. Missing: none. The profile editor offers only these for a copy.
    */
   approvedWorkspaceMcpServers?: string[]
+  /**
+   * Servers the account's global config (`.claude.json`) adds besides plugins and `.mcp.json`:
+   * `user` from its `mcpServers`, `local` from the entry of this folder under `projects` (#179).
+   * A session without a strict MCP scope loads them. Missing: none read.
+   */
+  accountMcpServers?: ClaudeAccountMcpServer[]
   readAt: number
 }

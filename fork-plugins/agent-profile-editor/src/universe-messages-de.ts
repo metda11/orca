@@ -37,7 +37,7 @@ export const UNIVERSE_DE: UniverseMessages = {
     shared: { term: 'Geteiltes Plugin', text: 'von zwei oder mehr Profilen geladen.' },
     synced: {
       term: 'Synchronisiert',
-      text: 'von deiner Organisation; ein Profil mit Plugin-Liste lädt es nur, wenn es das Plugin nennt.'
+      text: 'von deiner Organisation; ein Profil mit Plugin-Liste lädt es nur, wenn es das Plugin nennt, ein Pflicht-Plugin immer.'
     },
     mcp: { term: 'MCP-Server', text: 'ein Pauschalwert, keine Messung.' },
     pending: 'Wird gemessen: als schmale Kachel, bis die Zahl da ist.'

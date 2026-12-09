@@ -6,6 +6,7 @@ import type {
   ClaudePluginInventoryEntry
 } from '../../../shared/claude-plugins/claude-plugin-inventory'
 import {
+  accountMcpServers,
   qualifyClaudePluginDependencies,
   resolveClaudePluginInventory,
   type ClaudePluginInventorySources
@@ -42,6 +43,7 @@ export async function assembleClaudePluginInventory(args: {
           marketplace: plugin.marketplace,
           scope: plugin.scope,
           enabled: plugin.enabled,
+          ...(plugin.required ? { required: true as const } : {}),
           installPath: plugin.installPath,
           ...(fromSource && plugin.sourceFolder ? { sourceFolder: plugin.sourceFolder } : {}),
           ...(version ? { version } : {}),
@@ -72,6 +74,7 @@ export async function assembleClaudePluginInventory(args: {
     plugins,
     workspaceMcpServers,
     approvedWorkspaceMcpServers,
+    accountMcpServers: accountMcpServers(sources.globalConfig, cwd),
     readAt: Date.now()
   }
 }

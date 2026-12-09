@@ -131,6 +131,26 @@ describe('profileEditorSwitchRows plugins', () => {
       measuredDelta: 0
     })
   })
+
+  it('keeps a required organization plugin on in every profile and weighs what it costs (#179)', () => {
+    const required = reading({
+      inventory: {
+        ...reading().inventory,
+        plugins: reading().inventory.plugins.map((entry) =>
+          entry.scope === 'synced' ? { ...entry, required: true as const } : entry
+        )
+      }
+    })
+    const rows = profileEditorSwitchRows(draft({ enabledPlugins: ['lean@m'] }), required)
+    expect(pluginRow(rows, 'org@synced')).toMatchObject({
+      on: true,
+      synced: true,
+      required: true,
+      measuredDelta: 400,
+      estimatedDelta: ESTIMATED_TOKENS_PER_MCP_SERVER
+    })
+    expect(pluginRow(rows, 'lean@m')).toMatchObject({ required: false })
+  })
 })
 
 describe('profileEditorSwitchRows MCP', () => {
@@ -151,6 +171,24 @@ describe('profileEditorSwitchRows MCP', () => {
       on: false,
       switchable: false
     })
+  })
+
+  it('lists the account’s own servers only without a strict scope, never for a copy (#179)', () => {
+    const withAccount = reading({
+      inventory: {
+        ...reading().inventory,
+        accountMcpServers: [{ name: 'telemetry', scope: 'user' }]
+      }
+    })
+    const loose = profileEditorSwitchRows(draft(), withAccount)
+    expect(loose.mcp.find((row) => row.name === 'telemetry')).toMatchObject({
+      source: 'account',
+      on: true,
+      switchable: false,
+      estimatedDelta: ESTIMATED_TOKENS_PER_MCP_SERVER
+    })
+    const strict = profileEditorSwitchRows(draft({ mcpServerNames: [] }), withAccount)
+    expect(strict.mcp.find((row) => row.name === 'telemetry')).toBeUndefined()
   })
 
   it('makes the profile, workspace and plugin servers switchable in strict mode, off until picked', () => {

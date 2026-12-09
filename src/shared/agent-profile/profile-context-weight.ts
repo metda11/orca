@@ -10,6 +10,9 @@ export const ESTIMATED_TOKENS_PER_MCP_SERVER = 3000
 /** `claude plugin details` always-on tokens per plugin id; absent while the measurement is pending. */
 export type PluginAlwaysOnMeasurements = Record<string, number | undefined>
 
+/** `account`: the account's own servers from `.claude.json` (user or local scope, #179). */
+export type ProfileMcpServerSource = 'profile' | 'plugin' | 'workspace' | 'account'
+
 export type ProfileContextWeight = {
   /** Plugin skill/agent listings as `claude plugin details` projects them. */
   measured: {
@@ -19,7 +22,7 @@ export type ProfileContextWeight = {
   /** MCP tool schemas: a flat per-server guess, never a measurement. */
   estimated: {
     tokens: number
-    mcpServers: { name: string; source: 'profile' | 'plugin' | 'workspace'; tokens: number }[]
+    mcpServers: { name: string; source: ProfileMcpServerSource; tokens: number }[]
   }
   /** Active plugins whose measurement has not arrived; `measured.tokens` is a lower bound while any remain. */
   pending: string[]
@@ -31,8 +34,12 @@ export type ProfileContextWeight = {
 
 /** The part of the inventory weighing reads; the editor passes this slice to stay under the plugin request size limit. */
 export type WeighableInventory = {
-  plugins: Pick<ClaudePluginInventoryEntry, 'id' | 'name' | 'scope' | 'enabled' | 'mcpServers'>[]
+  plugins: Pick<
+    ClaudePluginInventoryEntry,
+    'id' | 'name' | 'scope' | 'enabled' | 'required' | 'mcpServers'
+  >[]
   workspaceMcpServers: ClaudePluginInventory['workspaceMcpServers']
+  accountMcpServers?: ClaudePluginInventory['accountMcpServers']
   /** Only the editor reads it: which workspace servers it may offer for a copy. */
   approvedWorkspaceMcpServers?: ClaudePluginInventory['approvedWorkspaceMcpServers']
 }
@@ -41,12 +48,15 @@ export type WeighableInventory = {
  * Whether a profile start loads this plugin. With a list, exactly the plugins it names load: the
  * profile's `settings.json` sets those true and every other installed plugin false, org-synced
  * ones included (#177, claude-profile-launch-args.ts). Without a list Claude's own settings decide
- * about every plugin.
+ * about every plugin. An org plugin marked `required` loads either way (#179).
  */
 export function profileLoadsPlugin(
   chosen: ReadonlySet<string> | null,
-  plugin: Pick<ClaudePluginInventoryEntry, 'id' | 'enabled'>
+  plugin: Pick<ClaudePluginInventoryEntry, 'id' | 'enabled' | 'required'>
 ): boolean {
+  if (plugin.required) {
+    return true
+  }
   return chosen ? chosen.has(plugin.id) : plugin.enabled
 }
 
@@ -76,7 +86,7 @@ export function weighProfileContext(
 
   const servers: ProfileContextWeight['estimated']['mcpServers'] = []
   const seen = new Set<string>()
-  const addServer = (name: string, source: 'profile' | 'plugin' | 'workspace') => {
+  const addServer = (name: string, source: ProfileMcpServerSource) => {
     if (!seen.has(name)) {
       seen.add(name)
       servers.push({ name, source, tokens: ESTIMATED_TOKENS_PER_MCP_SERVER })
@@ -94,6 +104,9 @@ export function weighProfileContext(
     }
     for (const name of inventory.workspaceMcpServers) {
       addServer(name, 'workspace')
+    }
+    for (const server of inventory.accountMcpServers ?? []) {
+      addServer(server.name, 'account')
     }
   }
 

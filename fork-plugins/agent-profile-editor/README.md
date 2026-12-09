@@ -72,7 +72,9 @@ warning tone and labelled "MCP estimated").
 - A plugin that two or more profiles load is tinted and labelled `shared ×N`. An organization-synced plugin
   is labelled `synced`; a profile with a plugin list switches it like any other (#177), so it sits only in the
   profiles that name it, or that have no list and follow Claude's own settings (editor: an ordinary switch,
-  badged “Organization”, or “Organization – off in Claude’s settings” while Claude switches it off).
+  badged “Organization”, or “Organization – off in Claude’s settings” while Claude switches it off). One the
+  organization marks `required` (#179) loads in every profile; its editor switch is on and locked, badged
+  “Organization – required, always loads”.
 - A plugin still being measured is a thin tile with `…`; the map asks again every 3 s while one is measuring
   and the panel is visible. A failed or never-measured plugin is labelled `?` and not counted.
 - The order is the catalog's, never the weight, so nothing moves under the pointer when a number arrives.

@@ -93,6 +93,7 @@ export const MESSAGES_DE: Messages = {
       'Ein geschaltetes Plugin macht aus dem Claude-Standard eine feste Liste: Später installierte Plugins bleiben für dieses Profil aus.',
     organization: 'Organisation',
     organizationOff: 'Organisation – in Claudes Einstellungen aus',
+    organizationRequired: 'Organisation – Pflicht, lädt immer',
     notInstalled: 'Nicht installiert',
     empty: 'Keine Plugins installiert.',
     switchLabel: (name: string) => `Plugin ${name}`
@@ -115,6 +116,7 @@ export const MESSAGES_DE: Messages = {
       'Dieses Profil hat noch keine eigenen MCP-Server. Schalte unten einen Server des Arbeitsbereichs oder eines Plugins ein oder lege einen neuen an.',
     fromPlugin: 'aus einem Plugin',
     fromWorkspace: 'aus dem Arbeitsbereich',
+    fromAccount: 'eigener Server (.claude.json), mit striktem Scope aus',
     newServer: 'neu, noch nicht gespeichert',
     notLoaded: 'nicht geladen',
     unapproved: 'in Claude für diesen Ordner nicht freigegeben',
