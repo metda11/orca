@@ -115,6 +115,7 @@ Im Editor ist sein Schalter an und gesperrt, Badge „Organisation – Pflicht, 
   lokalen Profile kopiert. Ändert sich die Vorlage, gilt eine unveränderte Kopie als `outdated`, eine
   von Hand geänderte als `edited`. Im Editor setzt **Reset to template** sie zurück; eine geänderte
   Kopie bleibt vorher als `<id>-edited` erhalten.
+- **Seed-Ordner** (#184): Jede gültige `*.json` in `<userData>/agent-profile-seeds/` (Dev: `%APPDATA%\orca-dev\agent-profile-seeds`) ist eine weitere Vorlage und wird wie die eingebauten behandelt: einmal als bearbeitbare lokale Kopie angelegt, danach `Reset to template`, `outdated` und `edited`. Gleiche Prüfung wie beim Zentralordner (höchstens 50 Dateien, ungültige werden übersprungen). Eine eingebaute ID gewinnt gegen eine Seed-Datei. So bleiben Plugin-Namen einer Organisation aus dem Repo. Orca ohne diesen Ordner kennt nur die eingebauten Vorlagen; wer eine Seed-Datei ändert, sieht die Kopie als `outdated`.
 
 ## Gewicht: was ein Profil an Kontext kostet
 

@@ -5,11 +5,16 @@ import {
   loadAgentProfileCatalog,
   resetDefaultAgentProfile
 } from '../claude/agent-profile/agent-profile-catalog-service'
+import {
+  agentProfileSeedDirIn,
+  setAgentProfileSeedDir
+} from '../claude/agent-profile/agent-profile-seed-templates'
 import { readProfilePaneBindings } from '../claude-usage/loadout/profile-run-registry'
 import type { Store } from '../persistence/loading-store/store'
 import { isTrustedUIRenderer } from './ui'
 
 export function registerAgentProfileAppHandlers(store: Store): void {
+  setAgentProfileSeedDir(agentProfileSeedDirIn(app.getPath('userData')))
   ipcMain.handle('app:getAgentProfileRoot', (): string => app.getPath('userData'))
   ipcMain.handle('app:preflightAgentProfile', (event, request: unknown) =>
     answerAgentProfilePreflightIpc(event, request, store.getSettings())
