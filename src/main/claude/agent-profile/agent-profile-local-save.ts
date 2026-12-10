@@ -1,5 +1,5 @@
 import type { ClaudeAgentProfile } from '../../../shared/agent-profile/agent-profile-types'
-import { DEFAULT_AGENT_PROFILES } from '../../../shared/agent-profile/default-agent-profiles'
+import { currentAgentProfileTemplates } from './agent-profile-seed-templates'
 import {
   applyEditorFieldsToProfile,
   normalizeEditorFields
@@ -107,7 +107,7 @@ export async function saveLocalAgentProfile(
   // No await below: settings are read and replaced in the same tick.
   const settings = store.getSettings()
   const local = settings.agentProfiles ?? []
-  const templates = deps.templates ?? DEFAULT_AGENT_PROFILES
+  const templates = deps.templates ?? currentAgentProfileTemplates()
   const isDefaultCopy =
     templates.some((template) => template.id === id) &&
     settings.agentProfileDefaultBaselines?.[id] !== undefined

@@ -8,7 +8,7 @@ import {
   type ResetDefaultAgentProfileResult,
   type DefaultProfileState
 } from '../../../shared/agent-profile/agent-profile-catalog'
-import { DEFAULT_AGENT_PROFILES } from '../../../shared/agent-profile/default-agent-profiles'
+import { currentAgentProfileTemplates } from './agent-profile-seed-templates'
 import { freshAgentProfileId } from '../../../shared/agent-profile/editor/agent-profile-copy'
 import { readCentralAgentProfileFolder } from './central-agent-profile-folder'
 
@@ -45,7 +45,7 @@ export function agentProfileDigest(profile: ClaudeAgentProfile): string {
 /** Copy each bundled template once. A recorded baseline means "seeded before": a deleted copy stays deleted. */
 export function seedDefaultAgentProfiles(
   store: AgentProfileSettingsStore,
-  templates: readonly ClaudeAgentProfile[] = DEFAULT_AGENT_PROFILES
+  templates: readonly ClaudeAgentProfile[] = currentAgentProfileTemplates()
 ): void {
   const settings = store.getSettings()
   const profiles = [...(settings.agentProfiles ?? [])]
@@ -69,7 +69,7 @@ export function seedDefaultAgentProfiles(
 
 export async function buildAgentProfileCatalog(
   settings: Pick<GlobalSettings, SettingsKeys>,
-  templates: readonly ClaudeAgentProfile[] = DEFAULT_AGENT_PROFILES
+  templates: readonly ClaudeAgentProfile[] = currentAgentProfileTemplates()
 ): Promise<AgentProfileCatalog> {
   const central = settings.agentProfileCentralDir?.trim()
     ? await readCentralAgentProfileFolder(settings.agentProfileCentralDir.trim())
@@ -112,7 +112,7 @@ export async function loadAgentProfileCatalog(
 export async function resetDefaultAgentProfile(
   store: AgentProfileSettingsStore,
   id: string,
-  templates: readonly ClaudeAgentProfile[] = DEFAULT_AGENT_PROFILES
+  templates: readonly ClaudeAgentProfile[] = currentAgentProfileTemplates()
 ): Promise<ResetDefaultAgentProfileResult> {
   const template = templates.find((entry) => entry.id === id)
   if (!template) {

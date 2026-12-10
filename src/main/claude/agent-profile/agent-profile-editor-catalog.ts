@@ -1,5 +1,5 @@
 import type { ClaudeAgentProfile } from '../../../shared/agent-profile/agent-profile-types'
-import { DEFAULT_AGENT_PROFILES } from '../../../shared/agent-profile/default-agent-profiles'
+import { currentAgentProfileTemplates } from './agent-profile-seed-templates'
 import { agentProfileEditability } from '../../../shared/agent-profile/editor/agent-profile-editability'
 import {
   redactAgentProfile,
@@ -20,7 +20,7 @@ export async function loadAgentProfileEditorCatalog(
   store: AgentProfileSettingsStore,
   options: { templates?: readonly ClaudeAgentProfile[] } = {}
 ): Promise<AgentProfileEditorCatalog> {
-  const templates = options.templates ?? DEFAULT_AGENT_PROFILES
+  const templates = options.templates ?? currentAgentProfileTemplates()
   seedDefaultAgentProfiles(store, templates)
   const settings = store.getSettings()
   const catalog = await buildAgentProfileCatalog(settings, templates)
