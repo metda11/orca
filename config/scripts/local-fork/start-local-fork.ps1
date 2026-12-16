@@ -3,6 +3,10 @@
   Builds this Orca fork from the current checkout and starts it on Windows.
 
 .DESCRIPTION
+  Before anything else it fast-forwards the current branch to its upstream (fork-git-update.ps1, #186),
+  so the dev Orca starts on the latest state. A diverged branch, local changes in the way, a detached
+  HEAD, a branch without upstream or no network only warn; nothing is merged, rebased or discarded.
+
   -Mode Dev (default): runs `pnpm dev`. Uses the isolated dev profile (%APPDATA%\orca-dev),
   so it can run next to an installed Orca. Ends with Ctrl+C.
   Before that it builds the fork CLI (out\cli, what `orca` runs in the dev Orca's terminals) when
@@ -16,6 +20,9 @@
 
 .PARAMETER Mode
   Dev or Packaged.
+
+.PARAMETER SkipPull
+  Skips the fast-forward of the current branch before the start.
 
 .PARAMETER SkipInstall
   Skips `pnpm install`, even when node_modules is missing or older than pnpm-lock.yaml.
@@ -36,6 +43,7 @@
 param(
   [ValidateSet('Dev', 'Packaged')]
   [string]$Mode = 'Dev',
+  [switch]$SkipPull,
   [switch]$SkipInstall,
   [switch]$SkipBuild,
   [switch]$SkipCli
@@ -75,6 +83,15 @@ if (-not (Get-Command pnpm -ErrorAction SilentlyContinue)) {
 $pnpmVersion = (pnpm --version).Trim()
 if ($pnpmVersion -ne $wantedPnpm) {
   Write-Warning "pnpm $pnpmVersion is active, the repo pins pnpm $wantedPnpm."
+}
+
+# --- Latest state of the current branch ------------------------------------
+# Why: the dev Orca should start on what is on the remote (#186); warns only, the start always goes on.
+if ($SkipPull) {
+  Write-Host "`n==> Branch update skipped (-SkipPull)." -ForegroundColor Cyan
+} else {
+  . (Join-Path $PSScriptRoot 'fork-git-update.ps1')
+  Update-ForkCheckout -RepoRoot $repoRoot | Out-Null
 }
 
 $branch = (git rev-parse --abbrev-ref HEAD).Trim()

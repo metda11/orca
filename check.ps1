@@ -89,6 +89,7 @@ Invoke-Step 'vitest (Fork-Bereiche)' {
 Invoke-Step 'Start: CLI-Bau-Entscheidung' { & (Join-Path $PSScriptRoot 'config/scripts/local-fork/fork-cli-build.test.ps1') }
 # Why: Bun only as the npm placeholder after a postinstall in pnpm's shared store (#181).
 Invoke-Step 'Start: Bun-Platzhalter erkennen' { & (Join-Path $PSScriptRoot 'config/scripts/local-fork/fork-bun-store.test.ps1') }
+Invoke-Step 'Start: Branch vor dem Start nachziehen' { & (Join-Path $PSScriptRoot 'config/scripts/local-fork/fork-git-update.test.ps1') }
 
 $editorPlugin = 'fork-plugins/agent-profile-editor'
 Invoke-Step 'Profil-Plugin: Bundle passt zu den Quellen' { node "$editorPlugin/build.mjs" --check }
