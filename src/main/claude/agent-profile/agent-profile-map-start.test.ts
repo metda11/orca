@@ -265,4 +265,30 @@ describe('startProfileFromMap', () => {
       message: ''
     })
   })
+
+  it('checks the runtime the terminal will run in before the resolver writes anything (#129)', async () => {
+    resolveRequest.mockResolvedValueOnce({ id: 'worker', rootDir: '/data', profile: worker })
+    const { runtime } = setup({ path: 'C:\\work\\repo' })
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the start reads only getSettings and updateSettings of this store.
+    const withWslShell = {
+      ...runtime,
+      requireStore: () => ({
+        getSettings: () => ({ ...settings, terminalWindowsShell: 'wsl.exe' }),
+        updateSettings: vi.fn()
+      })
+    } as unknown as ProfileStartRuntime
+    await startProfileFromMap(withWslShell, request(worker))
+    const launchRuntime = resolveRequest.mock.calls.at(-1)?.[0].launchRuntime
+    // Why stubbed: the Windows shell setting only applies on a Windows host; every OS runs this test.
+    const platform = Object.getOwnPropertyDescriptor(process, 'platform')!
+    Object.defineProperty(process, 'platform', { value: 'win32' })
+    try {
+      expect(launchRuntime?.()).toEqual({
+        platform: 'win32',
+        pty: { shellOverride: 'wsl.exe', terminalWindowsWslDistro: null }
+      })
+    } finally {
+      Object.defineProperty(process, 'platform', platform)
+    }
+  })
 })

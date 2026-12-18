@@ -18,6 +18,7 @@ import {
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import { agentProfileDigest, loadAgentProfileCatalog } from './agent-profile-catalog-service'
 import { resolveAgentProfileLaunchRequest } from './agent-profile-launch-request'
+import { resolveAgentProfileLaunchRuntime } from './agent-profile-launch-runtime'
 import { mapWorkspaceSelector } from './agent-profile-map-workspace-selector'
 import { agentProfileSettingsStoreOf } from './agent-profile-runtime-store'
 
@@ -131,6 +132,7 @@ export async function startProfileFromMap(
       cwd: scope.path,
       settings: store.getSettings(),
       paneKey: makePaneKey(tabId, leafId),
+      launchRuntime: () => resolveAgentProfileLaunchRuntime(runtime.requireStore(), scope),
       ...(options.userDataDir ? { userDataDir: options.userDataDir } : {})
     })
     await runtime.createTerminal(selector, {

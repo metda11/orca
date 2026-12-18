@@ -8,6 +8,7 @@ import {
   OPENCODE_MODEL_VERSION_UNREADABLE_REFUSAL
 } from '../../../../shared/agent-launch/choices/opencode-model-refusals'
 import { wslBridgeOfflineRefusalDistro } from '../../../../shared/remote-runtime/wsl-hosts/wsl-distro-not-running-refusal'
+import { agentProfileRefusalTextForMessage } from '../../lib/agent-session/launch/profile/agent-profile-refusal-text'
 
 // Unanchored so caller-owned context around an Electron wrapper survives; strips bare class names from empty Error().
 const IPC_INVOKE_PREFIX =
@@ -43,6 +44,11 @@ export function unwrapIpcErrorMessage(
     case OPENCODE_MODEL_TRANSPORT_REFUSAL:
       return t('agentLaunch.opencode.unsupportedLaunch', OPENCODE_MODEL_TRANSPORT_REFUSAL)
     default: {
+      // Fork: a profile start main refused at pty:spawn arrives as its bare code (#140).
+      const profileRefusal = agentProfileRefusalTextForMessage(unwrapped, t)
+      if (profileRefusal) {
+        return profileRefusal
+      }
       // Main's offline-bridge refusal is English text (the IPC contract); show the locale's copy.
       const offlineDistro = wslBridgeOfflineRefusalDistro(unwrapped)
       if (offlineDistro) {
