@@ -23,8 +23,15 @@ function parseWslUncPath(path) {
   }
   return {
     distro: match[2],
-    linuxPath: match[3] || "/"
+    linuxPath: match[3] ? fromWindowsWslNameChars(match[3]) : "/"
   };
+}
+var WINDOWS_WSL_NAME_CHAR_STAND_INS = /[\uF05C\uF03A\uF02A\uF03F\uF022\uF03C\uF03E\uF07C]/g;
+function fromWindowsWslNameChars(windowsTail) {
+  return windowsTail.replace(
+    WINDOWS_WSL_NAME_CHAR_STAND_INS,
+    (char) => String.fromCharCode(char.charCodeAt(0) - 61440)
+  );
 }
 
 // src/shared/agent-profile/editor/agent-profile-weights-target.ts
