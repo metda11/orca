@@ -273,11 +273,13 @@ were right). The 8 shots of 2026-12-02 in the installed Orca 1.4.287 were all ri
 
 - Look at each PNG before using it: it must show the panel, e.g. its heading "Profile universe".
 - Two shots that differ only in `--theme` but are byte-identical are an old frame.
-- Shoot again. A `universe` scenario stubs every request and changes nothing in Orca, the plugin or
-  its data. An `editor` scenario (and `orca plugin check`, which `check.ps1` runs) does not stub
-  `editor.takeTarget`: the panel asks for it when it mounts, so the worker takes a profile that Orca holds
-  for the editor after the start picker's "Edit profiles" (one minute, handed out once), and the real
-  editor then does not jump to it.
+- Shoot again. Every scenario of both panels (also in `orca plugin check`, which `check.ps1` runs)
+  stubs each request its panel sends without a press, and the editor's also stub `editor.save` and
+  `editor.resetDefault`, so a shot changes nothing in Orca, the plugin or its data. Before #141 the
+  editor's left out `editor.takeTarget`, which the panel asks for when it mounts: the worker then took a
+  profile Orca held for the editor after the start picker's "Edit profiles" (one minute, handed out
+  once), and the real editor did not jump to it. `test/panel-check-stubs.test.ts` fails when a scenario
+  leaves out a request again.
 
 Why, read from the code (the shot code is the same in Orca 1.4.287 and in this fork, unchanged
 upstream as of 2026-12-02): Orca draws the preview over everything at the window's top-left corner
