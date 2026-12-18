@@ -1,6 +1,7 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import deCatalog from '@/i18n/locales/de.json'
 import { i18n } from '@/i18n/i18n'
+import { readIpcErrorDetail } from '@/runtime/errors/ipc-error'
 import { AGENT_PROFILE_REFUSAL_MESSAGES } from '../../../../../../shared/agent-profile/agent-profile-refusal-copy'
 import type { AgentProfileLaunchError } from '../../../../../../shared/agent-profile/claude-profile-startup-args'
 import { resolveAgentProfileLaunchRequest } from './agent-profile-launch-request'
@@ -98,6 +99,37 @@ describe('a refused profile start without findings', () => {
     const t = vi.fn((key: string) => `«${key}»`)
     expect(agentProfileRefusalText('agent_profile_unknown', t)).toBe(
       '«agentProfile.refusal.unknown»'
+    )
+  })
+})
+
+// #140: main refuses a start whose tab is already open at `pty:spawn`; the window's terminal shows
+// that rejection's detail, which `readIpcErrorDetail` unwraps (ipc-pty-connect.ts).
+describe('a profile start refused at pty:spawn', () => {
+  const spawnRejection = (detail: string) =>
+    new Error(`Error invoking remote method 'pty:spawn': Error: ${detail}`)
+
+  it('reads in the UI language, never as the bare code', async () => {
+    await i18n.changeLanguage('de')
+    expect(readIpcErrorDetail(spawnRejection('agent_profile_unknown'))).toBe(
+      'Das Agent-Profil gibt es nicht mehr.'
+    )
+    for (const code of CODES) {
+      expect(readIpcErrorDetail(spawnRejection(code))).toBe(agentProfileRefusalText(code))
+    }
+    await i18n.changeLanguage('en')
+    expect(readIpcErrorDetail(spawnRejection('agent_profile_host_unsupported'))).toBe(
+      AGENT_PROFILE_REFUSAL_MESSAGES.agent_profile_host_unsupported
+    )
+  })
+
+  it('leaves every other detail as main sent it, preflight findings included', async () => {
+    await i18n.changeLanguage('de')
+    expect(readIpcErrorDetail(spawnRejection('Plugin a@m is not installed here.'))).toBe(
+      'Plugin a@m is not installed here.'
+    )
+    expect(readIpcErrorDetail(spawnRejection('agent_profile_unknown_extra'))).toBe(
+      'agent_profile_unknown_extra'
     )
   })
 })

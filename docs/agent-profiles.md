@@ -156,7 +156,8 @@ startet Claude stillschweigend ohne Profil: Was nicht geht, wird mit Grund abgel
 
 Auch der Grund einer Ablehnung ohne Befund (anderer Agent, Remote-Host, ungültige oder unbekannte ID,
 Konto-Profil, Chat, wartender Prompt) steht im Picker, in der Meldung beim Terminal-Start, auf der Karte
-und im Sonnensystem in Orcas UI-Sprache. Scheitert der Start selbst, nennt die Karte Orcas Fehlertext
+und im Sonnensystem in Orcas UI-Sprache, auch wenn Main den Start erst beim Öffnen des Terminals
+ablehnt (Fehlerzeile im Terminal, etwa wenn das Profil inzwischen gelöscht ist, #140). Scheitert der Start selbst, nennt die Karte Orcas Fehlertext
 dahinter unübersetzt. Automations behalten ihre englischen Gründe im Lauf-Protokoll und beim Speichern.
 
 Abgelehnt werden immer: andere Agents als Claude, Chats, Remote-/WSL-/Web-Hosts, Prompts, die auf
