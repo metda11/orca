@@ -11,8 +11,13 @@ import { resolvePtySpawnStartupTarget } from '../host-env/spawn-startup-target'
 import type { PtyIpcSpawnState } from './spawn-state'
 import { localPtySpawnCwd } from '../host-env/spawn-cwd'
 import { getConnectionExecutionHostId } from '../../../../shared/execution-host/execution-host'
+import type { LocalWindowsTerminalRuntimeOptions } from '../../../../shared/shell/launch/local-windows-terminal-runtime'
 
-export async function preparePtyIpcSpawnPreflight(ctx: PtyIpcSpawnState): Promise<void> {
+export async function preparePtyIpcSpawnPreflight(
+  ctx: PtyIpcSpawnState,
+  // Fork: the PTY the agent-profile step checked, so check and PTY see one runtime (#143).
+  profilePty?: LocalWindowsTerminalRuntimeOptions
+): Promise<void> {
   const args = ctx.args
   // Establish local daemon identity before yielding so early output can be hidden; SSH execution is rejected here.
   ctx.provider = getProvider(getConnectionExecutionHostId(args.connectionId))
@@ -90,7 +95,7 @@ export async function preparePtyIpcSpawnPreflight(ctx: PtyIpcSpawnState): Promis
     sessionId: ctx.effectiveSessionId,
     connectionId: args.connectionId,
     shellOverride: args.shellOverride,
-    plannedPty: ctx.paneAgentLaunch?.launchRuntime?.pty,
+    plannedPty: ctx.paneAgentLaunch?.launchRuntime?.pty ?? profilePty,
     projectRuntimeSource: { kind: 'sent', projectRuntime: args.projectRuntime },
     preAdopted: ctx.preAdoptedStablePane !== null,
     getSettings: ctx.deps.getSettings,
