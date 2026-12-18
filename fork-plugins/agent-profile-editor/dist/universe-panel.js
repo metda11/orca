@@ -803,6 +803,7 @@ var UNIVERSE_DE = {
     estimated: "Gesch\xE4tzt (MCP)",
     model: "Modell",
     permissions: "Berechtigungen",
+    permissionsFromOrca: "Orca-Einstellung",
     toolsAllowed: (n) => `${n} erlaubt`,
     toolsDenied: (n) => `${n} gesperrt`,
     unmeasured: (n) => `${n} ${plural(n, "Plugin ist", "Plugins sind")} nicht gemessen und nicht mitgez\xE4hlt`,
@@ -946,6 +947,7 @@ var UNIVERSE_EN = {
     estimated: "Estimated (MCP)",
     model: "Model",
     permissions: "Permissions",
+    permissionsFromOrca: "Orca\u2019s setting",
     toolsAllowed: (n) => `${n} allowed`,
     toolsDenied: (n) => `${n} denied`,
     unmeasured: (n) => `${n} ${plural(n, "plugin is", "plugins are")} not measured and not counted`,
@@ -1466,7 +1468,8 @@ function UniverseCard(props) {
           {
             label: U.card.permissions,
             value: [
-              profile.permissionMode ?? "default",
+              // Without a mode the start takes Orca's own permission, not Claude's `default` (#146).
+              profile.permissionMode ?? U.card.permissionsFromOrca,
               ...profile.allowedTools > 0 ? [U.card.toolsAllowed(profile.allowedTools)] : [],
               ...profile.disallowedTools > 0 ? [U.card.toolsDenied(profile.disallowedTools)] : []
             ].join(" \xB7 ")

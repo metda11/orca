@@ -82,7 +82,8 @@ nur für Claude oder für diesen Start gewählt). Claude bekommt nur den Modus d
 (Picker, auch mit im Picker-Panel bearbeiteten Argumenten, Schnellstart, Karte, Sonnensystem, Automation).
 Eigene Argumente aus den Agent-Settings oder dem Picker-Panel bleiben hinter dem Profil stehen; ein
 Rechte-Flag, das dort selbst eingetragen ist, gewinnt also. Profile ohne `permissionMode` und „No profile“
-starten mit Orcas Berechtigung wie bisher.
+starten mit Orcas Berechtigung wie bisher. Steckbrief im Picker und Karte im Universum zeigen sie darum als
+„Orca-Einstellung“ (englisch „Orca’s setting“), ein ausdrücklich gesetztes `default` als `default`.
 
 Die Profil-Dateien (`--settings`, `--mcp-config`) schreibt Orca direkt vor dem Start nach
 `<userData>/agent-profiles/<id>/`.

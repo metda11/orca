@@ -330,7 +330,8 @@ export function UniverseCard(props: {
           {
             label: U.card.permissions,
             value: [
-              profile.permissionMode ?? 'default',
+              // Without a mode the start takes Orca's own permission, not Claude's `default` (#146).
+              profile.permissionMode ?? U.card.permissionsFromOrca,
               ...(profile.allowedTools > 0 ? [U.card.toolsAllowed(profile.allowedTools)] : []),
               ...(profile.disallowedTools > 0 ? [U.card.toolsDenied(profile.disallowedTools)] : [])
             ].join(' · ')
