@@ -147,7 +147,8 @@ Rechner, ohne Netzwerk:
 - Plugin installiert und Ordner vorhanden, `--plugin-dir` existiert
 - MCP-Server-Definition gültig, Startskript vorhanden, Credential-Variablen gesetzt (nur Name, Warnung)
 - Tool-Namen nur für Server im strikten Scope
-- Firmenrichtlinie `disableSideloadFlags` (managed-settings, unter Windows auch Registry)
+- Firmenrichtlinie `disableSideloadFlags` (Orcas eigene Prüfung: managed-settings samt `managed-settings.d`,
+  `remote-settings.json` des Claude-Konfigordners, unter Windows Registry HKLM und HKCU, unter macOS das Profil)
 
 **Fehler sperren den Start** und werden angezeigt, Warnungen werden nur gelistet. Picker, Karte und
 Sonnensystem zeigen die Befunde in Orcas UI-Sprache; im Lauf-Protokoll einer Automation und in der

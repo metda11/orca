@@ -29,7 +29,8 @@ vi.mock('../../ipc/pty/spawn/spawn-operation', () => ({
 }))
 vi.mock('../../ipc/pty/spawn/spawn-outcome', () => ({ requireAcceptedSpawn: vi.fn() }))
 vi.mock('../../ipc/pty/ipc/spawn-state', () => ({
-  createPtyIpcSpawnState: (deps: unknown, args: unknown) => ({ deps, args })
+  // runPtyIpcSpawn reads the Codex resume state after the spawn; a plain start has none.
+  createPtyIpcSpawnState: (deps: unknown, args: unknown) => ({ deps, args, codexResumeLaunch: {} })
 }))
 vi.mock('../../ipc/pty/ipc/spawn-begin', () => ({
   checkPtyIpcLaunchPane: async () => undefined,
