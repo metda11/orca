@@ -15,6 +15,7 @@ const hoisted = vi.hoisted(() => ({
     queuedShell: string | undefined
   },
   wsl: false,
+  wslTab: false,
   webHost: false,
   refusals: [] as string[]
 }))
@@ -57,6 +58,10 @@ vi.mock('@/lib/workspace/ownership/worktree-runtime-owner', () => ({
 vi.mock('@/store/terminals/tabs/creation/terminal-workspace-routing', () => ({
   worktreeUsesWslPath: () => hoisted.wsl,
   getRemoteConnectionIdForWorktree: () => null
+}))
+// The decision itself is pinned against main's in agent-profile-local-runtime-parity.test.ts (#130).
+vi.mock('@/lib/agent-session/launch/profile/agent-profile-tab-runtime', () => ({
+  agentProfileTabRunsElsewhere: () => hoisted.wslTab
 }))
 vi.mock('@/lib/agent-session/launch/profile/agent-profile-root', () => ({
   readAgentProfileRoot: () => '/data'
@@ -142,6 +147,7 @@ beforeEach(() => {
   hoisted.route = { plan: undefined }
   hoisted.context = { resolvedLaunchPlatform: 'linux', isRemote: false, queuedShell: undefined }
   hoisted.wsl = false
+  hoisted.wslTab = false
   hoisted.webHost = false
   hoisted.refusals = []
 })
@@ -206,6 +212,7 @@ describe('profile start through launchAgentInNewTab', () => {
     ],
     ['a remote host', () => (hoisted.context = { ...hoisted.context, isRemote: true }), {}],
     ['a WSL workspace', () => (hoisted.wsl = true), {}],
+    ['a Windows path whose new tab runs in WSL (#130)', () => (hoisted.wslTab = true), {}],
     ['a web-hosted workspace', () => (hoisted.webHost = true), {}]
   ])('refuses %s instead of starting without the profile', (_name, arrange, extra) => {
     arrange()
