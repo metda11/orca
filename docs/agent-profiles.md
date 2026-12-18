@@ -403,8 +403,10 @@ Daraus speist sich auch der Nie-benutzt-Tipp im Editor.
   2026-12-02 im Fork mit Dev-Profil (`%APPDATA%\orca-dev`): Das Panel lud mit den Profilen, der
   Steckbrief eines Profils ging auf, und **Start** öffnete einen Tab mit den Profil-Argumenten. Damals
   mischte das Panel bei deutscher UI Englisch und Deutsch, und der gestartete Tab hatte keinen
-  Profil-Chip und wurde nicht aktiv; beides ist inzwischen behoben, in einer laufenden App aber noch
-  nicht nachgesehen. Einmal ragte der Steckbrief nach einem Tab-Wechsel kurz rechts aus dem Panel.
+  Profil-Chip und wurde nicht aktiv. Beides ist behoben; Chip und aktiven Tab zeigte ein Start aus
+  Sonnensystem und Universum am 2026-12-03 in einer laufenden App (#110, Dev-Build `main` 9b69e46075);
+  ob das Panel dort durchgehend Deutsch sprach, hält der Nachweis nicht fest. Einmal ragte der
+  Steckbrief nach einem Tab-Wechsel kurz rechts aus dem Panel.
   Ebenfalls offen in einer laufenden App: die Breiten 320 und 480 px und der Vergleich von hellem und
   dunklem Theme (in welchem Theme der Lauf war, ist nicht festgehalten).
 - Ein übernommener Arbeitsbereichs- oder Plugin-Server ist ein Schnappschuss: Änderungen an der
