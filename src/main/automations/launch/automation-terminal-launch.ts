@@ -11,6 +11,7 @@ import type { Automation } from '../../../shared/automations/automation-definiti
 import type { AutomationRun } from '../../../shared/automations/history/automation-run'
 import type { GlobalSettings } from '../../../shared/settings/global-settings-types'
 import {
+  automationProfileLaunchRuntime,
   automationProfilePaneKey,
   prepareAutomationAgentProfile
 } from './automation-agent-profile-launch'
@@ -85,7 +86,8 @@ export async function launchAutomationTerminalAgent(
     repo: target.repo,
     cwd: selectedWorkspace?.path ?? target.repo.path,
     settings: request.settings,
-    ...(profilePaneKey ? { paneKey: profilePaneKey } : {})
+    ...(profilePaneKey ? { paneKey: profilePaneKey } : {}),
+    launchRuntime: automationProfileLaunchRuntime(runtime, selectedTarget?.scope, target.repo)
   })
   const execution: AgentLaunchSurfaceExecution = {
     runtime,

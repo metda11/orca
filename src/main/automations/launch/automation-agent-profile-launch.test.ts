@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -7,6 +7,7 @@ import {
   readProfilePaneBindings,
   readProfileRuns
 } from '../../claude-usage/loadout/profile-run-registry'
+import type { AgentLaunchRuntime } from '../../../shared/agent-launch/startup/agent-launch-runtime'
 import { AutomationRunLaunchError } from './automation-launch'
 import {
   automationProfilePaneKey,
@@ -32,6 +33,10 @@ const settings = {
   ]
 }
 const localRepo = { path: '/work/repo', connectionId: null, executionHostId: undefined }
+const onThisComputer = (): AgentLaunchRuntime => ({
+  platform: process.platform,
+  pty: { shellOverride: undefined, terminalWindowsWslDistro: null }
+})
 
 describe('prepareAutomationAgentProfile', () => {
   it('writes the profile files and names them for the startup plan', async () => {
@@ -41,7 +46,8 @@ describe('prepareAutomationAgentProfile', () => {
       repo: localRepo,
       cwd: '/work/repo',
       settings,
-      userDataDir: root
+      userDataDir: root,
+      launchRuntime: onThisComputer
     })
     expect(request).toEqual({ id: 'worker', rootDir: root, profile: settings.agentProfiles[0] })
     const mcp = await readFile(join(root, 'agent-profiles', 'worker', 'mcp.json'), 'utf8')
@@ -57,6 +63,7 @@ describe('prepareAutomationAgentProfile', () => {
       cwd: '/work/repo',
       settings,
       userDataDir: root,
+      launchRuntime: onThisComputer,
       paneKey
     })
     const [run] = await readProfileRuns(root)
@@ -79,11 +86,35 @@ describe('prepareAutomationAgentProfile', () => {
       repo: localRepo,
       cwd: '/work/repo',
       settings: { agentProfiles: [], agentProfileCentralDir: centralDir },
-      userDataDir: root
+      userDataDir: root,
+      launchRuntime: onThisComputer
     })
     expect(request).toMatchObject({ id: 'team', rootDir: root, profile: { id: 'team' } })
     const mcp = await readFile(join(root, 'agent-profiles', 'team', 'mcp.json'), 'utf8')
     expect(JSON.parse(mcp)).toEqual({ mcpServers: { t: { command: 'y' } } })
+  })
+
+  it('refuses a run whose terminal runs in WSL before any profile file or run is written (#129)', async () => {
+    root = await mkdtemp(join(tmpdir(), 'orca-automation-profile-'))
+    const refusal = await prepareAutomationAgentProfile({
+      automation: { agentId: 'claude', agentProfileId: 'worker' },
+      repo: localRepo,
+      cwd: '/work/repo',
+      settings,
+      userDataDir: root,
+      paneKey: automationProfilePaneKey({ agentProfileId: 'worker' })!,
+      launchRuntime: () => ({
+        platform: 'linux',
+        pty: { shellOverride: 'wsl.exe', terminalWindowsWslDistro: 'Ubuntu' }
+      })
+    }).then(
+      () => null,
+      (error: unknown) => error
+    )
+    expect(refusal).toBeInstanceOf(AutomationRunLaunchError)
+    // The run record stays English (#104).
+    expect(refusal).toHaveProperty('message', expect.stringContaining('not on a remote host, WSL'))
+    await expect(readdir(root)).resolves.toEqual([])
   })
 
   it('starts nothing special without a saved profile', async () => {
@@ -93,7 +124,8 @@ describe('prepareAutomationAgentProfile', () => {
         repo: localRepo,
         cwd: '/work/repo',
         settings,
-        userDataDir: '/nowhere'
+        userDataDir: '/nowhere',
+        launchRuntime: onThisComputer
       })
     ).resolves.toBeUndefined()
   })
@@ -148,7 +180,8 @@ describe('prepareAutomationAgentProfile', () => {
       repo,
       cwd,
       settings,
-      userDataDir: '/nowhere'
+      userDataDir: '/nowhere',
+      launchRuntime: onThisComputer
     }).then(
       () => null,
       (error: unknown) => error
