@@ -353,6 +353,7 @@ var MESSAGES_DE = {
       pending: "Wird beim Speichern neu kopiert",
       copy: "Neu kopieren",
       keep: "Alte Kopie behalten",
+      commandChanged: "Befehl in der .mcp.json ge\xE4ndert (Befehl, Argumente oder URL). Neu kopiert l\xE4uft er in jedem Arbeitsbereich, in dem dieses Profil startet: vorher dort pr\xFCfen.",
       fromWorkspace: (workspace) => `Per Name verglichen mit der .mcp.json von ${workspace}; neu kopieren \xFCbernimmt diese Konfiguration`,
       fromPlugin: (plugin2) => `Per Name verglichen mit dem Plugin ${plugin2}; neu kopieren \xFCbernimmt diese Konfiguration`
     },
@@ -553,6 +554,7 @@ var MESSAGES_EN = {
       pending: "Copied again on save",
       copy: "Copy again",
       keep: "Keep old copy",
+      commandChanged: "Command changed in the .mcp.json (command, arguments or URL). Copied again, it runs in every workspace this profile starts in: check it there first.",
       // Matched by name only: the source need not be where the copy came from (#120).
       fromWorkspace: (workspace) => `Compared by name with the .mcp.json of ${workspace}; copying again takes that config`,
       fromPlugin: (plugin2) => `Compared by name with plugin ${plugin2}; copying again takes that config`
@@ -803,6 +805,7 @@ var UNIVERSE_DE = {
     estimated: "Gesch\xE4tzt (MCP)",
     model: "Modell",
     permissions: "Berechtigungen",
+    permissionsFromOrca: "Orca-Einstellung",
     toolsAllowed: (n) => `${n} erlaubt`,
     toolsDenied: (n) => `${n} gesperrt`,
     unmeasured: (n) => `${n} ${plural(n, "Plugin ist", "Plugins sind")} nicht gemessen und nicht mitgez\xE4hlt`,
@@ -946,6 +949,7 @@ var UNIVERSE_EN = {
     estimated: "Estimated (MCP)",
     model: "Model",
     permissions: "Permissions",
+    permissionsFromOrca: "Orca\u2019s setting",
     toolsAllowed: (n) => `${n} allowed`,
     toolsDenied: (n) => `${n} denied`,
     unmeasured: (n) => `${n} ${plural(n, "plugin is", "plugins are")} not measured and not counted`,
@@ -1466,7 +1470,8 @@ function UniverseCard(props) {
           {
             label: U.card.permissions,
             value: [
-              profile.permissionMode ?? "default",
+              // Without a mode the start takes Orca's own permission, not Claude's `default` (#146).
+              profile.permissionMode ?? U.card.permissionsFromOrca,
               ...profile.allowedTools > 0 ? [U.card.toolsAllowed(profile.allowedTools)] : [],
               ...profile.disallowedTools > 0 ? [U.card.toolsDenied(profile.disallowedTools)] : []
             ].join(" \xB7 ")

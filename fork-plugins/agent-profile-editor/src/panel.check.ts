@@ -1,15 +1,21 @@
 // Scenarios for `orca plugin check` and `orca plugin shot`: the states the panel has to draw.
-// Every request is stubbed, so nothing reaches a real runtime.
+// Both mount the real worker beside them, so every request the panel can send is stubbed and
+// nothing reaches a running Orca (#141).
 import { defineCheck } from 'orca/testing'
 import type {
-  AgentProfileDraft,
   AgentProfileEditorEntry,
   ProfileLoadoutUsage,
   ProfileWeightReading
 } from '../../../src/shared/agent-profile/editor/agent-profile-editor-types'
 import type { ProfileRunUsageSlice } from '../../../src/shared/agent-profile/editor/agent-profile-unused-tips'
-import type { StoredDraft } from './panel-state'
-import type { McpCopiesAnswer, SnapshotAnswer, WeightsAnswer } from './protocol'
+import { orgNamedDraft, staleDraft, strictDraft } from './panel-check-drafts.ts'
+import type {
+  McpCopiesAnswer,
+  ResetDefaultAnswer,
+  SaveAnswer,
+  SnapshotAnswer,
+  WeightsAnswer
+} from './protocol'
 
 const plugin = (id: string, mcpServers: string[] = [], scope: 'user' | 'synced' = 'user') => ({
   id,
@@ -106,7 +112,8 @@ const ENTRIES: Record<string, AgentProfileEditorEntry> = {
 
 const LOCAL_TARGET = { params: { cwd: '/work/repo' } }
 
-// The copies of fat's `db` and of the workspace's `repo` no longer match their sources (#120).
+// The copies of fat's `db` and of the workspace's `repo` no longer match their sources (#120): the
+// plugin moved to another folder, the .mcp.json starts `repo` with other arguments (#151).
 const STALE_COPIES: McpCopiesAnswer = {
   status: 'ready',
   stale: {
@@ -114,7 +121,8 @@ const STALE_COPIES: McpCopiesAnswer = {
       plugin_fat_db: { kind: 'plugin', cwd: '/work/repo', pluginId: 'fat@m', server: 'db' },
       repo: { kind: 'workspace', cwd: '/work/repo', name: 'repo' }
     }
-  }
+  },
+  changedKeys: { tools: { plugin_fat_db: ['args', 'command'], repo: ['args'] } }
 }
 const SSH_TARGET = { params: {}, scope: 'account-only', reason: 'ssh' } as const
 
@@ -147,6 +155,16 @@ const run = (plugins: string[], used: string[] = []): ProfileRunUsageSlice => ({
 
 const usage = (runs: ProfileRunUsageSlice[]): ProfileLoadoutUsage => ({ status: 'ready', runs })
 
+const NOTHING_SAVED = { kind: 'failed', detail: 'A check scenario saves nothing.' } as const
+
+// The panel asks for these on its own (takeTarget on mount) or on a press; unstubbed they would
+// use up a target Orca holds for the real editor, or write a profile.
+const NO_RUNTIME = {
+  'editor.takeTarget': () => ({ profileId: null }),
+  'editor.save': (): SaveAnswer => ({ ok: false, error: NOTHING_SAVED }),
+  'editor.resetDefault': (): ResetDefaultAnswer => ({ ok: false, error: NOTHING_SAVED })
+}
+
 const stubs = (
   first: keyof typeof ENTRIES,
   options: {
@@ -157,6 +175,7 @@ const stubs = (
   } = {}
 ) => ({
   requests: {
+    ...NO_RUNTIME,
     'editor.snapshot': () => snapshot(first, options.reading, options.weights, options.mcpCopies),
     'editor.weights': () =>
       options.weights ?? {
@@ -171,68 +190,11 @@ const stubs = (
 // An Orca without the fork's methods, or one that does not accept the worker's token.
 const snapshotRefused = (detail: string) => ({
   requests: {
-    'editor.snapshot': (): SnapshotAnswer => ({ ok: false, error: { kind: 'refused', detail } })
+    ...NO_RUNTIME,
+    'editor.snapshot': (): SnapshotAnswer => ({ ok: false, error: { kind: 'refused', detail } }),
+    'editor.usage': (): ProfileLoadoutUsage => ({ status: 'unavailable' })
   }
 })
-
-const staleDraft = (): StoredDraft => {
-  const draft = {
-    id: 'lean-dev',
-    name: 'Lean dev (edited)',
-    enabledPlugins: ['lean@m', 'docs@m'],
-    mcpServerNames: null,
-    pluginDirs: [],
-    profileMcpServerNames: []
-  }
-  return {
-    draft,
-    initial: { ...draft, name: 'Lean dev' },
-    mode: 'update',
-    baseId: 'lean-dev',
-    baseDigest: 'digest-from-before',
-    stash: null,
-    idTouched: true,
-    pluginListNoted: true
-  }
-}
-
-// Strict scope with a workspace server, a plugin server and a new server picked, none saved yet.
-const strictDraft = (): StoredDraft => {
-  const initial: AgentProfileDraft = {
-    id: 'lean-dev',
-    name: 'Lean dev',
-    enabledPlugins: ['lean@m', 'docs@m'],
-    mcpServerNames: null,
-    pluginDirs: [],
-    profileMcpServerNames: []
-  }
-  const draft: AgentProfileDraft = {
-    ...initial,
-    mcpServerNames: ['repo', 'plugin_fat_db', 'tracker'],
-    mcpServerSources: {
-      repo: { kind: 'workspace', cwd: '/work/repo', name: 'repo' },
-      plugin_fat_db: { kind: 'plugin', cwd: '/work/repo', pluginId: 'fat@m', server: 'db' },
-      tracker: {
-        kind: 'new',
-        config: {
-          type: 'http',
-          url: 'https://mcp.example.com/mcp',
-          headers: { Authorization: 'Bearer ${TRACKER_TOKEN}' }
-        }
-      }
-    }
-  }
-  return {
-    draft,
-    initial,
-    mode: 'update',
-    baseId: 'lean-dev',
-    baseDigest: 'digest-lean-dev',
-    stash: null,
-    idTouched: true,
-    pluginListNoted: true
-  }
-}
 
 const ORG_OFF: ProfileWeightReading = {
   ...FULL,
@@ -241,28 +203,6 @@ const ORG_OFF: ProfileWeightReading = {
     plugins: FULL.inventory.plugins.map((item) =>
       item.scope === 'synced' ? { ...item, enabled: false } : item
     )
-  }
-}
-
-// A profile that names the org plugin (from its JSON or an older profile), not saved yet.
-const orgNamedDraft = (): StoredDraft => {
-  const draft: AgentProfileDraft = {
-    id: 'lean-dev',
-    name: 'Lean dev',
-    enabledPlugins: ['lean@m', 'docs@m', 'org@synced'],
-    mcpServerNames: null,
-    pluginDirs: [],
-    profileMcpServerNames: []
-  }
-  return {
-    draft,
-    initial: { ...draft, enabledPlugins: ['lean@m', 'docs@m'] },
-    mode: 'update',
-    baseId: 'lean-dev',
-    baseDigest: 'digest-lean-dev',
-    stash: null,
-    idTouched: true,
-    pluginListNoted: true
   }
 }
 

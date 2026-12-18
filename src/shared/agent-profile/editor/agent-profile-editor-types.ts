@@ -114,8 +114,14 @@ export type AgentProfileSaveResult =
  */
 export type StaleMcpCopies = Record<string, Record<string, McpServerSource>>
 
-/** `claudePlugins.profileEditorMcpCopies`. */
-export type AgentProfileMcpCopies = { stale: StaleMcpCopies }
+/**
+ * Per profile id and out-of-date server, the top-level config keys whose value differs from the
+ * source (`command`, `args`, `env`, `url`, ...; #151). Key names only, never a value.
+ */
+export type StaleMcpCopyKeys = Record<string, Record<string, string[]>>
+
+/** `claudePlugins.profileEditorMcpCopies`; `changedKeys` is absent from an Orca before #151. */
+export type AgentProfileMcpCopies = { stale: StaleMcpCopies; changedKeys?: StaleMcpCopyKeys }
 
 /** What the editor worker hands the panel for the usage-based tip. */
 export type ProfileLoadoutUsage =

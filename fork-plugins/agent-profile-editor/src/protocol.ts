@@ -7,7 +7,8 @@ import type {
   AgentProfileSaveResult,
   ProfileLoadoutUsage,
   ProfileWeightReading,
-  StaleMcpCopies
+  StaleMcpCopies,
+  StaleMcpCopyKeys
 } from '../../../src/shared/agent-profile/editor/agent-profile-editor-types'
 import type { ProfileWeightsTarget } from '../../../src/shared/agent-profile/editor/agent-profile-weights-target'
 import type { EditorFailure } from '../../../src/shared/agent-profile/editor/editor-failure'
@@ -28,8 +29,13 @@ export type WeightsAnswer =
   | { status: 'ready'; reading: ProfileWeightReading; target: ProfileWeightsTarget }
   | { status: 'unavailable'; error: EditorFailure; target: ProfileWeightsTarget }
 
-/** Main's check of copied MCP servers against their sources (#120); optional like the weights. */
-export type McpCopiesAnswer = { status: 'ready'; stale: StaleMcpCopies } | { status: 'unavailable' }
+/**
+ * Main's check of copied MCP servers against their sources (#120); optional like the weights.
+ * `changedKeys` names the keys that differ (#151), absent from an Orca before that.
+ */
+export type McpCopiesAnswer =
+  | { status: 'ready'; stale: StaleMcpCopies; changedKeys?: StaleMcpCopyKeys }
+  | { status: 'unavailable' }
 
 export type EditorSnapshot = {
   catalog: AgentProfileEditorCatalog

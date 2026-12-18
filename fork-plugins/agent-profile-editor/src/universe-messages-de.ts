@@ -73,6 +73,7 @@ export const UNIVERSE_DE: UniverseMessages = {
     estimated: 'Geschätzt (MCP)',
     model: 'Modell',
     permissions: 'Berechtigungen',
+    permissionsFromOrca: 'Orca-Einstellung',
     toolsAllowed: (n: number) => `${n} erlaubt`,
     toolsDenied: (n: number) => `${n} gesperrt`,
     unmeasured: (n: number) =>
