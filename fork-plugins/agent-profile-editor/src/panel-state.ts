@@ -116,6 +116,17 @@ export function staleMcpCopiesOf(
   return state.mcpCopies.stale[baseId] ?? {}
 }
 
+/** The names of the keys that differ, per out-of-date server of the base profile (#151); empty from an older Orca. */
+export function staleMcpCopyKeysOf(
+  state: LoadState,
+  baseId: string | null
+): Readonly<Record<string, readonly string[]>> {
+  if (state.status !== 'ready' || baseId === null || state.mcpCopies?.status !== 'ready') {
+    return {}
+  }
+  return state.mcpCopies.changedKeys?.[baseId] ?? {}
+}
+
 /**
  * The state with `names` of profile `profileId` no longer out of date: a save just copied them again,
  * so they stay unmarked even when the snapshot after the save fails.
@@ -138,7 +149,7 @@ export function withoutStaleMcpCopies(
   return {
     ...state,
     mcpCopies: {
-      status: 'ready',
+      ...state.mcpCopies,
       stale: Object.keys(left).length > 0 ? { ...others, [profileId]: left } : others
     }
   }

@@ -112,7 +112,8 @@ const ENTRIES: Record<string, AgentProfileEditorEntry> = {
 
 const LOCAL_TARGET = { params: { cwd: '/work/repo' } }
 
-// The copies of fat's `db` and of the workspace's `repo` no longer match their sources (#120).
+// The copies of fat's `db` and of the workspace's `repo` no longer match their sources (#120): the
+// plugin moved to another folder, the .mcp.json starts `repo` with other arguments (#151).
 const STALE_COPIES: McpCopiesAnswer = {
   status: 'ready',
   stale: {
@@ -120,7 +121,8 @@ const STALE_COPIES: McpCopiesAnswer = {
       plugin_fat_db: { kind: 'plugin', cwd: '/work/repo', pluginId: 'fat@m', server: 'db' },
       repo: { kind: 'workspace', cwd: '/work/repo', name: 'repo' }
     }
-  }
+  },
+  changedKeys: { tools: { plugin_fat_db: ['args', 'command'], repo: ['args'] } }
 }
 const SSH_TARGET = { params: {}, scope: 'account-only', reason: 'ssh' } as const
 

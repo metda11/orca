@@ -130,6 +130,8 @@ export const MESSAGES_EN = {
       pending: 'Copied again on save',
       copy: 'Copy again',
       keep: 'Keep old copy',
+      commandChanged:
+        'Command changed in the .mcp.json (command, arguments or URL). Copied again, it runs in every workspace this profile starts in: check it there first.',
       // Matched by name only: the source need not be where the copy came from (#120).
       fromWorkspace: (workspace: string) =>
         `Compared by name with the .mcp.json of ${workspace}; copying again takes that config`,

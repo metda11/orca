@@ -289,8 +289,13 @@ flowchart LR
   im fokussierten Arbeitsbereich unter demselben Namen anbietet (Plugin-Server `plugin_<plugin>_<server>`,
   freigegebener Arbeitsbereichs-Server), und das Panel markiert eine abweichende Kopie als **Kopie
   veraltet** (`claudePlugins.profileEditorMcpCopies`, `agent-profile-mcp-copy-state.ts`; das Panel
-  bekommt nur Namen und Quellen, nie eine Config). Unter der Markierung steht, womit verglichen wurde
+  bekommt nur Namen, Quellen und die Namen der abweichenden Schlüssel wie `command` oder `env`, nie
+  eine Config). Unter der Markierung steht, womit verglichen wurde
   („Per Name verglichen mit der .mcp.json von <Arbeitsbereich>“ bzw. „… mit dem Plugin <Plugin>“).
+  Weicht bei einer Kopie aus der `.mcp.json` `command`, `args` oder `url` ab, ist die Markierung rot
+  und darunter steht **Befehl in der .mcp.json geändert** (#151): Die Freigabe in Claude gilt nur für
+  den Namen, neu kopiert läuft der neue Befehl in jedem Arbeitsbereich, in dem das Profil startet. Bei
+  Plugin-Kopien bleibt der Hinweis aus, ihr Befehl ändert sich mit jedem `~gN`-Ordner.
   **Neu kopieren** lässt das Speichern die aktuelle Config aus dieser Quelle übernehmen
   (`fields.mcpServerRecopy`), mit denselben Prüfungen wie ein neu gewählter Server, Freigabe
   eingeschlossen; **Alte Kopie behalten** nimmt das zurück. Nach dem Speichern verschwindet die
@@ -415,9 +420,9 @@ Daraus speist sich auch der Nie-benutzt-Tipp im Editor.
   Kopie aus einem anderen Repository, **nicht** neu kopieren. Nicht markiert wird ein Server, für den
   der fokussierte Arbeitsbereich keinen freigegebenen gleichnamigen Server hat und kein installiertes
   Plugin ihn anbietet (Kopie aus einem deinstallierten Plugin, nicht mehr freigegebener Server, ein
-  anderer Arbeitsbereich ohne gleichnamigen Server). Was sich geändert hat (Befehl oder nur
-  Umgebung), zeigt die Markierung nicht. Relative Pfade einer Arbeitsbereichs-Config bleiben relativ
-  zum Startordner.
+  anderer Arbeitsbereich ohne gleichnamigen Server). Nur bei Arbeitsbereichs-Kopien sagt die
+  Markierung, ob sich der Befehl geändert hat; welcher Wert neu ist, zeigt sie nie. Relative Pfade
+  einer Arbeitsbereichs-Config bleiben relativ zum Startordner.
 - Ein übernommener Arbeitsbereichs-Server ist kein Projekt-Server des Repositorys mehr: Er startet in
   jedem Arbeitsbereich, in dem das Profil startet, und das Panel zeigt vor dem Kopieren nur seinen Namen,
   nicht seinen Befehl. Darum lässt der Editor nur Server kopieren, die du in Claude für diesen Ordner

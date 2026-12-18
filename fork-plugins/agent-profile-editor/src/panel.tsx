@@ -37,6 +37,7 @@ import {
   loadState,
   saveState,
   staleMcpCopiesOf,
+  staleMcpCopyKeysOf,
   storedDraft,
   usageState,
   weightReadingOf,
@@ -142,6 +143,7 @@ function Editor() {
         weightsKnown={known}
         locale={locale}
         staleSources={staleSources}
+        staleKeys={staleMcpCopyKeysOf(state, stored.baseId)}
         workspace={{ cwd: workspaceCwd, name: state.workspaceName }}
       />
       <Separator />

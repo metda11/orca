@@ -125,6 +125,8 @@ export const MESSAGES_DE: Messages = {
       pending: 'Wird beim Speichern neu kopiert',
       copy: 'Neu kopieren',
       keep: 'Alte Kopie behalten',
+      commandChanged:
+        'Befehl in der .mcp.json geändert (Befehl, Argumente oder URL). Neu kopiert läuft er in jedem Arbeitsbereich, in dem dieses Profil startet: vorher dort prüfen.',
       fromWorkspace: (workspace: string) =>
         `Per Name verglichen mit der .mcp.json von ${workspace}; neu kopieren übernimmt diese Konfiguration`,
       fromPlugin: (plugin: string) =>
