@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useState } from 'react'
 import { UserCog } from 'lucide-react'
-import { useAppStore } from '@/store'
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { useTranslate } from '@/i18n/use-translate'
 import {
   shouldShowProfileChip,
@@ -84,7 +84,7 @@ export function TerminalPaneProfileScope({
   container: HTMLElement
   children: (profileChip: React.JSX.Element | null) => React.ReactNode
 }): React.ReactNode {
-  const status = useAppStore((state) => state.agentStatusByPaneKey.get(paneKey))
+  const status = useAppStoreKey('agentStatusByPaneKey', (byPaneKey) => byPaneKey.get(paneKey))
   const liveSessionId = status?.providerSession?.id
   const binding = useProfilePaneBinding(paneKey, liveSessionId)
   const show = shouldShowProfileChip(binding, liveSessionId)

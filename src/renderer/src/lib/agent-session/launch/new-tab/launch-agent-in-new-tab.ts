@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- Why (fork): the picker's profile plan (#61) tips this upstream file past the limit; splitting an upstream file for it would conflict on every sync. */
 import { refuseAgentTabLaunch, refuseUnavailableAgentTabLaunch } from './launch-agent-tab-refusal'
 import {
   launchNewTabPromptThroughHost,
@@ -270,6 +271,7 @@ function openAgentInNewTab(
       ...profilePlan.spawnEnv(startupPlan.env),
       launchConfig: startupPlan.launchConfig,
       launchAgent: agent,
+      ...(startupPlan.sessionOptions ? { launchSessionOptions: startupPlan.sessionOptions } : {}),
       ...(agentArgs !== undefined ? { agentArgsOverride: agentArgs } : {}),
       ...(startupPlan.startupCommandDelivery
         ? { startupCommandDelivery: startupPlan.startupCommandDelivery }

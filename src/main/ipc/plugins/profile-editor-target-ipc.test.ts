@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const trust = vi.hoisted(() => ({ trusted: false }))
 vi.mock('electron', () => ({ ipcMain: { handle: vi.fn() } }))
-vi.mock('../ui', () => ({ isTrustedUIRenderer: () => trust.trusted }))
+vi.mock('../ui', () => ({ isFullTrustUIRenderer: () => trust.trusted }))
 
 import { answerOfferProfileEditorTarget } from './profile-editor-target-ipc'
 

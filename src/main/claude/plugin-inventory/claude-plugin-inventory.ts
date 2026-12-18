@@ -4,7 +4,7 @@ import { stat } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { isAbsolute, join, resolve } from 'node:path'
 import { readPluginMetadataFile } from '../../skills/discovery/plugin-skill-metadata'
-import { resolveClaudeGlobalConfigFile } from '../configuration/claude-folder-trust-file'
+import { resolveClaudeGlobalConfigFileAsync } from '../configuration/claude-folder-trust-file-async'
 import { claudeManagedSettingsFile } from '../configuration/claude-managed-settings-file'
 import {
   asRecord,
@@ -53,20 +53,12 @@ async function readSources(
   explicit: boolean,
   cwd: string | null
 ): Promise<ClaudePluginInventorySources> {
-  const resolveGlobalConfigFile = (exists: (path: string) => boolean) =>
-    resolveClaudeGlobalConfigFile({
-      env: explicit ? { CLAUDE_CONFIG_DIR: configDir } : {},
-      homeDir: homedir(),
-      style: process.platform === 'win32' ? 'win32' : 'posix',
-      exists
-    })
-  // The only file the resolver probes is the legacy `.config.json`; check it without blocking main.
-  const legacyFile = resolveGlobalConfigFile(() => true)
-  const legacyExists = await stat(legacyFile).then(
-    (entry) => entry.isFile(),
-    () => false
-  )
-  const globalConfigFile = resolveGlobalConfigFile((path) => path === legacyFile && legacyExists)
+  // Claude's own choice between the legacy `.config.json` and `.claude.json`, without blocking main.
+  const globalConfigFile = await resolveClaudeGlobalConfigFileAsync({
+    env: explicit ? { CLAUDE_CONFIG_DIR: configDir } : {},
+    homeDir: homedir(),
+    style: process.platform === 'win32' ? 'win32' : 'posix'
+  })
   const [installedPlugins, globalConfig, managed, serverManaged, ...settings] = await Promise.all([
     readPluginMetadataFile(join(configDir, 'plugins', 'installed_plugins.json')),
     readPluginMetadataFile(globalConfigFile),

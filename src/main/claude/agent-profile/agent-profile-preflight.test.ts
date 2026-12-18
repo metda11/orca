@@ -8,7 +8,7 @@ import { runClaudeProfilePreflight } from './agent-profile-preflight'
 
 const sideload = vi.hoisted(() => ({ disabled: false }))
 vi.mock('../configuration/claude-sideload-policy', () => ({
-  readClaudeSideloadDisabled: () => Promise.resolve(sideload.disabled)
+  isClaudeSideloadingRefused: () => Promise.resolve(sideload.disabled)
 }))
 
 let base: string

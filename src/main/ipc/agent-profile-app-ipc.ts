@@ -11,7 +11,7 @@ import {
 } from '../claude/agent-profile/agent-profile-seed-templates'
 import { readProfilePaneBindings } from '../claude-usage/loadout/profile-run-registry'
 import type { Store } from '../persistence/loading-store/store'
-import { isTrustedUIRenderer } from './ui'
+import { isFullTrustUIRenderer } from './ui'
 
 export function registerAgentProfileAppHandlers(store: Store): void {
   setAgentProfileSeedDir(agentProfileSeedDirIn(app.getPath('userData')))
@@ -21,21 +21,21 @@ export function registerAgentProfileAppHandlers(store: Store): void {
   )
 
   ipcMain.handle('app:getAgentProfileCatalog', async (event) => {
-    if (!isTrustedUIRenderer(event.sender)) {
+    if (!isFullTrustUIRenderer(event.sender)) {
       throw new Error('Access denied: unauthorized sender')
     }
     return loadAgentProfileCatalog(store)
   })
 
   ipcMain.handle('app:getAgentProfilePaneBindings', async (event) => {
-    if (!isTrustedUIRenderer(event.sender)) {
+    if (!isFullTrustUIRenderer(event.sender)) {
       throw new Error('Access denied: unauthorized sender')
     }
     return readProfilePaneBindings(app.getPath('userData'))
   })
 
   ipcMain.handle('app:resetDefaultAgentProfile', async (event, id: unknown) => {
-    if (!isTrustedUIRenderer(event.sender)) {
+    if (!isFullTrustUIRenderer(event.sender)) {
       throw new Error('Access denied: unauthorized sender')
     }
     if (typeof id !== 'string') {

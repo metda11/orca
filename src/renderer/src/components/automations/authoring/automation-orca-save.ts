@@ -24,7 +24,7 @@ import {
   type AutomationDispatchResult
 } from '../hosts/automation-row-action-dispatch'
 import { automationAgentUpdate } from './automation-agent-profile-field'
-import { buildDraftPrecheck, buildDraftSchedule } from './automation-draft-model'
+import { buildDraftPrecheck, buildDraftSchedule, draftEdits } from './automation-draft-model'
 import { buildAutomationRunContextForRepo } from './automation-run-context'
 import { resolveAutomationSetupDecisionForSave } from './automation-setup-decision'
 import { confirmAutomationSaveSetup } from './automation-setup-review'
@@ -90,10 +90,8 @@ export async function saveOrcaAutomation(
     }
   }
 
-  const edited = (key: keyof typeof draft): boolean =>
-    !draftAtOpen || draft[key] !== draftAtOpen[key]
+  const { edited, scheduleEdited } = draftEdits(draft, draftAtOpen)
   const targetEdited = !currentAutomation || local.targetEdited
-  const scheduleEdited = (['preset', 'time', 'dayOfWeek', 'customSchedule'] as const).some(edited)
   const { rrule, missedRunGraceMinutes } = buildDraftSchedule(draft, time)
   const precheck = buildDraftPrecheck(draft)
   const recordedContext =

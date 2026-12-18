@@ -1,9 +1,10 @@
 import { ipcMain } from 'electron'
 import type { PluginService } from '../../plugins/plugin-service'
+import type { IpcHandleRegistrar } from '../lazy-ipc-handle-group'
 import { isProfileEditorPluginKey } from '../../../shared/agent-profile/universe/profile-editor-plugin-key'
 import { profileEditorTarget } from '../../claude/agent-profile/profile-editor-target'
-import { isTrustedUIRenderer } from '../ui'
-import type { MainRendererSender } from '../renderer-requests/main-renderer-sender-trust'
+import { isFullTrustUIRenderer } from '../ui'
+import type { FullTrustRendererSender } from '../renderer-requests/main-renderer-sender-trust'
 
 export const OFFER_PROFILE_EDITOR_TARGET_CHANNEL = 'app:offerProfileEditorTarget'
 
@@ -21,11 +22,11 @@ type OfferDeps = {
  * (`claudePlugins.profileEditorTakeTarget`) and nudges an editor panel that is already open.
  */
 export function answerOfferProfileEditorTarget(
-  sender: MainRendererSender,
+  sender: FullTrustRendererSender,
   profileId: unknown,
   deps: OfferDeps
 ): boolean {
-  if (!isTrustedUIRenderer(sender)) {
+  if (!isFullTrustUIRenderer(sender)) {
     throw new Error('Access denied: unauthorized sender')
   }
   if (!deps.offer(profileId) || typeof profileId !== 'string') {
@@ -39,8 +40,11 @@ export function answerOfferProfileEditorTarget(
   return true
 }
 
-export function registerProfileEditorTargetHandler(pluginService: PluginService): void {
-  ipcMain.handle(OFFER_PROFILE_EDITOR_TARGET_CHANNEL, (event, profileId: unknown) =>
+export function registerProfileEditorTargetHandler(
+  pluginService: PluginService,
+  ipc: IpcHandleRegistrar = ipcMain
+): void {
+  ipc.handle(OFFER_PROFILE_EDITOR_TARGET_CHANNEL, (event, profileId: unknown) =>
     answerOfferProfileEditorTarget(event.sender, profileId, {
       offer: (id) => profileEditorTarget.offer(id),
       pluginKeys: () =>

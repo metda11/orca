@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { answerAgentProfilePreflight } from './agent-profile-preflight-request'
 
 vi.mock('../configuration/claude-sideload-policy', () => ({
-  readClaudeSideloadDisabled: () => Promise.resolve(false)
+  isClaudeSideloadingRefused: () => Promise.resolve(false)
 }))
 
 let base: string

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { ClaudeProfileLoadoutReport } from '../../../../shared/agent-usage/analytics/claude-profile-usage-types'
-import { useAppStore } from '../../store'
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { usageApiForHost } from '../../store/slices/usage/usage-host'
 import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
 import { ClaudeProfileLoadoutRun } from './ClaudeProfileLoadoutRun'
@@ -13,7 +13,7 @@ export function ClaudeProfileLoadoutSection({
 }): React.JSX.Element | null {
   const t = useTranslate()
   const intlLocale = useIntlLocale()
-  const host = useAppStore((state) => state.statsHost)
+  const host = useAppStoreKey('statsHost')
   const [report, setReport] = useState<ClaudeProfileLoadoutReport | null>(null)
 
   useEffect(() => {

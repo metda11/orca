@@ -8,7 +8,7 @@ import type { ClaudePluginInventory } from '../../../shared/claude-plugins/claud
 import { getWslHomeAsync } from '../../wsl/discovery/distro-catalog'
 import { runWslProcess } from '../../wsl/execution/wsl-runner'
 import { buildWslClaudePluginMetadataCommand } from '../../skills/discovery/claude-plugin-skill-sources-wsl'
-import { resolveClaudeGlobalConfigFile } from '../configuration/claude-folder-trust-file'
+import { claudeGlobalConfigCandidates } from '../configuration/claude-folder-trust-file'
 import { assembleClaudePluginInventory } from './claude-plugin-inventory-assemble'
 import type { PluginFolderEntry, PluginFolderFs } from './claude-plugin-folder-fs'
 import {
@@ -206,15 +206,11 @@ export async function readClaudePluginInventoryInWsl(args: {
   }
   const explicit = args.accountHomePath !== null
   const configDir = args.accountHomePath ?? posix.join(home, '.claude')
-  const globalConfig = (exists: (path: string) => boolean) =>
-    resolveClaudeGlobalConfigFile({
-      env: explicit ? { CLAUDE_CONFIG_DIR: configDir } : {},
-      homeDir: home,
-      style: 'posix',
-      exists
-    })
-  const legacyFile = globalConfig(() => true)
-  const mainFile = globalConfig(() => false)
+  const { legacyFile, primaryFile: mainFile } = claudeGlobalConfigCandidates({
+    env: explicit ? { CLAUDE_CONFIG_DIR: configDir } : {},
+    homeDir: home,
+    style: 'posix'
+  })
   const mcpFile = cwd ? posix.join(cwd, '.mcp.json') : null
   const files = [
     posix.join(configDir, 'plugins', 'installed_plugins.json'),

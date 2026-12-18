@@ -9,7 +9,7 @@ import {
 import { resolveAgentProfileLaunchRequest } from './agent-profile-launch-request'
 
 vi.mock('../configuration/claude-sideload-policy', () => ({
-  readClaudeSideloadDisabled: () => Promise.resolve(false)
+  isClaudeSideloadingRefused: () => Promise.resolve(false)
 }))
 
 let root: string | null = null

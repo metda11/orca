@@ -1,7 +1,7 @@
 /* eslint-disable max-lines -- Why (fork): the profile chip (scope, chip-only header) adds about 20 lines to an upstream file that is already near the limit; splitting it would mean rewriting upstream code on every sync. */
 import { TerminalPaneRecentImages } from './TerminalRecentImages'
 import { TerminalPaneProfileScope } from './TerminalPaneProfileChip'
-import { useAppStore } from '@/store'
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 import type { PaneTitleOverlayRect } from './pane-title-overlay-rects'
 import { ImeInput } from '@/lib/text-input/ime/ime-text-field'
 import type { CSSProperties, RefObject } from 'react'
@@ -48,13 +48,13 @@ type TerminalPaneHeaderOverlayProps = {
   showSplitButton?: boolean
   isTabPinned: boolean
   paneCount: number
-  /** Two or more panes showing (not one expanded): every pane gets a reserved header with its derived title. */
-  isSplit: boolean
+  /** Reserved title row with derived title and actions, keeping controls clear of row-one TUI content. */
+  hasPaneHeader: boolean
   activePaneId: number | null | undefined
   chatPaneHeader?: { paneId: number; surface: 'light' | 'dark'; titleBg?: string } | null
   panes: readonly ManagedPane[]
   paneTitles: Readonly<Record<number, string>>
-  /** Split headers cover the pane's restore banner, so they carry its notice instead. */
+  /** Pane headers cover the pane's restore banner, so they carry its notice instead. */
   sessionRestoredBannerPaneIds: SessionRestoredBannerPaneReasons
   paneTitleOverlayRects: Readonly<Record<number, PaneTitleOverlayRect>>
   renamingPaneId: number | null
@@ -95,7 +95,7 @@ export default function TerminalPaneHeaderOverlay({
   showSplitButton = true,
   isTabPinned,
   paneCount,
-  isSplit,
+  hasPaneHeader,
   activePaneId,
   chatPaneHeader = null,
   panes,
@@ -129,9 +129,8 @@ export default function TerminalPaneHeaderOverlay({
   onRenameBlur
 }: TerminalPaneHeaderOverlayProps): React.JSX.Element {
   const t = useTranslate()
-  const recentImagesEnabled = useAppStore(
-    (state) => state.settings?.terminalDroppedImagesPreview !== false
-  )
+  const recentImagesEnabled =
+    useAppStoreKey('settings', (s) => s?.terminalDroppedImagesPreview) !== false
   const tabSources = usePaneHeaderTabSources(tabId, worktreeId)
   const splitRightLabel = t(
     'auto.components.terminal.pane.TerminalContextMenu.20e565d865',
@@ -148,7 +147,14 @@ export default function TerminalPaneHeaderOverlay({
     const overlayRect = paneTitleOverlayRects[pane.id]
     const isActivePane = activePaneId === pane.id
     // Fork: the profile chip keeps its reserved row labelled while the header controls are hidden.
-    if (overlayRect && profileChip && !showAlwaysOnHeaders && !isSplit && !title && !isEditing) {
+    if (
+      overlayRect &&
+      profileChip &&
+      !showAlwaysOnHeaders &&
+      !hasPaneHeader &&
+      !title &&
+      !isEditing
+    ) {
       return (
         <div
           className="pane-title-bar"
@@ -160,9 +166,9 @@ export default function TerminalPaneHeaderOverlay({
       )
     }
     const chatHeader = chatPaneHeader?.paneId === pane.id ? chatPaneHeader : null
-    const isChromeless = showAlwaysOnHeaders && !title && !isEditing && !isSplit
+    const isChromeless = showAlwaysOnHeaders && !title && !isEditing && !hasPaneHeader
     const showHeader =
-      overlayRect && (showAlwaysOnHeaders || isSplit || Boolean(title) || isEditing)
+      overlayRect && (showAlwaysOnHeaders || hasPaneHeader || Boolean(title) || isEditing)
     const closeLabel = terminalPaneCloseLabel(paneCount, t)
     // Titled split panes use X to clear titles; titled single panes still need a close control.
     const showCloseButton =
@@ -183,9 +189,9 @@ export default function TerminalPaneHeaderOverlay({
         {...(isActivePane ? { 'data-active-pane': '' } : {})}
         {...(isChromeless ? { 'data-chromeless': '' } : {})}
         {...(isEditing ? { 'data-editing': '' } : {})}
-        {...(isSplit ? { 'data-split': '' } : {})}
+        {...(hasPaneHeader ? { 'data-pane-header': '' } : {})}
         onPointerDownCapture={
-          title || isEditing || isSplit
+          title || isEditing || hasPaneHeader
             ? (event) => {
                 if (event.target instanceof Node && event.currentTarget.contains(event.target)) {
                   onActivatePaneTitleInteraction(pane.id)
@@ -228,7 +234,7 @@ export default function TerminalPaneHeaderOverlay({
         ) : (
           <>
             <div className="pane-title-main flex min-w-0 flex-1 self-stretch">
-              {isSplit ? (
+              {hasPaneHeader ? (
                 <PaneHeaderTitle
                   tabId={tabId}
                   leafId={pane.leafId}

@@ -1,9 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const trust = vi.hoisted(() => ({ trusted: false }))
-vi.mock('../../ipc/ui', () => ({ isTrustedUIRenderer: () => trust.trusted }))
+vi.mock('../../ipc/ui', () => ({ isFullTrustUIRenderer: () => trust.trusted }))
 vi.mock('../configuration/claude-sideload-policy', () => ({
-  readClaudeSideloadDisabled: () => Promise.resolve(false)
+  isClaudeSideloadingRefused: () => Promise.resolve(false)
 }))
 
 import { answerAgentProfilePreflightIpc } from './agent-profile-preflight-request'

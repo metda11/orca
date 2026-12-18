@@ -32,7 +32,8 @@ export function resolveAgentProfileSpawnRuntime(args: {
         args.settings,
         spawn.projectRuntime,
         spawn.shellOverride,
-        process.env.COMSPEC || 'powershell.exe'
+        // Same options as the window spawn's preflight (resolvePtySpawnStartupTarget).
+        { deferGitBashFallback: true }
       )
     }
   } catch (error) {

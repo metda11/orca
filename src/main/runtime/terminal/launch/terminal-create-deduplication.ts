@@ -156,7 +156,8 @@ export abstract class OrcaRuntimeWithTerminalCreateDeduplication extends OrcaRun
       ptyId: session.id,
       worktreeId,
       title: session.title || null,
-      surface: 'background'
+      surface: 'background',
+      isReattach: true
     }
   }
 
@@ -196,6 +197,7 @@ export abstract class OrcaRuntimeWithTerminalCreateDeduplication extends OrcaRun
     } else if (followup) {
       void this.deliverStartupFollowup(terminal.handle, followup, {
         terminalCreation: terminal,
+        assertBeforePromptWrite: followup.assertBeforePromptWrite,
         ...(opts.signal ? { signal: opts.signal } : {})
       }).then(followup.onSettled)
     }

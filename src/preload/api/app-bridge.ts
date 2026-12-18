@@ -1,4 +1,5 @@
 import { ipcRenderer } from 'electron'
+import { subscribeToIpc } from './subscribe-to-ipc'
 import type { AppIdentity } from '../../shared/app-lifecycle/identity/app-identity'
 import type { MacosUpgradeSupport } from '../../shared/updater/requirements/macos-upgrade-support'
 import type { AgentProfilePreflightFinding } from '../../shared/agent-profile/agent-profile-preflight'
@@ -36,8 +37,7 @@ export const appApi = {
   onProfileStateSaveDelayChanged: (callback: (delayed: boolean) => void): (() => void) => {
     const listener = (_event: Electron.IpcRendererEvent, delayed: boolean): void =>
       callback(delayed === true)
-    ipcRenderer.on('app:profileStateSaveDelayChanged', listener)
-    return () => ipcRenderer.removeListener('app:profileStateSaveDelayChanged', listener)
+    return subscribeToIpc('app:profileStateSaveDelayChanged', listener)
   },
   getIdentity: (): Promise<AppIdentity> => ipcRenderer.invoke('app:getIdentity'),
   getWindowsAdministratorStatus: (): Promise<boolean | null> =>
@@ -76,16 +76,14 @@ export const appApi = {
     onProgress: (callback: (status: BunAotRuntimeStatus) => void): (() => void) => {
       const listener = (_event: Electron.IpcRendererEvent, status: BunAotRuntimeStatus): void =>
         callback(status)
-      ipcRenderer.on(BUN_AOT_RUNTIME_PROGRESS_CHANNEL, listener)
-      return () => ipcRenderer.removeListener(BUN_AOT_RUNTIME_PROGRESS_CHANNEL, listener)
+      return subscribeToIpc(BUN_AOT_RUNTIME_PROGRESS_CHANNEL, listener)
     }
   },
   isInstalledBundleReplaced: (): Promise<boolean> =>
     ipcRenderer.invoke('app:isInstalledBundleReplaced'),
   onRestartRequested: (callback: () => void): (() => void) => {
     const listener = (): void => callback()
-    ipcRenderer.on('app:restartRequested', listener)
-    return () => ipcRenderer.removeListener('app:restartRequested', listener)
+    return subscribeToIpc('app:restartRequested', listener)
   },
   quit: (): Promise<void> => ipcRenderer.invoke('app:quit'),
   reload: (): Promise<void> => invokeRendererRequestedReload(),
@@ -111,8 +109,7 @@ export const appApi = {
   onStructuredAgentSessionsHeldChanged: (callback: (held: boolean) => void): (() => void) => {
     const listener = (_event: Electron.IpcRendererEvent, held: boolean): void =>
       callback(held === true)
-    ipcRenderer.on('app:structuredAgentSessionsHeldChanged', listener)
-    return () => ipcRenderer.removeListener('app:structuredAgentSessionsHeldChanged', listener)
+    return subscribeToIpc('app:structuredAgentSessionsHeldChanged', listener)
   },
   recoverLegacyWorkerTerminalsForRendererStartup: (options?: {
     afterReconnect?: boolean
@@ -130,8 +127,7 @@ export const appApi = {
   onKeyboardLayoutChanged: (callback: (event: KeyboardLayoutChangeEvent) => void): (() => void) => {
     const listener = (_event: Electron.IpcRendererEvent, event: KeyboardLayoutChangeEvent): void =>
       callback(event)
-    ipcRenderer.on(KEYBOARD_LAYOUT_CHANGED_CHANNEL, listener)
-    return () => ipcRenderer.removeListener(KEYBOARD_LAYOUT_CHANGED_CHANNEL, listener)
+    return subscribeToIpc(KEYBOARD_LAYOUT_CHANGED_CHANNEL, listener)
   },
   setUnreadDockBadgeCount: (count: number): Promise<void> =>
     ipcRenderer.invoke('app:setUnreadDockBadgeCount', count),

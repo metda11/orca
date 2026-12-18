@@ -15,6 +15,9 @@ import type { AutomationRunUsage } from '../../shared/automations/history/automa
 import type { AutomationUsageInput } from '../../shared/backend/backend-service-contract'
 import type { UsageStoreHost } from '../usage/usage-store-host'
 import type { ClaudeUsagePersistedState } from './types'
+import type { UsageTodayTotals } from '../usage/provider-lifecycle/usage-provider-store-contract'
+import { formatLocalDay } from '../usage/reporting/range-query/usage-calendar-range'
+import { dailyRowsFrom } from '../usage/reporting/range-query/usage-scope-filters'
 import {
   scanClaudeUsageFilesViaWorker,
   splitUsageCacheFileViaWorker
@@ -24,7 +27,12 @@ import { readClaudeTranscriptLoadout } from './loadout/claude-transcript-loadout
 import { buildProfileLoadoutReport } from './loadout/profile-loadout-report'
 import { readProfileRuns } from './loadout/profile-run-registry'
 import { listClaudeTranscriptFiles } from './transcript-file-discovery'
-import { buildBreakdown, buildDaily, buildSummary } from './claude-usage-report-aggregation'
+import {
+  buildBreakdown,
+  buildDaily,
+  buildSummary,
+  priceClaudeDailyRows
+} from './claude-usage-report-aggregation'
 import { buildRecentSessions } from './claude-usage-session-rows'
 import { resolveAutomationRunUsage } from './claude-usage-automation-attribution'
 import {
@@ -116,6 +124,22 @@ export class ClaudeUsageStore extends UsageProviderStoreLifecycle<
   async getSummary(scope: ClaudeUsageScope, range: ClaudeUsageRange): Promise<ClaudeUsageSummary> {
     await this.refresh(false)
     return buildSummary(this.state, scope, range)
+  }
+
+  /** Today's spend for the status bar: reads only today's day-sorted rows, never sessions. */
+  async getTodayTotals(): Promise<UsageTodayTotals | null> {
+    await this.refresh(false)
+    // Tracking may turn off while the refresh scan runs.
+    if (!this.state.scanState.enabled) {
+      return null
+    }
+    const day = formatLocalDay(new Date())
+    const rows = dailyRowsFrom(this.state.dailyAggregates, day)
+    let tokens = 0
+    for (const row of rows) {
+      tokens += row.inputTokens + row.outputTokens + row.cacheReadTokens + row.cacheWriteTokens
+    }
+    return { day, tokens, ...priceClaudeDailyRows(rows) }
   }
 
   async getDaily(

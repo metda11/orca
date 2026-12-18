@@ -6,7 +6,7 @@ import { readProfileRuns } from '../../claude-usage/loadout/profile-run-registry
 import { prepareAgentProfileForPtySpawn } from './agent-profile-spawn-preparation'
 
 vi.mock('../configuration/claude-sideload-policy', () => ({
-  readClaudeSideloadDisabled: () => Promise.resolve(false)
+  isClaudeSideloadingRefused: () => Promise.resolve(false)
 }))
 
 const plugin = (id: string, scope: 'user' | 'synced') => ({

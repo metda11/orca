@@ -14,7 +14,7 @@ import {
 } from './automation-agent-profile-launch'
 
 vi.mock('../../claude/configuration/claude-sideload-policy', () => ({
-  readClaudeSideloadDisabled: () => Promise.resolve(false)
+  isClaudeSideloadingRefused: () => Promise.resolve(false)
 }))
 
 let root: string | null = null

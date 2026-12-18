@@ -9,7 +9,7 @@ import {
   type AgentProfilePreflightInputs
 } from '../../../shared/agent-profile/agent-profile-preflight'
 import { readClaudePluginInventory } from '../plugin-inventory/claude-plugin-inventory'
-import { readClaudeSideloadDisabled } from '../configuration/claude-sideload-policy'
+import { isClaudeSideloadingRefused } from '../configuration/claude-sideload-policy'
 
 const AGENT_HEAD_BYTES = 2048
 
@@ -82,7 +82,9 @@ export async function runClaudeProfilePreflight(args: {
     needsInventory
       ? readClaudePluginInventory({ accountHomePath: null, cwd: args.cwd })
       : Promise.resolve(null),
-    needsSideload ? readClaudeSideloadDisabled() : Promise.resolve(false)
+    needsSideload
+      ? isClaudeSideloadingRefused({ env: args.env ?? process.env })
+      : Promise.resolve(false)
   ])
   const env = args.env ?? process.env
   const inputs: AgentProfilePreflightInputs = {
