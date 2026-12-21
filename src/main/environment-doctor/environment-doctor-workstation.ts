@@ -128,7 +128,7 @@ async function checkRequirement(
     }
     case 'path-entry': {
       const wanted = normalizePathEntry(entry.entry, deps)
-      return deps.pathEntries().some((part) => normalizePathEntry(part, deps) === wanted)
+      return (await deps.pathEntries()).some((part) => normalizePathEntry(part, deps) === wanted)
         ? check('workstation', id, 'pass', `${label}: ${entry.entry} is on PATH.`)
         : missing(`${label}: ${entry.entry} is not on PATH.`)
     }

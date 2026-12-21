@@ -17,7 +17,7 @@ function parseWslUncPath(path) {
     return null;
   }
   const normalized = path.includes("\\") ? path.replace(/\\/g, "/") : path;
-  const match = normalized.match(/^\/\/(wsl\.localhost|wsl\$)\/([^/]+)(\/.*)?$/i);
+  const match = normalized.match(/^\/\/(?:[?.]\/UNC\/)?(wsl\.localhost|wsl\$)\/([^/]+)(\/.*)?$/i);
   if (!match) {
     return null;
   }

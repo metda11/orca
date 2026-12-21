@@ -30,7 +30,8 @@ import type { PreparedCodexResumeHome } from '../host-env/codex-resume'
 
 async function replacePty(
   ctx: ReturnType<typeof createPtyIpcSpawnState>,
-  replacesPtyId: string
+  replacesPtyId: string,
+  validateAttach: (id: string) => void
 ): Promise<{ prepared: PreparedCodexResumeHome | null } | null> {
   const { deps, args } = ctx
   const resumesAgent =
@@ -38,6 +39,7 @@ async function replacePty(
   const stop = async () => {
     ctx.replacedPaneOwner = await stopReplacedPaneOwner(deps, {
       replacesPtyId,
+      validateAttach,
       paneKey: resolveEarlyPaneKey(args),
       worktreeId: args.worktreeId,
       connectionId: args.connectionId,
@@ -60,42 +62,67 @@ async function replacePty(
   })
 }
 
-export async function runPtyIpcSpawn(deps: PtySpawnIpcDeps, ipcRequest: PtySpawnIpcArgs) {
+export async function runPtyIpcSpawn(
+  deps: PtySpawnIpcDeps,
+  ipcRequest: PtySpawnIpcArgs,
+  deferredStartupPromise?: Promise<void>,
+  mayAttach?: (id: string) => boolean
+) {
   // Fork: the profile id leaves the env here, before state, admission, plugin hook or the agent see it.
   const { profileId, request } = takeAgentProfileSpawnEnv(ipcRequest)
   const args = { ...request, sessionId: normalizePtySpawnSessionId(request.sessionId) }
   const ctx = createPtyIpcSpawnState(deps, args)
+  ctx.deferredStartupPromise = deferredStartupPromise
+  const validateAttach = (ptyId: string | undefined): void => {
+    if (mayAttach && (!ptyId || !mayAttach(ptyId))) {
+      throw new Error('terminal_pane_owner_changed')
+    }
+  }
+  const validateRestore = () => {
+    if (args.sessionId) {
+      validateAttach(args.sessionId)
+    }
+  }
+  validateRestore()
   const admit = () => {
     triggerPtySpawnPushTargetMaterialization(deps, args)
     return checkPtyIpcLaunchPane(ctx)
   }
   const admission = args.replacesPtyId === undefined ? admit() : undefined
+  let plannedAgentAndPlugin = false
   const outcome = await runPtySpawn({
     state: ctx,
     admission,
     prepare: async () => {
-      ctx.earlyStablePaneOwner = excludeReplacedPaneOwner(
-        resolveStablePaneOwner(
-          deps.runtime,
-          deps.store,
-          resolveEarlyPaneKey(ctx.args),
-          ctx.args.worktreeId,
-          ctx.args.connectionId
-        ),
-        ctx.replacedPaneOwner
-      )
-      ctx.earlyWorktreeId = ctx.args.worktreeId
-      if (ctx.args.agentLaunch !== undefined) {
-        await planPaneAgentLaunch(ctx)
-      }
-      if (!ctx.earlyStablePaneOwner) {
-        const planned = ctx.args.command
-        ctx.args = await applyAgentLaunchPluginHook(ctx.args, deps.runtime)
-        // A plugin's own command may not apply the planned options.
-        if (ctx.args.command !== planned) {
-          ctx.launchSessionOptions = undefined
+      if (!plannedAgentAndPlugin) {
+        plannedAgentAndPlugin = true
+        ctx.earlyStablePaneOwner = excludeReplacedPaneOwner(
+          resolveStablePaneOwner(
+            deps.runtime,
+            deps.store,
+            resolveEarlyPaneKey(ctx.args),
+            ctx.args.worktreeId,
+            ctx.args.connectionId
+          ),
+          ctx.replacedPaneOwner
+        )
+        ctx.earlyWorktreeId = ctx.args.worktreeId
+        if (ctx.args.agentLaunch !== undefined) {
+          await planPaneAgentLaunch(ctx)
+        }
+        if (!ctx.earlyStablePaneOwner) {
+          const planned = ctx.args.command
+          ctx.args = await applyAgentLaunchPluginHook(ctx.args, deps.runtime)
+          // A plugin's own command may not apply the planned options.
+          if (ctx.args.command !== planned) {
+            ctx.launchSessionOptions = undefined
+          }
         }
       }
+      if (ctx.deferredStartupPromise) {
+        await ctx.deferredStartupPromise
+      }
+      validateRestore()
       // Fork: the preflight spawns with the PTY the profile step checked (#143).
       const profilePty = ctx.earlyStablePaneOwner
         ? undefined
@@ -109,10 +136,13 @@ export async function runPtyIpcSpawn(deps: PtySpawnIpcDeps, ipcRequest: PtySpawn
       await preparePtyIpcSpawnPreflight(ctx, profilePty)
       await assemblePtyIpcSpawnEnv(ctx)
       await preparePtyIpcQoderCommand(ctx)
-      await buildPtyIpcSpawnOptions(ctx)
+      await buildPtyIpcSpawnOptions(ctx, validateRestore)
     },
     facts: () => ({
       validateDispatch: () => {
+        if (args.sessionId || attachOnlyViewOf(ctx.args)) {
+          validateAttach(ctx.spawnOptions.sessionId)
+        }
         ctx.paneAgentLaunch?.refuseIfClosed()
 
         refuseClosedPaneSpawn(deps.store, ctx.args.tabId, ctx.args.leafId)
@@ -158,13 +188,18 @@ export async function runPtyIpcSpawn(deps: PtySpawnIpcDeps, ipcRequest: PtySpawn
     releaseHiddenMark: () => {
       if (ctx.preSpawnHiddenMarkId !== null) {
         deps.transitionSpawnHiddenRendererPtyDeliveryState(ctx.preSpawnHiddenMarkId, false)
+        ctx.preSpawnHiddenMarkId = null
       }
     },
-    adoption: () => ({ renderer: true, keepAbsentBinding: keepsAbsentBindingForSwap(ctx) }),
+    adoption: () => ({
+      renderer: true,
+      validateAttach,
+      keepAbsentBinding: keepsAbsentBindingForSwap(ctx)
+    }),
     ...(args.replacesPtyId !== undefined
       ? {
           replace: async () => {
-            const preparedCodexRestart = await replacePty(ctx, args.replacesPtyId!)
+            const preparedCodexRestart = await replacePty(ctx, args.replacesPtyId!, validateAttach)
             if (preparedCodexRestart) {
               // This spawn already prepared the home under the replacement reservation.
               ctx.deps = { ...deps, prepareCodexResumeHome: () => preparedCodexRestart.prepared }
@@ -174,6 +209,9 @@ export async function runPtyIpcSpawn(deps: PtySpawnIpcDeps, ipcRequest: PtySpawn
         }
       : {})
   })
+  if (attachOnlyViewOf(args) || outcome.result.isReattach) {
+    validateAttach(outcome.result.id)
+  }
   if (ctx.codexResumeLaunch.codexResumeHome?.windowsRestartKeptOldAccount && outcome.result.id) {
     rememberWindowsFallbackLockProvenPty(outcome.result.id)
   }
