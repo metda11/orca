@@ -37,6 +37,7 @@ vi.mock('@/components/terminal-pane/render-health/recovery/terminal-pane-recover
 }))
 vi.mock('@/runtime/rpc/calls/runtime-rpc-call', () => ({ callRuntimeRpc: vi.fn() }))
 
+import { useAppStore } from '@/store'
 import { initializePaneConnectionContext } from '@/components/terminal-pane/pty-connection/pane-connection-context'
 import { bindDeferredColdRestoreAndSnapshot } from '@/components/terminal-pane/pty-connection/deferred-cold-restore-and-snapshot'
 import { buildPaneTransportOptions } from '@/components/terminal-pane/pty-connection/pane-transport-options'
@@ -64,7 +65,8 @@ function paneSession(startupEnv: Record<string, string> | undefined): ConnectPan
     paneStartup: startupEnv ? { command: 'claude', env: startupEnv } : null,
     getSleepingRecordForPane: () => null
   } as unknown as ConnectPanePtySession
-  initializePaneConnectionContext(session)
+  // Like connect-pane-pty.ts: the context reads the store state it is created with.
+  initializePaneConnectionContext(session, useAppStore.getState())
   bindDeferredColdRestoreAndSnapshot(session)
   return session
 }

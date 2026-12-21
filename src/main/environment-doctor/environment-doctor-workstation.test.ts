@@ -18,7 +18,7 @@ function makeDeps(
     isDirectory: async () => true,
     freeBytes: async () => null,
     readWorkstationRequirements: async () => JSON.stringify(requirements),
-    pathEntries: () => ['/usr/bin'],
+    pathEntries: async () => ['/usr/bin'],
     homeDir: '/home/dev',
     runSetupScript: async () => ({ code: 0, stdout: '', stderr: '', timedOut: false }),
     ...overrides
