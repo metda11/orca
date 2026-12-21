@@ -7,7 +7,7 @@ import {
 import type { Store } from '../../persistence/loading-store/store'
 import { clearAutomationDispatchTokens } from '../ownership/dispatch-tokens'
 import type { AutomationRunCompletionWatcher } from '../observation/run-completion-watcher'
-import type { AutomationRunWriter } from './run-writer'
+import type { AutomationRunWriter, OnRunAccepted } from './run-writer'
 import { writeAutomationRunUsage } from './run-usage-collection'
 
 /** Record a dispatch result, then start or stop watching the run and collect its usage once it is final. */
@@ -19,10 +19,11 @@ export async function settleAutomationDispatchResult(
     claudeUsage: AutomationUsageClient | null
     codexUsage: AutomationUsageClient | null
   },
-  result: AutomationDispatchResult
+  result: AutomationDispatchResult,
+  onAccepted?: OnRunAccepted
 ): Promise<AutomationRun> {
   const { completionWatcher, ...usageDeps } = deps
-  const { run, committed } = await deps.runs.commitRun(result)
+  const { run, committed } = await deps.runs.commitRun(result, onAccepted)
   if (!committed) {
     return run
   }

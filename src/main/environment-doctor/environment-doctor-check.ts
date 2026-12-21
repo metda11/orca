@@ -37,7 +37,7 @@ export type EnvironmentDoctorDeps = {
   /** Raw JSON of the workstation target list, or null when none is configured (the group is then skipped). */
   readWorkstationRequirements: () => Promise<string | null>
   /** Entries of the PATH the probes run with. */
-  pathEntries: () => string[]
+  pathEntries: () => Promise<string[]>
   homeDir: string
   /** Runs scripts.setup the way Orca's setup runner does; only called with runSetup. */
   runSetupScript: (args: {
