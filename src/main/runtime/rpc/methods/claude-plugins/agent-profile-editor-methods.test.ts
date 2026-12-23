@@ -4,8 +4,10 @@ import {
   PROFILE_EDITOR_CATALOG_METHOD as catalogMethod,
   PROFILE_EDITOR_MCP_COPIES_METHOD as copiesMethod,
   PROFILE_EDITOR_RESET_DEFAULT_METHOD as resetMethod,
-  PROFILE_EDITOR_SAVE_METHOD as saveMethod
+  PROFILE_EDITOR_SAVE_METHOD as saveMethod,
+  PROFILE_EDITOR_TAKE_TARGET_METHOD as takeTargetMethod
 } from './agent-profile-editor-methods'
+import { profileEditorTarget } from '../../../../claude/agent-profile/profile-editor-target'
 import { DEFAULT_AGENT_PROFILES } from '../../../../../shared/agent-profile/default-agent-profiles'
 
 const SECRET: ClaudeAgentProfile = {
@@ -199,5 +201,12 @@ describe('profile editor RPC methods', () => {
     expect(
       await resetMethod.handler(resetMethod.params.parse({ id: 'orca-plan' }), readOnly.ctx)
     ).toEqual({ ok: false, reason: 'unavailable' })
+  })
+  it('hands the worker the target the picker offered, once, through the same slot', async () => {
+    const { ctx } = fakeContext([])
+    expect(profileEditorTarget.offer('worker')).toBe(true)
+    const params = takeTargetMethod.params.parse({})
+    expect(await takeTargetMethod.handler(params, ctx)).toEqual({ profileId: 'worker' })
+    expect(await takeTargetMethod.handler(params, ctx)).toEqual({ profileId: null })
   })
 })
