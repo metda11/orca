@@ -5,7 +5,7 @@ import { useAppStoreKey } from '@/store/use-app-store-keys'
 import type { PaneTitleOverlayRect } from './pane-title-overlay-rects'
 import { ImeInput } from '@/lib/text-input/ime/ime-text-field'
 import type { CSSProperties, RefObject } from 'react'
-import { MessageSquarePlus, SquareSplitVertical, SquareTerminal, X } from 'lucide-react'
+import { MessageSquarePlus, SquareTerminal, X } from 'lucide-react'
 import type { ManagedPane } from '@/lib/pane-manager/pane-manager-types'
 import type { PaneManager } from '@/lib/pane-manager/pane-manager'
 import { Button } from '@/components/ui/button'
@@ -21,6 +21,7 @@ import { TerminalPaneHeaderDropSurface } from '../input/file-drop/TerminalPaneHe
 import { TerminalPaneResumeInChatButton } from '../chat/TerminalPaneResumeInChatButton'
 import { makePaneKey } from '../../../../../shared/workspace-layout/stable-pane-id'
 import { NativeChatSettingsButton } from '../../native-chat/appearance/NativeChatSettingsButton'
+import { TerminalPaneSplitButton } from './TerminalPaneSplitButton'
 import { PaneHeaderTitle } from './PaneHeaderTitle'
 import { usePaneHeaderTabSources } from './use-pane-header-title'
 import {
@@ -132,10 +133,6 @@ export default function TerminalPaneHeaderOverlay({
   const recentImagesEnabled =
     useAppStoreKey('settings', (s) => s?.terminalDroppedImagesPreview) !== false
   const tabSources = usePaneHeaderTabSources(tabId, worktreeId)
-  const splitRightLabel = t(
-    'auto.components.terminal.pane.TerminalContextMenu.20e565d865',
-    'Split Terminal Right'
-  )
 
   const renderPaneHeader = (
     pane: ManagedPane,
@@ -177,7 +174,7 @@ export default function TerminalPaneHeaderOverlay({
     if (!showHeader || !overlayRect) {
       return null
     }
-
+    const canDrag = paneCount > 1 || (hasPaneHeader && !isTabPinned)
     return (
       <TerminalPaneHeaderDropSurface
         destination={{ pane, tabId, worktreeId, cwd, managerRef, paneTransportsRef }}
@@ -244,6 +241,7 @@ export default function TerminalPaneHeaderOverlay({
                   folderPath={cwd}
                   tabSources={tabSources}
                   notice={restoredNotice(sessionRestoredBannerPaneIds, pane.id)}
+                  onBeginPaneDrag={canDrag ? onBeginPaneDrag : undefined}
                   onStartRename={onStartRename}
                 />
               ) : title ? (
@@ -260,7 +258,7 @@ export default function TerminalPaneHeaderOverlay({
                   {title}
                 </button>
               ) : null}
-              {paneCount > 1 && !isChromeless && (
+              {canDrag && !isChromeless && (
                 <div
                   className="pane-title-drag-handle"
                   aria-hidden="true"
@@ -333,28 +331,11 @@ export default function TerminalPaneHeaderOverlay({
                   />
                 ) : null}
                 {showSplitButton ? (
-                  <Tooltip>
-                    <TooltipTrigger asChild>
-                      <Button
-                        type="button"
-                        variant="pane-title"
-                        size="icon-xs"
-                        data-contextual-tour-target={
-                          isActivePane ? 'terminal-pane-split-target' : undefined
-                        }
-                        aria-label={splitRightLabel}
-                        onClick={(event) => {
-                          event.stopPropagation()
-                          onSplitPane(pane, 'vertical')
-                        }}
-                      >
-                        <SquareSplitVertical className="size-3" />
-                      </Button>
-                    </TooltipTrigger>
-                    <TooltipContent side="bottom" sideOffset={4}>
-                      {splitRightLabel}
-                    </TooltipContent>
-                  </Tooltip>
+                  <TerminalPaneSplitButton
+                    isActivePane={isActivePane}
+                    side={overlayRect.splitSide}
+                    onSplit={(direction) => onSplitPane(pane, direction)}
+                  />
                 ) : null}
                 {title ? (
                   <Tooltip>
