@@ -23,6 +23,7 @@ import { readAgentMenuTerminalPending } from './agent-menu-launch-facts'
 import { useProfileStartChoice } from '@/components/agent-profile/profile-start-choice'
 import { pickedProfileLaunchArgs } from '@/components/agent-profile/profile-start-scope'
 import { agentPickerLaunchInputsForPickedProfile } from '@/components/agent-profile/profile-picker-launch-inputs'
+import { botChatDefaults } from '../../terminal/keyboard-shortcuts/agent-tab-shortcut-launch'
 
 export type QuickLaunchAgentMenuItemsProps = {
   worktreeId: string
@@ -105,7 +106,8 @@ export function useTabAgentMenuLaunch({
               },
               pickerEntry
             )
-          : {}),
+          : // Like the New Agent shortcut, a bot home's chat starts on the bot's saved choices.
+            { chatSessionOptions: botChatDefaults(worktreeId, agent) }),
         worktreeId,
         groupId,
         ...pickedProfileLaunchArgs(),
