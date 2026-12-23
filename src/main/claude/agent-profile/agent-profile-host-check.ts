@@ -1,6 +1,5 @@
-import { isWslShellName } from '../../../shared/shell/launch/local-windows-terminal-runtime'
-import { isWslUncPath } from '../../../shared/file-access/wsl-paths'
 import type { AgentLaunchRuntime } from '../../../shared/agent-launch/startup/agent-launch-runtime'
+import { agentProfileRuntimeRunsElsewhere } from '../../../shared/agent-profile/agent-profile-local-runtime'
 import { AgentProfileLaunchError } from '../../../shared/agent-profile/claude-profile-startup-args'
 
 /** Why: the profile files sit in this machine's userData, which a WSL agent cannot read. */
@@ -13,11 +12,8 @@ export function assertAgentProfileHostIsLocal(args: {
   if (runtime instanceof Error) {
     return
   }
-  if (
-    isWslShellName(runtime.pty.shellOverride) ||
-    runtime.platform !== process.platform ||
-    (cwd && isWslUncPath(cwd))
-  ) {
+  // Same verdict as the renderer's check before a tab opens (#130).
+  if (agentProfileRuntimeRunsElsewhere(runtime, cwd, process.platform)) {
     throw new AgentProfileLaunchError('agent_profile_host_unsupported')
   }
 }

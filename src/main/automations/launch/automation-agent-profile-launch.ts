@@ -8,7 +8,14 @@ import {
   type AgentProfileLaunchRequest
 } from '../../../shared/agent-profile/claude-profile-startup-args'
 import { makePaneKey } from '../../../shared/workspace-layout/stable-pane-id'
+import type { AgentLaunchRuntime } from '../../../shared/agent-launch/startup/agent-launch-runtime'
 import { resolveAgentProfileLaunchRequest } from '../../claude/agent-profile/agent-profile-launch-request'
+import {
+  resolveAgentProfileLaunchRuntime,
+  resolveNewWorktreeAgentProfileLaunchRuntime
+} from '../../claude/agent-profile/agent-profile-launch-runtime'
+import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
+import type { TerminalWorkspaceLaunchScope } from '../../runtime/orchestration/terminal-authority/structured-sessions/runtime-legacy-worker-terminal-recovery-types'
 import { AutomationRunLaunchError } from './automation-launch'
 
 /** Run failure for a start that cannot carry the profile; a run without it would do less than configured. */
@@ -25,6 +32,21 @@ export function automationProfilePaneKey(
   automation: Pick<Automation, 'agentProfileId'>
 ): string | undefined {
   return automation.agentProfileId ? makePaneKey(randomUUID(), randomUUID()) : undefined
+}
+
+/**
+ * The runtime a run's terminal will start Claude in: the existing workspace's, else the new
+ * worktree's, resolved only when the run has a profile to check it against (#129).
+ */
+export function automationProfileLaunchRuntime(
+  runtime: Pick<OrcaRuntimeService, 'requireStore'>,
+  existingScope: TerminalWorkspaceLaunchScope | undefined,
+  repo: Repo
+): () => AgentLaunchRuntime | Error {
+  return () =>
+    existingScope
+      ? resolveAgentProfileLaunchRuntime(runtime.requireStore(), existingScope)
+      : resolveNewWorktreeAgentProfileLaunchRuntime(runtime.requireStore(), repo)
 }
 
 /**
@@ -45,6 +67,8 @@ export async function prepareAutomationAgentProfile(args: {
   userDataDir?: string
   /** From `automationProfilePaneKey`; the terminal must start in exactly this pane. */
   paneKey?: string
+  /** From `automationProfileLaunchRuntime`; a WSL runtime refuses the run before anything is written. */
+  launchRuntime: () => AgentLaunchRuntime | Error
 }): Promise<AgentProfileLaunchRequest | undefined> {
   const { automation, repo, cwd } = args
   const id = automation.agentProfileId
@@ -58,6 +82,7 @@ export async function prepareAutomationAgentProfile(args: {
       repo,
       cwd,
       settings: args.settings,
+      launchRuntime: args.launchRuntime,
       ...(args.paneKey ? { paneKey: args.paneKey } : {}),
       ...(args.userDataDir ? { userDataDir: args.userDataDir } : {})
     })

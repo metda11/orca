@@ -1,6 +1,7 @@
 import { translate } from '@/i18n/i18n'
 import type { Translate } from '@/i18n/use-translate'
 import type { AgentProfileLaunchError } from '../../../../../../shared/agent-profile/claude-profile-startup-args'
+import { AGENT_PROFILE_REFUSAL_MESSAGES } from '../../../../../../shared/agent-profile/agent-profile-refusal-copy'
 
 /**
  * A refused profile start without findings, in the UI language: the picker's error line and the
@@ -34,6 +35,20 @@ export function agentProfileRefusalText(
         'The agent profile failed its preflight check.'
       )
   }
+}
+
+/**
+ * A refusal main sent as its bare code, in the UI language; undefined for any other text. Why:
+ * main refuses a start whose tab is already open at `pty:spawn` (#140) and knows no renderer
+ * language, so its `AgentProfileLaunchError` carries only the code (findings stay main's words).
+ */
+export function agentProfileRefusalTextForMessage(
+  message: string,
+  t: Translate = translate
+): string | undefined {
+  return Object.hasOwn(AGENT_PROFILE_REFUSAL_MESSAGES, message)
+    ? agentProfileRefusalText(message as AgentProfileLaunchError['code'], t)
+    : undefined
 }
 
 /** A terminal start that would open a chat: a profile only applies to a terminal. */

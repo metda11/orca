@@ -23,7 +23,7 @@ vi.mock('./automation-existing-workspace', () => ({
   requireWorkspaceId: (automation: { workspaceId?: string }) => automation.workspaceId,
   resolveLocalExistingWorkspace: async () => ({
     managedWorktree: { id: 'wt-1', path: '/work', displayName: 'Work' },
-    scope: { folderWorkspace: null }
+    scope: { id: 'wt-1', path: 'C:\\work', connectionId: null, repo: null, folderWorkspace: null }
   })
 }))
 vi.mock('./automation-workspace-create', () => ({
@@ -70,7 +70,10 @@ const runtime = {
     worktree: { id: 'wt-new', displayName: 'New' },
     startupTerminal: { handle: 'h-new', paneKey: 'tab:leaf' }
   })),
-  launchAgentTerminal: vi.fn(async () => ({ handle: 'h-existing', paneKey: 'tab:leaf' }))
+  launchAgentTerminal: vi.fn(async () => ({ handle: 'h-existing', paneKey: 'tab:leaf' })),
+  requireStore: () => ({
+    getSettings: () => ({ terminalWindowsShell: 'wsl.exe', workspaceDir: 'C:\\worktrees' })
+  })
 }
 
 function launch(
@@ -158,6 +161,23 @@ describe('automation terminal launch with a profile', () => {
     expect(recordedPaneKey(0)).not.toBe(recordedPaneKey(1))
     expect(startedPaneKeys()).toEqual([recordedPaneKey(0), recordedPaneKey(1)])
   })
+
+  it.each(['new_per_run', 'existing'] as const)(
+    'checks the runtime the terminal will run in before the profile is written (%s, #129)',
+    async (mode) => {
+      await launch(mode)
+
+      const launchRuntime = prepare.mock.calls[0]?.[0]?.launchRuntime
+      // Why stubbed: the Windows shell setting only applies on a Windows host; every OS runs this test.
+      const platform = Object.getOwnPropertyDescriptor(process, 'platform')!
+      Object.defineProperty(process, 'platform', { value: 'win32' })
+      try {
+        expect(launchRuntime?.()).toMatchObject({ pty: { shellOverride: 'wsl.exe' } })
+      } finally {
+        Object.defineProperty(process, 'platform', platform)
+      }
+    }
+  )
 
   it.each(['new_per_run', 'existing'] as const)(
     'leaves the pane to the runtime without a profile (%s)',

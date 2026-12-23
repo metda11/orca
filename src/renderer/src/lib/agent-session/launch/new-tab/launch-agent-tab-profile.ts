@@ -8,6 +8,7 @@ import type { ClaudeAgentProfile } from '../../../../../../shared/agent-profile/
 import { withAgentProfileSpawnEnv } from '../../../../../../shared/agent-profile/agent-profile-spawn-carrier'
 import { readEffectiveAgentProfiles } from '@/lib/agent-session/launch/profile/effective-agent-profiles'
 import { resolveAgentProfileLaunchRequest } from '@/lib/agent-session/launch/profile/agent-profile-launch-request'
+import { agentProfileTabRunsElsewhere } from '@/lib/agent-session/launch/profile/agent-profile-tab-runtime'
 import {
   agentProfileChatRefusalText,
   agentProfilePromptWaitRefusalText
@@ -45,7 +46,10 @@ export function refuseAgentProfileInChat(
   return refuseAgentProfileStart(args, agentProfileChatRefusalText(), notifyFailure)
 }
 
-/** Profile files live on this machine, so a remote, WSL or web-hosted workspace cannot carry a profile. */
+/**
+ * Profile files live on this machine, so a remote, WSL or web-hosted workspace cannot carry a
+ * profile; nor can a Windows path whose new tab would run in WSL (#130).
+ */
 export function agentProfileHostIsLocal(
   store: AppState,
   worktreeId: string,
@@ -54,7 +58,8 @@ export function agentProfileHostIsLocal(
   return (
     !isRemote &&
     !worktreeUsesWslPath(store, worktreeId) &&
-    !isWebRuntimeSessionActive(runtimeEnvironmentIdOrLocalUnlessTwin(store, worktreeId))
+    !isWebRuntimeSessionActive(runtimeEnvironmentIdOrLocalUnlessTwin(store, worktreeId)) &&
+    !agentProfileTabRunsElsewhere(store, worktreeId)
   )
 }
 

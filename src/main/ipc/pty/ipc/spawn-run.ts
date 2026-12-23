@@ -123,11 +123,17 @@ export async function runPtyIpcSpawn(
         await ctx.deferredStartupPromise
       }
       validateRestore()
-      if (!ctx.earlyStablePaneOwner) {
-        const paneKey = resolveEarlyPaneKey(ctx.args)
-        await applyAgentProfileToPtySpawn({ profileId, spawn: ctx.args, paneKey, deps })
-      }
-      await preparePtyIpcSpawnPreflight(ctx)
+      // Fork: the preflight spawns with the PTY the profile step checked (#143).
+      const profilePty = ctx.earlyStablePaneOwner
+        ? undefined
+        : await applyAgentProfileToPtySpawn({
+            profileId,
+            spawn: ctx.args,
+            paneKey: resolveEarlyPaneKey(ctx.args),
+            plannedRuntime: ctx.paneAgentLaunch?.launchRuntime,
+            deps
+          })
+      await preparePtyIpcSpawnPreflight(ctx, profilePty)
       await assemblePtyIpcSpawnEnv(ctx)
       await preparePtyIpcQoderCommand(ctx)
       await buildPtyIpcSpawnOptions(ctx, validateRestore)

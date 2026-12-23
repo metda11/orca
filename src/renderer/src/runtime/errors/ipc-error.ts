@@ -8,6 +8,7 @@ import {
   OPENCODE_MODEL_VERSION_UNREADABLE_REFUSAL
 } from '../../../../shared/agent-launch/choices/opencode-model-refusals'
 import { wslBridgeOfflineRefusal } from '../../../../shared/remote-runtime/wsl-hosts/wsl-distro-not-running-refusal'
+import { agentProfileRefusalTextForMessage } from '../../lib/agent-session/launch/profile/agent-profile-refusal-text'
 
 // Unanchored so caller-owned context around an Electron wrapper survives; strips bare class names from empty Error().
 const IPC_INVOKE_PREFIX =
@@ -85,6 +86,11 @@ export function unwrapIpcErrorMessage(
         'Update Orca on this host to link folder projects.'
       )
     default: {
+      // Fork: a profile start main refused at pty:spawn arrives as its bare code (#140).
+      const profileRefusal = agentProfileRefusalTextForMessage(unwrapped, t)
+      if (profileRefusal) {
+        return profileRefusal
+      }
       const missingFolder = FOLDER_MISSING_REFUSAL.exec(unwrapped)
       if (missingFolder) {
         return t(

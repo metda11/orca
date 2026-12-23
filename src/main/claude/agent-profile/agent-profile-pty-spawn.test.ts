@@ -13,7 +13,9 @@ const seen = vi.hoisted(() => ({
   steps: [] as string[],
   hookEnv: undefined as Record<string, string> | undefined,
   assembledEnv: undefined as Record<string, string> | undefined,
-  stableOwner: null as unknown
+  stableOwner: null as unknown,
+  preflightPty: undefined as unknown,
+  plannedRuntime: undefined as unknown
 }))
 
 vi.mock('../../ipc/pty/spawn/spawn-operation', () => ({
@@ -48,7 +50,12 @@ vi.mock('../../ipc/pty/pane/pane-owner-replacement', () => ({ stopReplacedPaneOw
 vi.mock('../../ipc/pty/ipc/spawn-absent-binding-swap', () => ({
   keepAbsentBindingForSwap: vi.fn()
 }))
-vi.mock('../../ipc/pty/ipc/spawn-agent-launch', () => ({ planPaneAgentLaunch: vi.fn() }))
+vi.mock('../../ipc/pty/ipc/spawn-agent-launch', () => ({
+  planPaneAgentLaunch: async (ctx: { paneAgentLaunch?: unknown }) => {
+    seen.steps.push('plan')
+    ctx.paneAgentLaunch = { launchRuntime: seen.plannedRuntime }
+  }
+}))
 vi.mock('../../ipc/pty/ipc/spawn-agent-launch-end', () => ({ endPaneAgentLaunch: vi.fn() }))
 vi.mock('../../ipc/pty/spawn/spawn-agent-launch-plugin-hook', () => ({
   applyAgentLaunchPluginHook: async (args: { env?: Record<string, string> }) => {
@@ -58,8 +65,9 @@ vi.mock('../../ipc/pty/spawn/spawn-agent-launch-plugin-hook', () => ({
   }
 }))
 vi.mock('../../ipc/pty/ipc/spawn-preflight', () => ({
-  preparePtyIpcSpawnPreflight: async () => {
+  preparePtyIpcSpawnPreflight: async (_ctx: unknown, profilePty?: unknown) => {
     seen.steps.push('preflight')
+    seen.preflightPty = profilePty
   }
 }))
 vi.mock('../../ipc/pty/ipc/spawn-env', () => ({
@@ -158,6 +166,8 @@ beforeEach(() => {
   seen.hookEnv = undefined
   seen.assembledEnv = undefined
   seen.stableOwner = null
+  seen.preflightPty = undefined
+  seen.plannedRuntime = undefined
   vi.mocked(prepareAgentProfileForPtySpawn).mockClear()
   vi.mocked(detachAgentProfileFromPane).mockClear()
 })
@@ -261,5 +271,61 @@ describe('runPtyIpcSpawn with the profile marker', () => {
     expect(prepareAgentProfileForPtySpawn).not.toHaveBeenCalled()
     expect(detachAgentProfileFromPane).not.toHaveBeenCalled()
     expect(seen.assembledEnv).not.toHaveProperty(K)
+  })
+})
+
+describe('the profile check and the PTY share one runtime (#143)', () => {
+  const powershell = { shellOverride: 'powershell.exe', terminalWindowsWslDistro: null }
+
+  it('hands the preflight the PTY it checked, though the shell setting changes in between', async () => {
+    onWindows()
+    let reads = 0
+    // The first read is the profile step's; the setting is wsl.exe by the time anything reads it again.
+    const changingDeps = {
+      store: {},
+      getSettings: () => ({ terminalWindowsShell: reads++ === 0 ? 'powershell.exe' : 'wsl.exe' })
+    } as unknown as PtySpawnIpcDeps
+    await runPtyIpcSpawn(changingDeps, request({ [K]: 'p1' }, { cwd: 'C:\\repo' }))
+    expect(prepareAgentProfileForPtySpawn).toHaveBeenCalledTimes(1)
+    expect(seen.preflightPty).toEqual(powershell)
+  })
+
+  it('checks a planned launch by the PTY its command was quoted for, not by the settings', async () => {
+    onWindows()
+    seen.plannedRuntime = { platform: 'win32', pty: powershell }
+    const wslDeps = {
+      store: {},
+      getSettings: () => ({ terminalWindowsShell: 'wsl.exe' })
+    } as unknown as PtySpawnIpcDeps
+    await runPtyIpcSpawn(
+      wslDeps,
+      request({ [K]: 'p1' }, { cwd: 'C:\\repo', agentLaunch: {} as PtySpawnIpcArgs['agentLaunch'] })
+    )
+    expect(prepareAgentProfileForPtySpawn).toHaveBeenCalledTimes(1)
+    expect(seen.preflightPty).toEqual(powershell)
+  })
+
+  it('refuses a planned launch whose PTY runs in WSL before any profile file is written', async () => {
+    onWindows()
+    seen.plannedRuntime = {
+      platform: 'linux',
+      pty: { shellOverride: 'wsl.exe', terminalWindowsWslDistro: 'Ubuntu' }
+    }
+    await expect(
+      runPtyIpcSpawn(
+        deps,
+        request(
+          { [K]: 'p1' },
+          { cwd: 'C:\\repo', agentLaunch: {} as PtySpawnIpcArgs['agentLaunch'] }
+        )
+      )
+    ).rejects.toThrow('agent_profile_host_unsupported')
+    expect(prepareAgentProfileForPtySpawn).not.toHaveBeenCalled()
+    expect(seen.steps).toEqual(['plan', 'hook'])
+  })
+
+  it('leaves the preflight to resolve a start without a profile itself', async () => {
+    await runPtyIpcSpawn(deps, request({}))
+    expect(seen.preflightPty).toBeUndefined()
   })
 })
