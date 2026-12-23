@@ -20,7 +20,6 @@ import {
 import { findStaleMcpCopies } from '../../../../claude/agent-profile/agent-profile-mcp-copy-state'
 import type { AgentProfileResetDefaultResult } from '../../../../../shared/agent-profile/editor/agent-profile-editor-types'
 import { agentProfileSettingsStoreOf } from '../../../../claude/agent-profile/agent-profile-runtime-store'
-import { profileEditorTarget } from '../../../../claude/agent-profile/profile-editor-target'
 
 export const PROFILE_EDITOR_CATALOG_METHOD = defineMethod({
   name: 'claudePlugins.profileEditorCatalog',
@@ -95,7 +94,13 @@ export const PROFILE_EDITOR_TAKE_TARGET_METHOD = defineMethod({
   permission: 'workspace',
   share: 'not-shared',
   params: ProfileEditorCatalogParams,
-  handler: async (): Promise<{ profileId: string | null }> => profileEditorTarget.take()
+  // Why dynamic: the slot shares the plugin-startup chunk with its IPC handler; a static import here
+  // ties lazy-misc to that chunk, which the main-chunk isolation guard refuses at build time.
+  handler: async (): Promise<{ profileId: string | null }> => {
+    const { profileEditorTarget } =
+      await import('../../../../claude/agent-profile/profile-editor-target')
+    return profileEditorTarget.take()
+  }
 })
 
 // The `claudePlugins.` prefix is already a registered lazy group, which keeps these off upstream registries.
