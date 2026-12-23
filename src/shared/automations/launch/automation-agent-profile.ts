@@ -1,5 +1,5 @@
 import { automationCanonicalLaunchSetup } from './automation-canonical-launch-setup'
-import type { Automation } from '../automation-definition'
+import type { Automation, AutomationCreateInput } from '../automation-definition'
 import { isSafeAgentProfileId } from '../../agent-profile/claude-profile-files'
 import { AGENT_PROFILE_REFUSAL_MESSAGES } from '../../agent-profile/agent-profile-refusal-copy'
 
@@ -34,4 +34,15 @@ export function assertAutomationAgentProfile(
   if (automation.reuseSession) {
     throw new Error(AUTOMATION_PROFILE_NEEDS_FRESH_SESSION)
   }
+}
+
+/** Upstream gives a new automation Chat when the settings prefer it (stablyai/orca#76163). A profile
+ *  only starts in a terminal, so its default stays Terminal; an explicit Chat is still refused above. */
+export function profileKeepsTerminal<
+  T extends Pick<AutomationCreateInput, 'agentProfileId' | 'launchSetupPatch'>
+>(input: T, launch: T): T {
+  if (launch === input || !input.agentProfileId || launch.launchSetupPatch?.surface !== 'chat') {
+    return launch
+  }
+  return { ...launch, launchSetupPatch: { ...launch.launchSetupPatch, surface: 'terminal' } }
 }
