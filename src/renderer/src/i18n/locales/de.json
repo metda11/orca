@@ -35170,9 +35170,9 @@
       "weight": "Kontextgewicht",
       "permissions": "Berechtigungen",
       "permissionMode": "Modus: {{mode}}",
+      "permissionModeOrca": "Modus: Orca-Einstellung",
       "allowedTools": "Ohne Rückfrage erlaubt: {{tools}}",
       "disallowedTools": "Gesperrt: {{tools}}",
-      "permissionsDefault": "Standardberechtigungen von Claude.",
       "permissionsNote": "Laut Profil: {{text}}",
       "unknownPlugins": "Nicht installiert: {{plugins}}"
     },

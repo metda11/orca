@@ -17,6 +17,7 @@ import type {
 } from '../../../src/shared/agent-profile/editor/agent-profile-switch-rows'
 import type { UnusedPluginTip } from '../../../src/shared/agent-profile/editor/agent-profile-unused-tips'
 import type { McpServerSource } from '../../../src/shared/agent-profile/editor/agent-profile-mcp-sources'
+import { recopyChangesCommand } from '../../../src/shared/agent-profile/editor/agent-profile-mcp-recopy'
 import { formatTokens, M } from './messages'
 import { PluginModeRow } from './panel-profile-header'
 import {
@@ -162,9 +163,11 @@ function McpCopyState(props: {
   row: McpSwitchRow
   editable: boolean
   source: McpServerSource | undefined
+  /** The source main compared with and found a changed command in (#151). */
+  commandChanged: boolean
   workspace: FocusedWorkspace
 }) {
-  const { row } = props
+  const { row, commandChanged } = props
   // A copy asked for stays in the draft while the server is off, but only happens while it is on.
   const pending = row.recopy === true && row.on
   if (!row.stale && !pending) {
@@ -174,7 +177,7 @@ function McpCopyState(props: {
   return (
     <Stack gap="xs">
       <Row gap="xs" align="center" wrap>
-        <Badge tone={pending ? 'accent' : 'warning'}>
+        <Badge tone={pending ? 'accent' : commandChanged ? 'danger' : 'warning'}>
           {pending ? M.mcp.recopy.pending : M.mcp.recopy.stale}
         </Badge>
         {props.editable && row.on ? (
@@ -183,6 +186,11 @@ function McpCopyState(props: {
           </Button>
         ) : null}
       </Row>
+      {commandChanged ? (
+        <Text size="xs" tone="danger">
+          {M.mcp.recopy.commandChanged}
+        </Text>
+      ) : null}
       {note ? (
         <Text size="xs" muted>
           {note}
@@ -200,6 +208,8 @@ export function McpSwitches(props: {
   locale: string
   /** The sources main compared the base profile's out-of-date copies with (#120). */
   staleSources: Readonly<Record<string, McpServerSource>>
+  /** Per out-of-date copy, the names of the keys that differ (#151). */
+  staleKeys: Readonly<Record<string, readonly string[]>>
   workspace: FocusedWorkspace
 }) {
   const { rows, stored, editable, locale } = props
@@ -258,6 +268,10 @@ export function McpSwitches(props: {
               (row.recopy ? stored.draft.mcpServerSources?.[row.name] : undefined) ??
               props.staleSources[row.name]
             }
+            commandChanged={recopyChangesCommand(
+              props.staleSources[row.name],
+              props.staleKeys[row.name]
+            )}
             workspace={props.workspace}
           />
         </Stack>

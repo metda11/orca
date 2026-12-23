@@ -40,10 +40,6 @@ export function AgentProfileCard({
     (model.name === null
       ? t('agentProfile.startPicker.noProfileHint', 'Claude starts with your usual settings.')
       : t('agentProfile.card.purposeNone', 'No description yet.'))
-  const permissionFacts =
-    permissions.mode !== null ||
-    permissions.allowedTools.length > 0 ||
-    permissions.disallowedTools.length > 0
   const switchesOffKnown = switchesOff.plugins !== null && switchesOff.mcp !== null
   const nothingOff =
     switchesOffKnown &&
@@ -150,11 +146,12 @@ export function AgentProfileCard({
         <AgentProfileWeightLines weight={model.weight} unavailable={weightUnavailable} />
       </Section>
       <Section title={t('agentProfile.card.permissions', 'Permissions')}>
-        {permissions.mode !== null ? (
-          <p>
-            {t('agentProfile.card.permissionMode', 'Mode: {{mode}}', { mode: permissions.mode })}
-          </p>
-        ) : null}
+        {/* Without a mode the start takes Orca's own permission, which is not Claude's `default` (#84, #146). */}
+        <p>
+          {permissions.mode !== null
+            ? t('agentProfile.card.permissionMode', 'Mode: {{mode}}', { mode: permissions.mode })
+            : t('agentProfile.card.permissionModeOrca', 'Mode: Orca’s setting')}
+        </p>
         {permissions.allowedTools.length > 0 ? (
           <p>
             {t('agentProfile.card.allowedTools', 'Allowed without asking: {{tools}}', {
@@ -167,11 +164,6 @@ export function AgentProfileCard({
             {t('agentProfile.card.disallowedTools', 'Blocked: {{tools}}', {
               tools: permissions.disallowedTools.join(', ')
             })}
-          </p>
-        ) : null}
-        {!permissionFacts && !permissions.note ? (
-          <p className="text-muted-foreground">
-            {t('agentProfile.card.permissionsDefault', "Claude's default permissions.")}
           </p>
         ) : null}
         {permissions.note ? (

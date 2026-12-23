@@ -51,6 +51,7 @@ const entry = (
   extra: Partial<Pick<AgentProfileEditorEntry, 'origin' | 'editability'>> & {
     mcp?: string[]
     accountId?: string
+    permissionMode?: AgentProfileEditorEntry['profile']['permissionMode']
   } = {}
 ): AgentProfileEditorEntry => ({
   origin: extra.origin ?? 'local',
@@ -63,14 +64,16 @@ const entry = (
     ...(group ? { group } : {}),
     enabledPlugins: plugins,
     ...(extra.mcp ? { mcpServerNames: extra.mcp } : {}),
-    ...(extra.accountId ? { accountId: extra.accountId } : {})
+    ...(extra.accountId ? { accountId: extra.accountId } : {}),
+    ...(extra.permissionMode ? { permissionMode: extra.permissionMode } : {})
   }
 })
 
 const ENTRIES = [
   entry('dev-lean', 'Dev lean', 'Development', ['lean@m', 'docs@m']),
   entry('dev-full', 'Dev full', 'Development', ['lean@m', 'fat@m', 'docs@m'], { mcp: ['db'] }),
-  entry('reviewer', 'Reviewer', 'Review', ['review@m', 'docs@m']),
+  // An explicit `default` asks; the others take Orca's own permission (#146).
+  entry('reviewer', 'Reviewer', 'Review', ['review@m', 'docs@m'], { permissionMode: 'default' }),
   entry('team', 'Team standard', 'Review', ['review@m'], {
     origin: 'central',
     editability: { kind: 'copy-only', reason: 'central' }

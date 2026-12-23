@@ -54,7 +54,8 @@ export const PROFILE_EDITOR_SAVE_METHOD = defineMethod({
 
 /**
  * The catalog's servers whose copied config no longer matches their source in `cwd` (#120), by
- * profile id: names and sources only, main compares the configs. Writes nothing.
+ * profile id: names, sources and the names of the keys that differ (#151); main compares the
+ * configs. Writes nothing.
  */
 export const PROFILE_EDITOR_MCP_COPIES_METHOD = defineMethod({
   name: 'claudePlugins.profileEditorMcpCopies',
@@ -68,7 +69,7 @@ export const PROFILE_EDITOR_MCP_COPIES_METHOD = defineMethod({
     }
     const catalog = await buildAgentProfileCatalog(store.getSettings())
     const profiles = catalog.entries.map((entry) => entry.profile)
-    return { stale: await findStaleMcpCopies(profiles, params.cwd ?? null) }
+    return findStaleMcpCopies(profiles, params.cwd ?? null)
   }
 })
 

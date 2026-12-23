@@ -41,8 +41,11 @@ with every switch, and a plugin your recent runs never called gets a tip.
 - Out-of-date copies: main compares each of the profile's own servers with the server the editor offers
   under the same name in the focused workspace (a plugin's `plugin_<plugin>_<server>`, an approved
   workspace server) and marks a copy whose config differs now **Copy out of date** (runtime method
-  `claudePlugins.profileEditorMcpCopies`; the panel gets names and sources only). The row names what it
-  was compared with ("Compared by name with the .mcp.json of <workspace>" or "… with plugin <plugin>").
+  `claudePlugins.profileEditorMcpCopies`; the panel gets names, sources and the names of the keys that
+  differ, never a value). The row names what it was compared with ("Compared by name with the .mcp.json
+  of <workspace>" or "… with plugin <plugin>"). A workspace copy whose `command`, `args` or `url` differ
+  gets a red mark and **Command changed in the .mcp.json** (#151); details in
+  [docs/agent-profiles.md](../../docs/agent-profiles.md#profil-editor).
   **Copy again** has the save take the current config from that source (`fields.mcpServerRecopy`), with
   the same checks as a new pick, approval included; **Keep old copy** takes it back. After the save the
   copied servers lose their mark at once, even when the reload after it fails.
@@ -166,8 +169,9 @@ organization, a dashed one still measuring or not measured.
   workspace it was compared with; do **not** copy again when the copy came from another repository. Not
   marked is a server that neither an approved server of the focused workspace nor an installed plugin
   offers under its name (a copy from an uninstalled plugin, a server no longer approved, another
-  workspace without a server of that name). The mark does not say what changed (command or only the
-  environment). Relative paths in a workspace config stay relative to the folder the agent starts in.
+  workspace without a server of that name). Only for a workspace copy does the mark say whether the
+  command changed, and never what the new value is. Relative paths in a workspace config stay relative
+  to the folder the agent starts in.
 - A copied workspace server is no longer the repository's project server: it starts in every workspace
   the profile starts in, and before the copy the panel shows only its name, not its command, which is why
   only servers you approved in Claude for the folder can be copied. Withdrawing the approval later does
@@ -274,11 +278,13 @@ were right). The 8 shots of 2026-12-02 in the installed Orca 1.4.287 were all ri
 
 - Look at each PNG before using it: it must show the panel, e.g. its heading "Profile universe".
 - Two shots that differ only in `--theme` but are byte-identical are an old frame.
-- Shoot again. A `universe` scenario stubs every request and changes nothing in Orca, the plugin or
-  its data. An `editor` scenario (and `orca plugin check`, which `check.ps1` runs) does not stub
-  `editor.takeTarget`: the panel asks for it when it mounts, so the worker takes a profile that Orca holds
-  for the editor after the start picker's "Edit profiles" (one minute, handed out once), and the real
-  editor then does not jump to it.
+- Shoot again. Every scenario of both panels (also in `orca plugin check`, which `check.ps1` runs)
+  stubs each request its panel sends without a press, and the editor's also stub `editor.save` and
+  `editor.resetDefault`, so a shot changes nothing in Orca, the plugin or its data. Before #141 the
+  editor's left out `editor.takeTarget`, which the panel asks for when it mounts: the worker then took a
+  profile Orca held for the editor after the start picker's "Edit profiles" (one minute, handed out
+  once), and the real editor did not jump to it. `test/panel-check-stubs.test.ts` fails when a scenario
+  leaves out a request again.
 
 Why, read from the code (the shot code is the same in Orca 1.4.287 and in this fork, unchanged
 upstream as of 2026-12-02): Orca draws the preview over everything at the window's top-left corner

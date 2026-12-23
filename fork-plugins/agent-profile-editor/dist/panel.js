@@ -872,6 +872,7 @@ var MESSAGES_DE = {
       pending: "Wird beim Speichern neu kopiert",
       copy: "Neu kopieren",
       keep: "Alte Kopie behalten",
+      commandChanged: "Befehl in der .mcp.json ge\xE4ndert (Befehl, Argumente oder URL). Neu kopiert l\xE4uft er in jedem Arbeitsbereich, in dem dieses Profil startet: vorher dort pr\xFCfen.",
       fromWorkspace: (workspace) => `Per Name verglichen mit der .mcp.json von ${workspace}; neu kopieren \xFCbernimmt diese Konfiguration`,
       fromPlugin: (plugin2) => `Per Name verglichen mit dem Plugin ${plugin2}; neu kopieren \xFCbernimmt diese Konfiguration`
     },
@@ -1072,6 +1073,7 @@ var MESSAGES_EN = {
       pending: "Copied again on save",
       copy: "Copy again",
       keep: "Keep old copy",
+      commandChanged: "Command changed in the .mcp.json (command, arguments or URL). Copied again, it runs in every workspace this profile starts in: check it there first.",
       // Matched by name only: the source need not be where the copy came from (#120).
       fromWorkspace: (workspace) => `Compared by name with the .mcp.json of ${workspace}; copying again takes that config`,
       fromPlugin: (plugin2) => `Compared by name with plugin ${plugin2}; copying again takes that config`
@@ -1234,6 +1236,12 @@ function staleMcpCopiesOf(state, baseId) {
   }
   return state.mcpCopies.stale[baseId] ?? {};
 }
+function staleMcpCopyKeysOf(state, baseId) {
+  if (state.status !== "ready" || baseId === null || state.mcpCopies?.status !== "ready") {
+    return {};
+  }
+  return state.mcpCopies.changedKeys?.[baseId] ?? {};
+}
 function withoutStaleMcpCopies(state, profileId, names) {
   if (state.status !== "ready" || state.mcpCopies?.status !== "ready" || names.length === 0) {
     return state;
@@ -1248,7 +1256,7 @@ function withoutStaleMcpCopies(state, profileId, names) {
   return {
     ...state,
     mcpCopies: {
-      status: "ready",
+      ...state.mcpCopies,
       stale: Object.keys(left).length > 0 ? { ...others, [profileId]: left } : others
     }
   };
@@ -1519,6 +1527,10 @@ async function saveDraft() {
 }
 
 // src/shared/agent-profile/editor/agent-profile-mcp-recopy.ts
+var COMMAND_KEYS = ["command", "args", "url"];
+function recopyChangesCommand(source, changedKeys) {
+  return source?.kind === "workspace" && (changedKeys ?? []).some((key) => COMMAND_KEYS.includes(key));
+}
 function setMcpServerRecopy(draft, name, source) {
   if (draft.mcpServerNames === null || !draft.profileMcpServerNames.includes(name)) {
     return draft;
@@ -2085,7 +2097,7 @@ function recopySourceNote(source, workspace) {
   return source?.kind === "plugin" ? M.mcp.recopy.fromPlugin(source.pluginId) : null;
 }
 function McpCopyState(props) {
-  const { row } = props;
+  const { row, commandChanged } = props;
   const pending = row.recopy === true && row.on;
   if (!row.stale && !pending) {
     return null;
@@ -2093,9 +2105,10 @@ function McpCopyState(props) {
   const note = recopySourceNote(props.source, props.workspace);
   return /* @__PURE__ */ jsxs(Stack, { gap: "xs", children: [
     /* @__PURE__ */ jsxs(Row, { gap: "xs", align: "center", wrap: true, children: [
-      /* @__PURE__ */ jsx(Badge, { tone: pending ? "accent" : "warning", children: pending ? M.mcp.recopy.pending : M.mcp.recopy.stale }),
+      /* @__PURE__ */ jsx(Badge, { tone: pending ? "accent" : commandChanged ? "danger" : "warning", children: pending ? M.mcp.recopy.pending : M.mcp.recopy.stale }),
       props.editable && row.on ? /* @__PURE__ */ jsx(Button, { size: "sm", variant: "outline", onPress: () => recopyMcp(row.name, !pending), children: pending ? M.mcp.recopy.keep : M.mcp.recopy.copy }) : null
     ] }),
+    commandChanged ? /* @__PURE__ */ jsx(Text, { size: "xs", tone: "danger", children: M.mcp.recopy.commandChanged }) : null,
     note ? /* @__PURE__ */ jsx(Text, { size: "xs", muted: true, children: note }) : null
   ] });
 }
@@ -2144,6 +2157,10 @@ function McpSwitches(props) {
             row,
             editable,
             source: (row.recopy ? stored.draft.mcpServerSources?.[row.name] : void 0) ?? props.staleSources[row.name],
+            commandChanged: recopyChangesCommand(
+              props.staleSources[row.name],
+              props.staleKeys[row.name]
+            ),
             workspace: props.workspace
           }
         )
@@ -2296,6 +2313,7 @@ function Editor() {
         weightsKnown: known,
         locale,
         staleSources,
+        staleKeys: staleMcpCopyKeysOf(state, stored.baseId),
         workspace: { cwd: workspaceCwd, name: state.workspaceName }
       }
     ),

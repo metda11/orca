@@ -122,6 +122,35 @@ describe('AgentProfileCard plural forms', () => {
   })
 })
 
+// Without a mode the start takes Orca's own permission (Full access adds --dangerously-skip-permissions);
+// `default` asks (#84). The card must not show the first as the second (#146).
+describe('AgentProfileCard permission mode', () => {
+  const withMode = (mode: 'default' | null): AgentProfileCardModel =>
+    model({ permissions: { mode, allowedTools: [], disallowedTools: [] } })
+
+  it('shows a profile without a mode as Orca’s setting, also next to tool lists', async () => {
+    await inLanguage('en', card(withMode(null)))
+    expect(screen.getByText('Mode: Orca’s setting')).toBeTruthy()
+    expect(screen.queryByText(/default/i)).toBeNull()
+    cleanup()
+    await inLanguage(
+      'de',
+      card(model({ permissions: { mode: null, allowedTools: ['Read'], disallowedTools: [] } }))
+    )
+    expect(screen.getByText('Modus: Orca-Einstellung')).toBeTruthy()
+  })
+
+  it('keeps an explicit default mode as default', async () => {
+    await inLanguage('en', card(withMode('default')))
+    expect(screen.getByText('Mode: default')).toBeTruthy()
+    expect(screen.queryByText(/Orca/)).toBeNull()
+    cleanup()
+    await inLanguage('de', card(withMode('default')))
+    expect(screen.getByText('Modus: default')).toBeTruthy()
+    expect(screen.queryByText(/Orca/)).toBeNull()
+  })
+})
+
 describe('AgentProfileCard numbers in the UI language', () => {
   it('groups token counts the German way, like the editor and map panels', async () => {
     await inLanguage('de', card(model()))

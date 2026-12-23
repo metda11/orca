@@ -82,7 +82,8 @@ nur für Claude oder für diesen Start gewählt). Claude bekommt nur den Modus d
 (Picker, auch mit im Picker-Panel bearbeiteten Argumenten, Schnellstart, Karte, Sonnensystem, Automation).
 Eigene Argumente aus den Agent-Settings oder dem Picker-Panel bleiben hinter dem Profil stehen; ein
 Rechte-Flag, das dort selbst eingetragen ist, gewinnt also. Profile ohne `permissionMode` und „No profile“
-starten mit Orcas Berechtigung wie bisher.
+starten mit Orcas Berechtigung wie bisher. Steckbrief im Picker und Karte im Universum zeigen sie darum als
+„Orca-Einstellung“ (englisch „Orca’s setting“), ein ausdrücklich gesetztes `default` als `default`.
 
 Die Profil-Dateien (`--settings`, `--mcp-config`) schreibt Orca direkt vor dem Start nach
 `<userData>/agent-profiles/<id>/`.
@@ -289,8 +290,13 @@ flowchart LR
   im fokussierten Arbeitsbereich unter demselben Namen anbietet (Plugin-Server `plugin_<plugin>_<server>`,
   freigegebener Arbeitsbereichs-Server), und das Panel markiert eine abweichende Kopie als **Kopie
   veraltet** (`claudePlugins.profileEditorMcpCopies`, `agent-profile-mcp-copy-state.ts`; das Panel
-  bekommt nur Namen und Quellen, nie eine Config). Unter der Markierung steht, womit verglichen wurde
+  bekommt nur Namen, Quellen und die Namen der abweichenden Schlüssel wie `command` oder `env`, nie
+  eine Config). Unter der Markierung steht, womit verglichen wurde
   („Per Name verglichen mit der .mcp.json von <Arbeitsbereich>“ bzw. „… mit dem Plugin <Plugin>“).
+  Weicht bei einer Kopie aus der `.mcp.json` `command`, `args` oder `url` ab, ist die Markierung rot
+  und darunter steht **Befehl in der .mcp.json geändert** (#151): Die Freigabe in Claude gilt nur für
+  den Namen, neu kopiert läuft der neue Befehl in jedem Arbeitsbereich, in dem das Profil startet. Bei
+  Plugin-Kopien bleibt der Hinweis aus, ihr Befehl ändert sich mit jedem `~gN`-Ordner.
   **Neu kopieren** lässt das Speichern die aktuelle Config aus dieser Quelle übernehmen
   (`fields.mcpServerRecopy`), mit denselben Prüfungen wie ein neu gewählter Server, Freigabe
   eingeschlossen; **Alte Kopie behalten** nimmt das zurück. Nach dem Speichern verschwindet die
@@ -399,8 +405,10 @@ Daraus speist sich auch der Nie-benutzt-Tipp im Editor.
   2026-12-02 im Fork mit Dev-Profil (`%APPDATA%\orca-dev`): Das Panel lud mit den Profilen, der
   Steckbrief eines Profils ging auf, und **Start** öffnete einen Tab mit den Profil-Argumenten. Damals
   mischte das Panel bei deutscher UI Englisch und Deutsch, und der gestartete Tab hatte keinen
-  Profil-Chip und wurde nicht aktiv; beides ist inzwischen behoben, in einer laufenden App aber noch
-  nicht nachgesehen. Einmal ragte der Steckbrief nach einem Tab-Wechsel kurz rechts aus dem Panel.
+  Profil-Chip und wurde nicht aktiv. Beides ist behoben; Chip und aktiven Tab zeigte ein Start aus
+  Sonnensystem und Universum am 2026-12-03 in einer laufenden App (#110, Dev-Build `main` 9b69e46075);
+  ob das Panel dort durchgehend Deutsch sprach, hält der Nachweis nicht fest. Einmal ragte der
+  Steckbrief nach einem Tab-Wechsel kurz rechts aus dem Panel.
   Ebenfalls offen in einer laufenden App: die Breiten 320 und 480 px und der Vergleich von hellem und
   dunklem Theme (in welchem Theme der Lauf war, ist nicht festgehalten).
 - Ein übernommener Arbeitsbereichs- oder Plugin-Server ist ein Schnappschuss: Änderungen an der
@@ -416,9 +424,9 @@ Daraus speist sich auch der Nie-benutzt-Tipp im Editor.
   Kopie aus einem anderen Repository, **nicht** neu kopieren. Nicht markiert wird ein Server, für den
   der fokussierte Arbeitsbereich keinen freigegebenen gleichnamigen Server hat und kein installiertes
   Plugin ihn anbietet (Kopie aus einem deinstallierten Plugin, nicht mehr freigegebener Server, ein
-  anderer Arbeitsbereich ohne gleichnamigen Server). Was sich geändert hat (Befehl oder nur
-  Umgebung), zeigt die Markierung nicht. Relative Pfade einer Arbeitsbereichs-Config bleiben relativ
-  zum Startordner.
+  anderer Arbeitsbereich ohne gleichnamigen Server). Nur bei Arbeitsbereichs-Kopien sagt die
+  Markierung, ob sich der Befehl geändert hat; welcher Wert neu ist, zeigt sie nie. Relative Pfade
+  einer Arbeitsbereichs-Config bleiben relativ zum Startordner.
 - Ein übernommener Arbeitsbereichs-Server ist kein Projekt-Server des Repositorys mehr: Er startet in
   jedem Arbeitsbereich, in dem das Profil startet, und das Panel zeigt vor dem Kopieren nur seinen Namen,
   nicht seinen Befehl. Darum lässt der Editor nur Server kopieren, die du in Claude für diesen Ordner

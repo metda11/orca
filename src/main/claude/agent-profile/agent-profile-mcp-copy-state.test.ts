@@ -6,6 +6,7 @@ import type { CandidateInventory } from '../../../shared/agent-profile/editor/ag
 import { readClaudePluginMcpConfigs } from '../plugin-inventory/claude-plugin-contents'
 import { resolveMcpServerSources, type McpCopyDeps } from './agent-profile-mcp-copy'
 import {
+  changedMcpConfigKeys,
   findStaleMcpCopies,
   sameMcpServerConfig,
   type McpCopyStateDeps
@@ -79,7 +80,7 @@ async function setup() {
 describe('findStaleMcpCopies', () => {
   it('reports a plugin copy left on an old synced folder and a changed workspace server, with their sources', async () => {
     const { work, oldRoot, newRoot, deps, inventoryAsked } = await setup()
-    const stale = await findStaleMcpCopies(
+    const { stale, changedKeys } = await findStaleMcpCopies(
       [
         {
           id: 'tools',
@@ -116,9 +117,11 @@ describe('findStaleMcpCopies', () => {
         repo: { kind: 'workspace', cwd: work, name: 'repo' }
       }
     })
+    // Which keys differ, by name (#151): the plugin's folder moved, the workspace server gained an argument.
+    expect(changedKeys).toEqual({ tools: { [ALCODE]: ['args'], repo: ['args'] } })
     expect(inventoryAsked).toEqual([work])
     // Names and sources only: no config of the source or the copy reaches the answer.
-    const text = JSON.stringify(stale)
+    const text = JSON.stringify({ stale, changedKeys })
     for (const leak of ['alcode.js', 'repo-server', 's3cret', 'node']) {
       expect(text).not.toContain(leak)
     }
@@ -141,10 +144,13 @@ describe('findStaleMcpCopies', () => {
       pluginId: 'inno-core@synced',
       server: 'inno-alcode'
     }
-    expect(await findStaleMcpCopies(profiles, '\\\\wsl.localhost\\Ubuntu\\home\\me', deps)).toEqual(
-      { tools: { [ALCODE]: plugin } }
-    )
-    expect(await findStaleMcpCopies(profiles, null, deps)).toEqual({ tools: { [ALCODE]: plugin } })
+    const wsl = '\\\\wsl.localhost\\Ubuntu\\home\\me'
+    expect((await findStaleMcpCopies(profiles, wsl, deps)).stale).toEqual({
+      tools: { [ALCODE]: plugin }
+    })
+    expect((await findStaleMcpCopies(profiles, null, deps)).stale).toEqual({
+      tools: { [ALCODE]: plugin }
+    })
     expect(inventoryAsked).toEqual([null, null])
   })
 
@@ -152,7 +158,7 @@ describe('findStaleMcpCopies', () => {
     const { work, oldRoot, deps, inventoryAsked } = await setup()
     expect(
       await findStaleMcpCopies([{ id: 'plain' }, { id: 'x', mcpServers: {} }], work, deps)
-    ).toEqual({})
+    ).toEqual({ stale: {}, changedKeys: {} })
     expect(inventoryAsked).toEqual([])
     const unreadable: McpCopyStateDeps = {
       ...deps,
@@ -170,7 +176,23 @@ describe('findStaleMcpCopies', () => {
         work,
         unreadable
       )
-    ).toEqual({})
+    ).toEqual({ stale: {}, changedKeys: {} })
+  })
+})
+
+describe('changedMcpConfigKeys', () => {
+  it('names each top-level key whose value differs, added and removed ones included, never a value', () => {
+    const copy = { command: 'node', args: ['a.js'], env: { TOKEN: 'old-secret' }, cwd: '/w' }
+    const now = { args: ['a.js'], command: 'deno', env: { TOKEN: 'new-secret' }, timeout: 5 }
+    const keys = changedMcpConfigKeys(copy, now)
+    expect(keys).toEqual(['command', 'cwd', 'env', 'timeout'])
+    expect(JSON.stringify(keys)).not.toMatch(/node|deno|secret|\/w/)
+    expect(
+      changedMcpConfigKeys({ type: 'http', url: 'https://a' }, { url: 'https://b', type: 'http' })
+    ).toEqual(['url'])
+    expect(changedMcpConfigKeys({ env: { A: '1', B: '2' } }, { env: { B: '2', A: '1' } })).toEqual(
+      []
+    )
   })
 })
 

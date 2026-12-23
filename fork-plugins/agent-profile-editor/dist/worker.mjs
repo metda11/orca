@@ -862,7 +862,11 @@ async function readMcpCopies(target) {
       target.params,
       MCP_COPIES_TIMEOUT_MS
     );
-    return { status: "ready", stale: answer.stale };
+    return {
+      status: "ready",
+      stale: answer.stale,
+      ...answer.changedKeys ? { changedKeys: answer.changedKeys } : {}
+    };
   } catch {
     return { status: "unavailable" };
   }

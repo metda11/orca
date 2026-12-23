@@ -69,6 +69,7 @@ export const UNIVERSE_EN = {
     estimated: 'Estimated (MCP)',
     model: 'Model',
     permissions: 'Permissions',
+    permissionsFromOrca: 'Orca’s setting',
     toolsAllowed: (n: number) => `${n} allowed`,
     toolsDenied: (n: number) => `${n} denied`,
     unmeasured: (n: number) =>

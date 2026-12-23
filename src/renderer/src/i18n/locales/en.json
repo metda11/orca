@@ -30624,9 +30624,9 @@
       "weight": "Context weight",
       "permissions": "Permissions",
       "permissionMode": "Mode: {{mode}}",
+      "permissionModeOrca": "Mode: Orca’s setting",
       "allowedTools": "Allowed without asking: {{tools}}",
       "disallowedTools": "Blocked: {{tools}}",
-      "permissionsDefault": "Claude's default permissions.",
       "permissionsNote": "Profile says: {{text}}",
       "unknownPlugins": "Not installed: {{plugins}}"
     },

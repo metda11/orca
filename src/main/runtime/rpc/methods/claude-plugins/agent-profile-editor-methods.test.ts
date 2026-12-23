@@ -112,7 +112,10 @@ describe('profile editor RPC methods', () => {
     expect(copiesMethod.params.safeParse({ cwd: '/work', profileId: 'x' }).success).toBe(false)
     // Profiles without servers: nothing to compare, nothing read.
     const { ctx } = fakeContext([{ id: 'plain', name: 'Plain' }])
-    expect(await copiesMethod.handler(copiesMethod.params.parse({}), ctx)).toEqual({ stale: {} })
+    expect(await copiesMethod.handler(copiesMethod.params.parse({}), ctx)).toEqual({
+      stale: {},
+      changedKeys: {}
+    })
     await expect(
       copiesMethod.handler(copiesMethod.params.parse({}), fakeContext(null).ctx)
     ).rejects.toThrow()
